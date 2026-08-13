@@ -12,6 +12,14 @@ import type {
 } from '../game/phaser/bridge';
 import { getPhaserWorldRegion } from '../game/phaser/worldRegions';
 import {
+  MOVE_INTERVAL_MS,
+  getActiveMovementDirection,
+  isMoveStepDue,
+  pressMovementKey,
+  resolveMovementKeyRelease,
+  type HeldMovementKey,
+} from '../game/movementInput';
+import {
   FARM_CROPS,
   FARM_CROP_INFO,
   FARM_LIFE_CROPS,
@@ -115,6 +123,7 @@ import {
   FAST_TRAVEL_POSTS,
   LAND_REGION_IDS,
   OPEN_WORLD_STORAGE_KEY,
+  REGION_EXITS,
   REGION_INFO,
   REGION_TRANSITION_SWAP_MS,
   WORLD_GRAPH,
@@ -135,6 +144,13 @@ import {
   type RegionExit,
   type RegionId,
 } from '../game/openWorld';
+import {
+  MINE_CAVERN_ENTRY,
+  MINE_CAVERN_REGION_ID,
+  MINE_CAVERN_RETURN,
+  MINE_CAVERN_RETURN_TRIGGER,
+  MINE_FOOTHILL_CAVERN_TRIGGER,
+} from '../game/mineCavern';
 import {
   RIVER_COAST_DOCK_TRIGGER,
   SEA_ROUTE_BOAT_ASSETS,
@@ -178,6 +194,34 @@ import {
   type ForagingState,
   type OpenWorldNpcId,
 } from '../game/foragingLoop';
+import {
+  HUNTING_REWARD_IDS,
+  HUNTING_REWARD_INFO,
+  HUNTING_STORAGE_KEY,
+  HUNTING_WILDLIFE_IDS,
+  HUNTING_WILDLIFE_INFO,
+  createInitialHuntingState,
+  getActiveHuntingEncounter,
+  getNearestHuntingEncounter,
+  getNearestHuntingTrack,
+  getTotalHuntingRewards,
+  getVisibleHuntingTrackDefinitions,
+  inspectHuntingTrack,
+  loadHuntingState,
+  persistHuntingState,
+  resolveHuntingEncounter,
+  syncHuntingDay,
+  type HuntingRewardId,
+  type HuntingState,
+} from '../game/huntingLoop';
+import {
+  classifyMinimapTile,
+  classifyPlayerMarkerDirection,
+  getVisibleMinimapMarkers,
+  isMinimapCellExplored,
+  type MinimapMarker,
+} from '../game/minimap';
+import { isWorldWaterCell } from '../game/worldTerrain';
 import {
   GAME_PROGRESS_STORAGE_KEY,
   GAME_STARTED_STORAGE_KEY,
@@ -349,6 +393,8 @@ type EntityId =
   | 'waterMarker'
   | 'coastBoatDock'
   | 'seaReturnBuoy'
+  | 'mineCavernGate'
+  | 'cavernReturnLift'
   | 'villageKeeper'
   | 'farmerHana'
   | 'rancherJun'
@@ -386,14 +432,16 @@ type InventoryItemId =
   | 'farm-catalog'
   | 'ranch-journal'
   | 'forage-journal'
+  | 'hunting-journal'
   | 'festival-harvest-ribbon'
   | 'festival-starlight-charm'
   | 'story-letter'
   | 'story-bell-keepsake'
   | `forage-${ForageItemId}`
+  | `hunting-${HuntingRewardId}`
   | `product-${RanchProduct}`
   | `animal-${AnimalId}`;
-type InventoryTone = 'journal' | 'quest' | 'tools' | 'harvest' | 'barn' | 'complete' | 'story' | 'potato' | 'strawberry' | 'carrot' | 'tomato' | 'corn' | 'pumpkin' | 'fish' | 'egg' | 'milk' | 'golden-egg' | 'animal' | 'forage' | 'ore' | 'crystal';
+type InventoryTone = 'journal' | 'quest' | 'tools' | 'harvest' | 'barn' | 'complete' | 'story' | 'potato' | 'strawberry' | 'carrot' | 'tomato' | 'corn' | 'pumpkin' | 'fish' | 'egg' | 'milk' | 'golden-egg' | 'animal' | 'forage' | 'ore' | 'crystal' | 'hunt';
 
 type Player = {
   x: number;
@@ -441,8 +489,6 @@ const TILE = 32;
 const OUTSIDE_WORLD_W = 32;
 const OUTSIDE_WORLD_H = 22;
 const INTRO_TITLE = 'MOSSBELL FARM';
-// Tile cadence (ms per tile). Must match MOVE_INTERVAL_MS in WorldScene.ts.
-const MOVE_INTERVAL_MS = 140;
 // The DOM renderer glides the player with a CSS transition. It must never be
 // shorter than the cadence: at 85ms against a 140ms step the sprite arrived and
 // then stood still for 55ms every single tile, which reads as constant stutter.
@@ -533,7 +579,22 @@ const REGION_AMBIENT_SPRITES: Record<RegionId, AmbientSprite[]> = {
     { id: 'sea-current-b', kind: 'water', x: 26, y: 15 },
     { id: 'sea-current-c', kind: 'water', x: 9, y: 11 },
   ],
+  'mossbell-cavern': [
+    { id: 'cavern-crystal-a', kind: 'crystal', x: 6, y: 17 },
+    { id: 'cavern-crystal-b', kind: 'crystal', x: 18, y: 16 },
+    { id: 'cavern-crystal-c', kind: 'crystal', x: 27, y: 10 },
+  ],
 };
+
+function getSurfaceStoryRegion(region: RegionId): 'farm-village' | 'whisper-forest' | 'river-coast' | 'mine-foothill' {
+  if (region === SEA_ROUTE_REGION_ID) return 'river-coast';
+  if (region === MINE_CAVERN_REGION_ID) return 'mine-foothill';
+  return region;
+}
+
+function isLandRegion(region: RegionId): region is (typeof LAND_REGION_IDS)[number] {
+  return LAND_REGION_IDS.includes(region as (typeof LAND_REGION_IDS)[number]);
+}
 
 type InventoryItem = {
   id: InventoryItemId;
@@ -1187,6 +1248,7 @@ export function MossbellFarmGame() {
     VILLAGE_LIFE_STORAGE_KEY,
     OPEN_WORLD_STORAGE_KEY,
     FORAGING_STORAGE_KEY,
+    HUNTING_STORAGE_KEY,
     INTERIOR_STORAGE_KEY,
     ECONOMY_STORAGE_KEY,
     SHIPPING_STORAGE_KEY,
@@ -1249,6 +1311,7 @@ export function MossbellFarmGame() {
   const [fishingFeedback, setFishingFeedback] = useState<FishingFeedback | null>(null);
   const [fishingRippleFrame, setFishingRippleFrame] = useState(0);
   const [foragingState, setForagingState] = useState<ForagingState>(() => loadForagingState());
+  const [huntingState, setHuntingState] = useState<HuntingState>(() => syncHuntingDay(loadHuntingState(), villageLifeState.day));
   const [pickaxeSelected, setPickaxeSelected] = useState(false);
   const [fenceHammerSelected, setFenceHammerSelected] = useState(false);
   const [ranchBuildPiece, setRanchBuildPiece] = useState<RanchFencePieceKind>('fence');
@@ -1270,11 +1333,11 @@ export function MossbellFarmGame() {
   const [phaserCameraView, setPhaserCameraView] = useState<PhaserCameraViewState | null>(null);
   const [mobileInventoryOpen, setMobileInventoryOpen] = useState(false);
 
-  const pressedDirectionsRef = useRef<Direction[]>([]);
+  const pressedDirectionsRef = useRef<HeldMovementKey[]>([]);
   const moveFrameRef = useRef<number | null>(null);
   const lastMoveAtRef = useRef(0);
   const gameStartedRef = useRef(gameStarted);
-  const knownInventoryIdsRef = useRef<Set<InventoryItemId>>(new Set(['field-journal', 'farm-catalog', 'ranch-journal', 'forage-journal']));
+  const knownInventoryIdsRef = useRef<Set<InventoryItemId>>(new Set(['field-journal', 'farm-catalog', 'ranch-journal', 'forage-journal', 'hunting-journal']));
   const itemPickupTimerRef = useRef<number | null>(null);
   const movePlayerRef = useRef<(direction: Direction) => void>(() => undefined);
   const interactRef = useRef<() => void>(() => undefined);
@@ -1312,6 +1375,7 @@ export function MossbellFarmGame() {
   const previousTimeModeRef = useRef(timeMode);
   const openWorldStateRef = useRef(openWorldState);
   const foragingStateRef = useRef(foragingState);
+  const huntingStateRef = useRef(huntingState);
   const forageFeedbackTimerRef = useRef<number | null>(null);
   const regionTransitionTimerRef = useRef<number | null>(null);
   const regionTransitionPendingRef = useRef(false);
@@ -1457,6 +1521,37 @@ export function MossbellFarmGame() {
     }
     return null;
   }, [currentRegion]);
+  const mineCavernEntity = useMemo<Entity | null>(() => {
+    if (currentRegion === 'mine-foothill') {
+      return {
+        id: 'mineCavernGate',
+        scene: 'outside',
+        name: 'Mossbell Cavern Gate',
+        kind: 'prop',
+        ...MINE_FOOTHILL_CAVERN_TRIGGER,
+        label: 'ENTER',
+        prompt: '바위 틈 아래로 이어진 동굴 입구로 내려간다.',
+        journalTitle: 'Mine Foothill의 동굴 입구',
+        dialogue: [],
+        tags: ['Mine', 'Cavern', 'Expedition'],
+      };
+    }
+    if (currentRegion === MINE_CAVERN_REGION_ID) {
+      return {
+        id: 'cavernReturnLift',
+        scene: 'outside',
+        name: 'Foothill Lift',
+        kind: 'prop',
+        ...MINE_CAVERN_RETURN_TRIGGER,
+        label: 'RETURN',
+        prompt: '로프 승강기를 타고 Mine Foothill로 돌아간다.',
+        journalTitle: 'Mossbell Cavern 귀환 승강기',
+        dialogue: [],
+        tags: ['Cavern', 'Return', 'Lift'],
+      };
+    }
+    return null;
+  }, [currentRegion]);
   const festivalEntity = useMemo<Entity | null>(() => activeFestival && currentRegion === 'farm-village' ? {
     id: 'festivalDisplay',
     scene: 'outside',
@@ -1523,9 +1618,10 @@ export function MossbellFarmGame() {
         ...(travelPostEntity ? [travelPostEntity] : []),
         ...(waterMarkerEntity ? [waterMarkerEntity] : []),
         ...(seaRouteEntity ? [seaRouteEntity] : []),
+        ...(mineCavernEntity ? [mineCavernEntity] : []),
       ];
     },
-    [currentInteriorEntities, currentRegion, festivalEntity, lifeNpcEntities, openWorldNpcEntities, scene, seaRouteEntity, travelPostEntity, villageKeeperPose, waterMarkerEntity],
+    [currentInteriorEntities, currentRegion, festivalEntity, lifeNpcEntities, mineCavernEntity, openWorldNpcEntities, scene, seaRouteEntity, travelPostEntity, villageKeeperPose, waterMarkerEntity],
   );
   const canTillFarmCell = useCallback((x: number, y: number) => {
     if (scene !== 'outside' || currentRegion !== 'farm-village') return false;
@@ -1582,6 +1678,25 @@ export function MossbellFarmGame() {
     () => scene === 'outside' ? getNearestForageNode(foragingState, currentRegion, player) : null,
     [currentRegion, foragingState, player, scene],
   );
+  const huntingRegion = currentRegion === 'whisper-forest' || currentRegion === MINE_CAVERN_REGION_ID
+    ? currentRegion
+    : null;
+  const nearbyHuntingTrack = useMemo(
+    () => scene === 'outside' && huntingRegion ? getNearestHuntingTrack(huntingState, huntingRegion, player) : null,
+    [huntingRegion, huntingState, player, scene],
+  );
+  const nearbyHuntingEncounter = useMemo(
+    () => scene === 'outside' && huntingRegion ? getNearestHuntingEncounter(huntingState, huntingRegion, player) : null,
+    [huntingRegion, huntingState, player, scene],
+  );
+  const visibleHuntingTracks = useMemo(
+    () => huntingRegion ? getVisibleHuntingTrackDefinitions(huntingState, huntingRegion) : [],
+    [huntingRegion, huntingState],
+  );
+  const activeHuntingEncounter = useMemo(
+    () => huntingRegion ? getActiveHuntingEncounter(huntingState, huntingRegion) : null,
+    [huntingRegion, huntingState],
+  );
   const typedTitle = INTRO_TITLE.slice(0, typedNameLength);
   const allOpenWorldNpcEntities = useMemo<Entity[]>(() => (Object.keys(OPEN_WORLD_NPC_INFO) as OpenWorldNpcId[]).map((id) => {
     const info = OPEN_WORLD_NPC_INFO[id];
@@ -1600,13 +1715,14 @@ export function MossbellFarmGame() {
     ...villageLifeState.discoveredProducts.map<JournalEntry>((product) => ({ id: `product-${product}`, journalTitle: `목장 생산품: ${PRODUCT_INFO[product].label}` })),
   ];
   const forageJournalEntries = foragingState.discovered.map<JournalEntry>((item) => ({ id: `forage-${item}`, journalTitle: `탐험 기록: ${FORAGE_ITEM_INFO[item].label}` }));
+  const huntingJournalEntries = huntingState.journal.map<JournalEntry>((wildlife) => ({ id: `hunt-${wildlife}`, journalTitle: `현장 관찰: ${HUNTING_WILDLIFE_INFO[wildlife].label}` }));
   const economyJournalEntries = economyState.milestones.map<JournalEntry>((milestone) => ({ id: `economy-${milestone}`, journalTitle: `성장 기록: ${ECONOMY_MILESTONE_LABELS[milestone]}` }));
   const seasonJournalEntries = seasonState.discoveredSeasons.map<JournalEntry>((season) => ({ id: `season-${season}`, journalTitle: `계절 기록: ${SEASON_INFO[season].label}` }));
   const festivalJournalEntries = festivalState.journal.map<JournalEntry>((entry) => ({ id: `festival-${entry}`, journalTitle: entry }));
   const storyJournalEntries = storyState.journal.map<JournalEntry>((entry) => ({ id: `story-${entry}`, journalTitle: entry }));
-  const journalEntries: JournalEntry[] = [...entityJournalEntries, ...farmJournalEntries, ...fishJournalEntries, ...ranchJournalEntries, ...forageJournalEntries, ...economyJournalEntries, ...seasonJournalEntries, ...festivalJournalEntries, ...storyJournalEntries];
-  const totalJournalCount = journal.length + farmJournalEntries.length + fishJournalEntries.length + ranchJournalEntries.length + forageJournalEntries.length + economyJournalEntries.length + seasonJournalEntries.length + festivalJournalEntries.length + storyJournalEntries.length;
-  const totalJournalEntries = allEntities.length + FARM_CROPS.length + FISH_IDS.length + ANIMAL_IDS.length + RANCH_PRODUCTS.length + FORAGE_ITEM_IDS.length + 17;
+  const journalEntries: JournalEntry[] = [...entityJournalEntries, ...farmJournalEntries, ...fishJournalEntries, ...ranchJournalEntries, ...forageJournalEntries, ...huntingJournalEntries, ...economyJournalEntries, ...seasonJournalEntries, ...festivalJournalEntries, ...storyJournalEntries];
+  const totalJournalCount = journal.length + farmJournalEntries.length + fishJournalEntries.length + ranchJournalEntries.length + forageJournalEntries.length + huntingJournalEntries.length + economyJournalEntries.length + seasonJournalEntries.length + festivalJournalEntries.length + storyJournalEntries.length;
+  const totalJournalEntries = allEntities.length + FARM_CROPS.length + FISH_IDS.length + ANIMAL_IDS.length + RANCH_PRODUCTS.length + FORAGE_ITEM_IDS.length + HUNTING_WILDLIFE_IDS.length + 17;
   const readyFarmPlotCount = farmState.plots.filter((plot) => plot.stage === 'ready').length;
   const totalFarmHarvest = FARM_CROPS.reduce((total, crop) => total + farmState.inventory[crop], 0);
   const playerFrames = PLAYER_WALK_SPRITES[player.facing];
@@ -1832,6 +1948,27 @@ export function MossbellFarmGame() {
         icon: Compass,
         unlocked: true,
       },
+      {
+        id: 'hunting-journal',
+        name: '현장 관찰 수첩',
+        category: 'HUNTING',
+        description: `발견 생물 ${huntingState.journal.length}/${HUNTING_WILDLIFE_IDS.length} · 관찰 보상 ${getTotalHuntingRewards(huntingState)}개 · 발자국을 따라 조용히 관찰한다.`,
+        tone: 'hunt',
+        tab: 'forage',
+        icon: Compass,
+        unlocked: true,
+      },
+      ...HUNTING_REWARD_IDS.map((reward): InventoryItem & { unlocked: boolean } => ({
+        id: `hunting-${reward}`,
+        name: HUNTING_REWARD_INFO[reward].label,
+        category: 'FIELD OBSERVATION',
+        description: HUNTING_REWARD_INFO[reward].description,
+        tone: 'hunt',
+        tab: 'forage',
+        asset: HUNTING_REWARD_INFO[reward].asset,
+        quantity: huntingState.inventory[reward],
+        unlocked: huntingState.inventory[reward] > 0,
+      })),
       ...FORAGE_ITEM_IDS.map((item): InventoryItem & { unlocked: boolean } => ({
         id: `forage-${item}`,
         name: FORAGE_ITEM_INFO[item].label,
@@ -1846,7 +1983,7 @@ export function MossbellFarmGame() {
     ];
 
     return items.filter((item) => item.unlocked);
-  }, [farmState.inventory, farmState.qualityInventory, festivalState.souvenirs, fishBasketDescription, fishingState.discovered, fishingState.lastCaught, fishingState.totalCaught, foragingState, harvestCount, openWorldState.discovered.length, questStage, questStageIndex, storyState.progress.letterRead, storyState.rewards, totalJournalCount, villageLifeState]);
+  }, [farmState.inventory, farmState.qualityInventory, festivalState.souvenirs, fishBasketDescription, fishingState.discovered, fishingState.lastCaught, fishingState.totalCaught, foragingState, harvestCount, huntingState, openWorldState.discovered.length, questStage, questStageIndex, storyState.progress.letterRead, storyState.rewards, totalJournalCount, villageLifeState]);
   const activeInventoryItems = useMemo(
     () => inventoryItems.filter((item) => item.tab === activeInventoryTab),
     [activeInventoryTab, inventoryItems],
@@ -2036,9 +2173,32 @@ export function MossbellFarmGame() {
         depth: 12 + (node.y + 1) * 10,
       });
     });
+    visibleHuntingTracks.forEach((track) => {
+      effects.push({
+        id: `hunt-track-${track.id}`,
+        asset: EFFECT_SPRITES.note,
+        x: track.position.x * TILE + 4,
+        y: track.position.y * TILE + 5,
+        width: 24,
+        height: 24,
+        depth: 13 + (track.position.y + 1) * 10,
+      });
+    });
+    if (activeHuntingEncounter) {
+      const wildlife = HUNTING_WILDLIFE_INFO[activeHuntingEncounter.wildlifeId];
+      effects.push({
+        id: `hunt-encounter-${activeHuntingEncounter.id}`,
+        asset: wildlife.asset,
+        x: activeHuntingEncounter.encounter.x * TILE - 8,
+        y: activeHuntingEncounter.encounter.y * TILE - 32,
+        width: 48,
+        height: 64,
+        depth: 14 + (activeHuntingEncounter.encounter.y + 1) * 10,
+      });
+    }
 
     const hints = [] as PhaserWorldSnapshot['hints'];
-    const hasFocusedWorldTarget = Boolean(nearbyFarmPlot || nearbyAnimal || farmBuildTarget || ranchFenceTarget);
+    const hasFocusedWorldTarget = Boolean(nearbyFarmPlot || nearbyAnimal || nearbyHuntingTrack || nearbyHuntingEncounter || farmBuildTarget || ranchFenceTarget);
     if (showHints && nearby && !hasFocusedWorldTarget) {
       hints.push({
         id: `nearby-${nearby.id}`,
@@ -2067,6 +2227,30 @@ export function MossbellFarmGame() {
       const position = getAnimalPosition(nearbyAnimal.id, villageTime.phase, lifeFrame);
       hints.push({ id: `nearby-${nearbyAnimal.id}`, x: position.x * TILE, y: position.y * TILE, width: TILE, height: TILE, depth: 500, tone: 'nearby', label: showHints ? 'E' : undefined });
     }
+    if (nearbyHuntingTrack) {
+      hints.push({
+        id: `nearby-hunt-track-${nearbyHuntingTrack.id}`,
+        x: nearbyHuntingTrack.position.x * TILE,
+        y: nearbyHuntingTrack.position.y * TILE,
+        width: TILE,
+        height: TILE,
+        depth: 500,
+        tone: 'nearby',
+        label: showHints ? 'E' : undefined,
+      });
+    }
+    if (nearbyHuntingEncounter) {
+      hints.push({
+        id: `nearby-hunt-encounter-${nearbyHuntingEncounter.id}`,
+        x: nearbyHuntingEncounter.encounter.x * TILE,
+        y: nearbyHuntingEncounter.encounter.y * TILE,
+        width: TILE,
+        height: TILE,
+        depth: 501,
+        tone: 'nearby',
+        label: showHints ? 'E' : undefined,
+      });
+    }
     if (farmBuildTarget) {
       hints.push({ id: `build-${farmBuildTarget.id}`, x: farmBuildTarget.x * TILE, y: farmBuildTarget.y * TILE, width: TILE, height: TILE, depth: 500, tone: 'place', label: showHints ? 'E' : undefined });
     }
@@ -2085,7 +2269,7 @@ export function MossbellFarmGame() {
     const playerWidth = isSailing ? 80 : playerAction ? 64 : 48;
     const playerHeight = isSailing ? 80 : 64;
     return {
-      revision: `${currentRegion}-${seasonState.year}-${seasonState.season}-${seasonState.day}-${villageTime.phase}-${lifeFrame}-${npcMotionTick}-${player.x}-${player.y}-${player.step}-${visibleFarmPlots.length}-${visibleFencePieces.length}-${getVisibleForageNodes(foragingState, currentRegion).length}-${regionTransition?.id ?? 0}-${regionTransition?.phase ?? 'idle'}`,
+      revision: `${currentRegion}-${seasonState.year}-${seasonState.season}-${seasonState.day}-${villageTime.phase}-${lifeFrame}-${npcMotionTick}-${player.x}-${player.y}-${player.step}-${visibleFarmPlots.length}-${visibleFencePieces.length}-${getVisibleForageNodes(foragingState, currentRegion).length}-${visibleHuntingTracks.length}-${activeHuntingEncounter?.id ?? 'none'}-${regionTransition?.id ?? 0}-${regionTransition?.phase ?? 'idle'}`,
       region: currentRegion,
       worldWidth: phaserRegion.worldWidth,
       worldHeight: phaserRegion.worldHeight,
@@ -2126,6 +2310,7 @@ export function MossbellFarmGame() {
     };
   }, [
     activeFishingSpot,
+    activeHuntingEncounter,
     commerceView,
     currentAmbientSprites,
     currentEntities,
@@ -2144,6 +2329,8 @@ export function MossbellFarmGame() {
     nearby,
     nearbyAnimal,
     nearbyForageNode,
+    nearbyHuntingEncounter,
+    nearbyHuntingTrack,
     nearbyFarmPlot,
     phaserReady,
     player,
@@ -2166,6 +2353,7 @@ export function MossbellFarmGame() {
     villageTime.phase,
     mobileInventoryOpen,
     visibleFishingTarget,
+    visibleHuntingTracks,
     weatherState.weather,
     worldPlayerSprite,
   ]);
@@ -2198,11 +2386,117 @@ export function MossbellFarmGame() {
   const mapPreviewAsset = scene === 'outside'
     ? getSeasonalMapAsset(currentRegion, seasonState.season)
     : currentInteriorInfo?.mapAsset;
+  const miniMapExploredCells = scene === 'outside' ? openWorldState.exploredCells[currentRegion] : [];
+  const miniMapTiles = useMemo(() => {
+    if (scene !== 'outside') return [];
+    return Array.from({ length: OUTSIDE_WORLD_W * OUTSIDE_WORLD_H }, (_, index) => {
+      const x = index % OUTSIDE_WORLD_W;
+      const y = Math.floor(index / OUTSIDE_WORLD_W);
+      const blocked = isRegionBlocked(currentRegion, x, y);
+      const water = currentRegion === SEA_ROUTE_REGION_ID
+        ? !blocked
+        : isLandRegion(currentRegion) && isWorldWaterCell(currentRegion, x, y);
+      return {
+        x,
+        y,
+        kind: classifyMinimapTile({ blocked, water }),
+        explored: isMinimapCellExplored(miniMapExploredCells, { x, y }),
+      };
+    });
+  }, [currentRegion, miniMapExploredCells, scene]);
+  const miniMapMarkers = useMemo<MinimapMarker[]>(() => {
+    if (scene !== 'outside') return [];
+    const entityMarkers = mapEntities.map<MinimapMarker>((entity) => {
+      const isStoryTarget = currentRegion === storyDestination.region && entity.id === storyDestination.entityId;
+      return {
+        id: `entity-${entity.id}`,
+        kind: isStoryTarget
+          ? 'story'
+          : entity.kind === 'npc'
+            ? 'npc'
+            : entity.kind === 'interior' || entity.kind === 'door'
+              ? 'door'
+              : 'prop',
+        x: entity.x + entity.w / 2,
+        y: entity.y + entity.h / 2,
+      };
+    });
+    const exitMarkers = REGION_EXITS
+      .filter((exit) => exit.from === currentRegion)
+      .map<MinimapMarker>((exit) => ({
+        id: `exit-${exit.id}`,
+        kind: 'exit',
+        x: exit.cells.reduce((total, cell) => total + cell.x, 0) / exit.cells.length + 0.5,
+        y: exit.cells.reduce((total, cell) => total + cell.y, 0) / exit.cells.length + 0.5,
+      }));
+    const travelMarker = FAST_TRAVEL_POSTS[currentRegion]
+      ? [{ id: `travel-${currentRegion}`, kind: 'fast-travel' as const, x: FAST_TRAVEL_POSTS[currentRegion].x + 0.5, y: FAST_TRAVEL_POSTS[currentRegion].y + 0.5 }]
+      : [];
+    const forageMarkers = FORAGE_NODES
+      .filter((node) => node.region === currentRegion)
+      .map<MinimapMarker>((node) => ({
+        id: `forage-${node.id}`,
+        kind: 'resource',
+        x: node.x + 0.5,
+        y: node.y + 0.5,
+        consumed: foragingState.collectedNodeIds.includes(node.id),
+      }));
+    const huntingMarkers = [
+      ...visibleHuntingTracks.map<MinimapMarker>((track) => ({
+        id: `hunt-track-${track.id}`,
+        kind: 'trail',
+        x: track.position.x + 0.5,
+        y: track.position.y + 0.5,
+      })),
+      ...(activeHuntingEncounter ? [{
+        id: `hunt-encounter-${activeHuntingEncounter.id}`,
+        kind: 'trail' as const,
+        x: activeHuntingEncounter.encounter.x + 0.5,
+        y: activeHuntingEncounter.encounter.y + 0.5,
+      }] : []),
+    ];
+    const specialMarker = currentRegion === 'mine-foothill'
+      ? [{ id: 'cavern-gate', kind: 'special' as const, x: MINE_FOOTHILL_CAVERN_TRIGGER.x + 1, y: MINE_FOOTHILL_CAVERN_TRIGGER.y + 1 }]
+      : currentRegion === MINE_CAVERN_REGION_ID
+        ? [{ id: 'cavern-return', kind: 'special' as const, x: MINE_CAVERN_RETURN_TRIGGER.x + 1, y: MINE_CAVERN_RETURN_TRIGGER.y + 1 }]
+        : [];
+    return getVisibleMinimapMarkers(
+      [...entityMarkers, ...exitMarkers, ...travelMarker, ...forageMarkers, ...huntingMarkers, ...specialMarker],
+      miniMapExploredCells,
+    );
+  }, [activeHuntingEncounter, currentRegion, foragingState.collectedNodeIds, mapEntities, miniMapExploredCells, scene, storyDestination.entityId, storyDestination.region, visibleHuntingTracks]);
   const miniMap = (
-    <div className="mini-map" aria-label="Current game map">
+    <div className={`mini-map ${scene === 'outside' ? 'is-detailed' : ''}`} aria-label="Current game map" data-minimap="detailed-v1" data-minimap-explored={scene === 'outside' ? miniMapExploredCells.length : undefined}>
       {mapPreviewAsset && <img className="mini-map-image" src={mapPreviewAsset} alt="" aria-hidden="true" />}
       <i className="mini-map-shade" aria-hidden="true" />
-      {mapEntities.map((entity) => (
+      {scene === 'outside' && (
+        <>
+          <span className="mini-map-terrain" aria-hidden="true">
+            {miniMapTiles.map((tile) => (
+              <i
+                key={`terrain-${tile.x}-${tile.y}`}
+                className={`mini-map-tile kind-${tile.kind}`}
+                style={{ gridColumn: tile.x + 1, gridRow: tile.y + 1 }}
+              />
+            ))}
+          </span>
+          <span className="mini-map-fog" aria-hidden="true">
+            {miniMapTiles.filter((tile) => !tile.explored).map((tile) => (
+              <i key={`fog-${tile.x}-${tile.y}`} style={{ gridColumn: tile.x + 1, gridRow: tile.y + 1 }} />
+            ))}
+          </span>
+          {miniMapMarkers.map((marker) => (
+            <i
+              key={marker.id}
+              className={`map-node node-${marker.kind}`}
+              data-minimap-marker={marker.kind}
+              style={{ left: `${(marker.x / OUTSIDE_WORLD_W) * 100}%`, top: `${(marker.y / OUTSIDE_WORLD_H) * 100}%` }}
+            />
+          ))}
+          <span className="mini-map-legend" aria-hidden="true"><i className="legend-exit" /> EXIT <i className="legend-resource" /> FIND <i className="legend-trail" /> TRACK</span>
+        </>
+      )}
+      {scene !== 'outside' && mapEntities.map((entity) => (
         <i
           key={`${scene}-${entity.id}`}
           className={`map-node node-${entity.kind} ${nearby?.id === entity.id ? 'is-nearby' : ''} ${currentRegion === storyDestination.region && entity.id === storyDestination.entityId ? 'is-story-target' : ''}`}
@@ -2211,7 +2505,11 @@ export function MossbellFarmGame() {
           style={{ left: `${((entity.x + entity.w / 2) / sceneWorldWidth) * 100}%`, top: `${((entity.y + entity.h / 2) / sceneWorldHeight) * 100}%` }}
         />
       ))}
-      <i className="map-player" style={{ left: `${((player.x + 0.5) / sceneWorldWidth) * 100}%`, top: `${((player.y + 0.5) / sceneWorldHeight) * 100}%` }} />
+      <i
+        className={`map-player ${scene === 'outside' ? classifyPlayerMarkerDirection(player.facing) : ''}`}
+        data-minimap-player-direction={scene === 'outside' ? player.facing : undefined}
+        style={{ left: `${((player.x + 0.5) / sceneWorldWidth) * 100}%`, top: `${((player.y + 0.5) / sceneWorldHeight) * 100}%` }}
+      />
     </div>
   );
 
@@ -2230,13 +2528,14 @@ export function MossbellFarmGame() {
     const nextToolProgression = clearToolProgressionState();
     const nextWorld = createInitialOpenWorldState();
     const nextForaging = createInitialForagingState(nextVillageLife.day);
+    const nextHunting = createInitialHuntingState(nextVillageLife.day);
     const nextProgress = createInitialGameProgress();
     const nextSeason = createInitialSeasonState(nextVillageLife.day);
     const nextWeather = createInitialWeatherState(nextSeason);
     const nextFestival = createInitialFestivalState();
     const nextStory = createInitialStoryState();
     [FARM_STORAGE_KEY, FISHING_STORAGE_KEY, VILLAGE_LIFE_STORAGE_KEY, OPEN_WORLD_STORAGE_KEY,
-      FORAGING_STORAGE_KEY, INTERIOR_STORAGE_KEY, GAME_PROGRESS_STORAGE_KEY, GAME_STARTED_STORAGE_KEY,
+      FORAGING_STORAGE_KEY, HUNTING_STORAGE_KEY, INTERIOR_STORAGE_KEY, GAME_PROGRESS_STORAGE_KEY, GAME_STARTED_STORAGE_KEY,
       ECONOMY_STORAGE_KEY, SHIPPING_STORAGE_KEY, TOOL_PROGRESSION_STORAGE_KEY,
       SEASON_STORAGE_KEY, WEATHER_STORAGE_KEY, FESTIVAL_STORAGE_KEY, STORY_STORAGE_KEY]
       .forEach((key) => window.localStorage.removeItem(key));
@@ -2270,6 +2569,8 @@ export function MossbellFarmGame() {
     setOpenWorldState(nextWorld);
     foragingStateRef.current = nextForaging;
     setForagingState(nextForaging);
+    huntingStateRef.current = nextHunting;
+    setHuntingState(nextHunting);
     setActiveInterior(null);
     setScene('outside');
     lastOutdoorRef.current = { region: 'farm-village', position: nextWorld.positions['farm-village'] };
@@ -2542,7 +2843,7 @@ export function MossbellFarmGame() {
       type: 'fish-caught',
       actionId: nextStoryActionId('fish-caught'),
       fish,
-      region: currentRegion === SEA_ROUTE_REGION_ID ? 'river-coast' : currentRegion,
+      region: getSurfaceStoryRegion(currentRegion),
       season: seasonStateRef.current.season,
     });
     setSelectedInventoryId('fish-basket');
@@ -2799,14 +3100,14 @@ export function MossbellFarmGame() {
   }, []);
 
   const enterBuilding = useCallback((interiorId: InteriorId) => {
-    if (currentRegion === SEA_ROUTE_REGION_ID) return;
+    if (currentRegion === SEA_ROUTE_REGION_ID || currentRegion === MINE_CAVERN_REGION_ID) return;
     cancelFishingRef.current('scene');
     cancelPlayerAction();
     pressedDirectionsRef.current = [];
     const info = INTERIOR_INFO[interiorId];
     const roomEntry = getInteriorEntities(interiorId)[0];
     lastOutdoorRef.current = {
-      region: currentRegion,
+      region: getSurfaceStoryRegion(currentRegion),
       position: getSafeRegionPosition(currentRegion, { x: player.x, y: player.y, facing: player.facing }),
     };
     setActiveInterior(interiorId);
@@ -2925,14 +3226,14 @@ export function MossbellFarmGame() {
           type: 'ore-mined' as const,
           actionId: nextStoryActionId('ore-mined'),
           item: result.item,
-          region: nearbyForageNode.region,
+          region: getSurfaceStoryRegion(nearbyForageNode.region),
           season: seasonStateRef.current.season,
         }
         : {
           type: 'forage-collected' as const,
           actionId: nextStoryActionId('forage-collected'),
           item: result.item,
-          region: nearbyForageNode.region,
+          region: getSurfaceStoryRegion(nearbyForageNode.region),
           season: seasonStateRef.current.season,
         };
       dispatchStoryEvent(storyEvent);
@@ -2952,6 +3253,56 @@ export function MossbellFarmGame() {
     });
     return true;
   }, [dispatchStoryEvent, nearbyForageNode, nextStoryActionId, pickaxeSelected, playPlayerAction, showForageFeedback, triggerCelebration, villageLifeState.day]);
+
+  const interactWithHunting = useCallback(() => {
+    if (!huntingRegion) return false;
+
+    if (nearbyHuntingEncounter) {
+      const result = resolveHuntingEncounter(
+        huntingStateRef.current,
+        nearbyHuntingEncounter.wildlifeId,
+        villageLifeState.day,
+      );
+      huntingStateRef.current = result.state;
+      setHuntingState(result.state);
+      if (result.outcome !== 'captured' || !result.rewardId || !result.wildlifeId) return false;
+      const wildlife = HUNTING_WILDLIFE_INFO[result.wildlifeId];
+      const reward = HUNTING_REWARD_INFO[result.rewardId];
+      setActiveInventoryTab('forage');
+      setSelectedInventoryId(`hunting-${result.rewardId}`);
+      setDialogue({
+        ...farmPatchEntity,
+        name: wildlife.label,
+        label: 'FIELD OBSERVATION',
+        prompt: `${wildlife.label}의 움직임을 조용히 기록했습니다. ${reward.label} +1`,
+        dialogue: [
+          wildlife.description,
+          `${reward.label} +1 · 현장 관찰 수첩에 새 기록이 남았습니다.`,
+        ],
+        tags: ['Hunting', wildlife.label, 'Observed', reward.label],
+      });
+      return true;
+    }
+
+    if (!nearbyHuntingTrack) return false;
+    const result = inspectHuntingTrack(huntingStateRef.current, nearbyHuntingTrack.id, villageLifeState.day);
+    huntingStateRef.current = result.state;
+    setHuntingState(result.state);
+    if (result.outcome !== 'inspected' || !result.wildlifeId) return true;
+    const wildlife = HUNTING_WILDLIFE_INFO[result.wildlifeId];
+    setDialogue({
+      ...farmPatchEntity,
+      name: `${wildlife.label}의 흔적`,
+      label: 'TRACK',
+      prompt: '발자국의 방향을 따라 다음 흔적을 찾았습니다.',
+      dialogue: [
+        wildlife.description,
+        '근처에 조용히 머무는 생물이 보입니다. E로 관찰 기록을 남기세요.',
+      ],
+      tags: ['Hunting', 'Track', wildlife.label],
+    });
+    return true;
+  }, [huntingRegion, nearbyHuntingEncounter, nearbyHuntingTrack, villageLifeState.day]);
 
   const interactWithRanchFenceTarget = useCallback(() => {
     if (!ranchFenceTarget) return false;
@@ -3111,6 +3462,40 @@ export function MossbellFarmGame() {
     return true;
   }, [dispatchStoryEvent, harvestCount, nearbyFarmPlot, nextStoryActionId, playPlayerAction, questStage, showEconomyMessage, showHarvestFeedback, triggerCelebration]);
 
+  const interactWithSpecialRegionGate = useCallback(() => {
+    if (scene !== 'outside' || !nearby) return false;
+
+    if (nearby.id === 'coastBoatDock') {
+      const result = enterSpecialRegion(openWorldStateRef.current, SEA_ROUTE_ENTRY.region, SEA_ROUTE_ENTRY.position);
+      setJournal((current) => addUnique(current, nearby.journalTitle));
+      applyRegionChange(result.state, currentRegion, SEA_ROUTE_ENTRY.region, result.firstVisit, result.worldExplorer);
+      return true;
+    }
+
+    if (nearby.id === 'seaReturnBuoy') {
+      const result = enterSpecialRegion(openWorldStateRef.current, SEA_ROUTE_RETURN.region, SEA_ROUTE_RETURN.position);
+      setJournal((current) => addUnique(current, nearby.journalTitle));
+      applyRegionChange(result.state, currentRegion, SEA_ROUTE_RETURN.region, result.firstVisit, result.worldExplorer);
+      return true;
+    }
+
+    if (nearby.id === 'mineCavernGate') {
+      const result = enterSpecialRegion(openWorldStateRef.current, MINE_CAVERN_ENTRY.region, MINE_CAVERN_ENTRY.position);
+      setJournal((current) => addUnique(current, nearby.journalTitle));
+      applyRegionChange(result.state, currentRegion, MINE_CAVERN_ENTRY.region, result.firstVisit, result.worldExplorer);
+      return true;
+    }
+
+    if (nearby.id === 'cavernReturnLift') {
+      const result = enterSpecialRegion(openWorldStateRef.current, MINE_CAVERN_RETURN.region, MINE_CAVERN_RETURN.position);
+      setJournal((current) => addUnique(current, nearby.journalTitle));
+      applyRegionChange(result.state, currentRegion, MINE_CAVERN_RETURN.region, result.firstVisit, result.worldExplorer);
+      return true;
+    }
+
+    return false;
+  }, [applyRegionChange, currentRegion, nearby, scene]);
+
   const fishingHasPriority = fishingSession.status !== 'idle' || Boolean(fishingCastTarget);
 
   const interact = useCallback(() => {
@@ -3131,6 +3516,8 @@ export function MossbellFarmGame() {
     if (scene === 'outside' && interactWithNearbyAnimal()) return;
     if (scene === 'outside' && interactWithFarmBuildTarget()) return;
     if (scene === 'outside' && interactWithNearbyFarmPlot()) return;
+    if (scene === 'outside' && interactWithSpecialRegionGate()) return;
+    if (scene === 'outside' && interactWithHunting()) return;
     if (scene === 'outside' && interactWithNearbyForage()) return;
 
     const target = nearby;
@@ -3146,20 +3533,6 @@ export function MossbellFarmGame() {
     const interiorId = scene === 'outside' ? getInteriorIdForBuilding(target.id) : null;
     if (interiorId) {
       enterBuilding(interiorId);
-      return;
-    }
-
-    if (target.id === 'coastBoatDock' && scene === 'outside') {
-      const result = enterSpecialRegion(openWorldStateRef.current, SEA_ROUTE_ENTRY.region, SEA_ROUTE_ENTRY.position);
-      setJournal((current) => addUnique(current, target.journalTitle));
-      applyRegionChange(result.state, currentRegion, SEA_ROUTE_ENTRY.region, result.firstVisit, result.worldExplorer);
-      return;
-    }
-
-    if (target.id === 'seaReturnBuoy' && scene === 'outside') {
-      const result = enterSpecialRegion(openWorldStateRef.current, SEA_ROUTE_RETURN.region, SEA_ROUTE_RETURN.position);
-      setJournal((current) => addUnique(current, target.journalTitle));
-      applyRegionChange(result.state, currentRegion, SEA_ROUTE_RETURN.region, result.firstVisit, result.worldExplorer);
       return;
     }
 
@@ -3363,7 +3736,7 @@ export function MossbellFarmGame() {
     }
 
     unlock(target);
-  }, [activeFestival, advanceLifeToNextDay, applyRegionChange, currentEntities, currentRegion, dispatchStoryEvent, enterBuilding, fenceHammerSelected, fishingHasPriority, interactWithFarmBuildTarget, interactWithFishing, interactWithNearbyAnimal, interactWithNearbyFarmPlot, interactWithNearbyForage, interactWithRanchFenceTarget, leaveBuilding, nearby, nextStoryActionId, openCommerce, questObjective, questStage, scene, seasonWeatherLine, triggerCelebration, unlock, villageLifeState, villageTime.phase, weatherState.weather]);
+  }, [activeFestival, advanceLifeToNextDay, applyRegionChange, currentEntities, currentRegion, dispatchStoryEvent, enterBuilding, fenceHammerSelected, fishingHasPriority, interactWithFarmBuildTarget, interactWithFishing, interactWithHunting, interactWithNearbyAnimal, interactWithNearbyFarmPlot, interactWithNearbyForage, interactWithRanchFenceTarget, interactWithSpecialRegionGate, leaveBuilding, nearby, nextStoryActionId, openCommerce, questObjective, questStage, scene, seasonWeatherLine, triggerCelebration, unlock, villageLifeState, villageTime.phase, weatherState.weather]);
 
   useEffect(() => {
     if (typedNameLength >= INTRO_TITLE.length) return undefined;
@@ -3446,6 +3819,11 @@ export function MossbellFarmGame() {
   }, [canContinue, foragingState, gameStarted]);
 
   useEffect(() => {
+    huntingStateRef.current = huntingState;
+    if (gameStarted || canContinue) persistHuntingState(huntingState);
+  }, [canContinue, gameStarted, huntingState]);
+
+  useEffect(() => {
     if (!gameStarted && !canContinue) return;
     persistGameProgress({ version: 1, questStage, harvestCount, journal });
   }, [canContinue, gameStarted, harvestCount, journal, questStage]);
@@ -3457,11 +3835,13 @@ export function MossbellFarmGame() {
   }, [currentRegion, player, scene]);
 
   useEffect(() => {
-    if (scene !== 'outside' || currentRegion === SEA_ROUTE_REGION_ID) return;
-    lastOutdoorRef.current = {
-      region: currentRegion,
-      position: getSafeRegionPosition(currentRegion, { x: player.x, y: player.y, facing: player.facing }),
-    };
+    if (scene !== 'outside') return;
+    if (currentRegion !== SEA_ROUTE_REGION_ID && currentRegion !== MINE_CAVERN_REGION_ID) {
+      lastOutdoorRef.current = {
+        region: getSurfaceStoryRegion(currentRegion),
+        position: getSafeRegionPosition(currentRegion, { x: player.x, y: player.y, facing: player.facing }),
+      };
+    }
     setOpenWorldState((current) => rememberRegionPosition(current, {
       x: player.x,
       y: player.y,
@@ -3471,6 +3851,10 @@ export function MossbellFarmGame() {
 
   useEffect(() => {
     setForagingState((current) => syncForagingDay(current, villageLifeState.day));
+  }, [villageLifeState.day]);
+
+  useEffect(() => {
+    setHuntingState((current) => syncHuntingDay(current, villageLifeState.day));
   }, [villageLifeState.day]);
 
   useEffect(() => {
@@ -3690,14 +4074,14 @@ export function MossbellFarmGame() {
     };
 
     const tick = (time: number) => {
-      const direction = pressedDirectionsRef.current[pressedDirectionsRef.current.length - 1];
+      const direction = getActiveMovementDirection(pressedDirectionsRef.current);
       if (!gameStartedRef.current || !direction) {
         stopMoveLoop();
         stopWalkingRef.current();
         return;
       }
 
-      if (time - lastMoveAtRef.current >= MOVE_INTERVAL_MS) {
+      if (isMoveStepDue(time, lastMoveAtRef.current)) {
         movePlayerRef.current(direction);
         lastMoveAtRef.current = time;
       }
@@ -3777,8 +4161,10 @@ export function MossbellFarmGame() {
       const direction = keyMap[event.code];
       if (direction) {
         event.preventDefault();
-        pressedDirectionsRef.current = pressedDirectionsRef.current.filter((pressed) => pressed !== direction);
-        pressedDirectionsRef.current.push(direction);
+        if (event.repeat) return;
+        pressedDirectionsRef.current = pressMovementKey(pressedDirectionsRef.current, { code: event.code, direction });
+        movePlayerRef.current(direction);
+        lastMoveAtRef.current = performance.now();
         ensureMoveLoop();
         return;
       }
@@ -3793,8 +4179,16 @@ export function MossbellFarmGame() {
       if (usePhaserOutdoor) return;
       const direction = keyMap[event.code];
       if (!direction) return;
-      pressedDirectionsRef.current = pressedDirectionsRef.current.filter((pressed) => pressed !== direction);
-      if (pressedDirectionsRef.current.length === 0) {
+      const release = resolveMovementKeyRelease(pressedDirectionsRef.current, event.code);
+      pressedDirectionsRef.current = release.keys;
+      if (release.shouldMoveImmediately && release.activeDirection) {
+        movePlayerRef.current(release.activeDirection);
+        lastMoveAtRef.current = performance.now();
+        return;
+      }
+
+      if (release.keys.length === 0) {
+        stopMoveLoop();
         stopWalkingRef.current();
       }
     };
@@ -3837,6 +4231,11 @@ export function MossbellFarmGame() {
   const foragePrompt = nearbyForageNode
     ? `${FORAGE_ITEM_INFO[nearbyForageNode.item].label} · ${nearbyForageNode.tool === 'pickaxe' ? '곡괭이 [5]' : 'E로 채집'}`
     : null;
+  const huntingPrompt = nearbyHuntingEncounter
+    ? `${HUNTING_WILDLIFE_INFO[nearbyHuntingEncounter.wildlifeId].label} · E로 현장 관찰`
+    : nearbyHuntingTrack
+      ? `${HUNTING_WILDLIFE_INFO[nearbyHuntingTrack.wildlifeId].label}의 발자국 · E로 조사`
+      : null;
   const interactionFocus = fishingHasPriority
     ? 'fishing'
     : fenceHammerSelected
@@ -3847,6 +4246,8 @@ export function MossbellFarmGame() {
         ? 'farm-build'
         : nearbyFarmPlot
           ? 'farm'
+          : nearbyHuntingEncounter || nearbyHuntingTrack
+            ? 'hunting'
           : nearbyForageNode
             ? 'forage'
             : nearby
@@ -3860,9 +4261,11 @@ export function MossbellFarmGame() {
       ? nearbyAnimal?.id
       : interactionFocus === 'farm-build'
         ? farmBuildTarget?.id
-        : interactionFocus === 'farm'
-          ? nearbyFarmPlot?.id
-          : interactionFocus === 'forage'
+          : interactionFocus === 'farm'
+            ? nearbyFarmPlot?.id
+            : interactionFocus === 'hunting'
+              ? nearbyHuntingEncounter?.id ?? nearbyHuntingTrack?.id
+            : interactionFocus === 'forage'
             ? nearbyForageNode?.id
             : nearby?.id;
   const prompt = interactionFocus === 'fishing'
@@ -3875,6 +4278,8 @@ export function MossbellFarmGame() {
         ? farmBuildPrompt
         : interactionFocus === 'farm'
           ? farmPrompt
+          : interactionFocus === 'hunting'
+            ? huntingPrompt
           : interactionFocus === 'forage'
             ? foragePrompt
             : nearby?.prompt ?? fishingPrompt ?? ranchFencePrompt ?? (scene === 'outside' ? `${REGION_INFO[currentRegion].label} · 길 끝을 따라 다음 지역을 탐험하세요.` : '가구나 문 가까이에서 E를 눌러 살펴보세요.');
@@ -4041,11 +4446,18 @@ export function MossbellFarmGame() {
       data-foraging-loop="v1"
       data-foraging-storage="localStorage"
       data-foraging-storage-key={FORAGING_STORAGE_KEY}
-      data-forage-node-count="11"
+      data-forage-node-count="15"
       data-forage-visible={getVisibleForageNodes(foragingState, currentRegion).length}
       data-forage-inventory-total={getTotalForageInventory(foragingState)}
       data-forage-quest={foragingState.forageQuest.status}
       data-mine-quest={foragingState.mineQuest.status}
+      data-hunting-loop="track-observe-v1"
+      data-hunting-storage="localStorage"
+      data-hunting-storage-key={HUNTING_STORAGE_KEY}
+      data-hunting-day={huntingState.day}
+      data-hunting-tracks={visibleHuntingTracks.map((track) => track.id).join(',')}
+      data-hunting-active={activeHuntingEncounter?.wildlifeId ?? 'none'}
+      data-hunting-journal={huntingState.journal.join(',')}
       data-celebration={celebration?.kind ?? 'none'}
       data-harvest-combo={harvestFeedback?.count ?? 0}
       data-labels-visible={showLabels ? 'true' : 'false'}
@@ -4261,6 +4673,41 @@ export function MossbellFarmGame() {
                   </div>
                 );
               })}
+              {visibleHuntingTracks.map((track) => {
+                const wildlife = HUNTING_WILDLIFE_INFO[track.wildlifeId];
+                const isNearby = nearbyHuntingTrack?.id === track.id;
+                return (
+                  <div
+                    key={`track-${track.id}`}
+                    className={`hunting-track ${isNearby ? 'is-nearby' : ''}`}
+                    style={{ left: track.position.x * TILE, top: track.position.y * TILE, zIndex: 13 + (track.position.y + 1) * 10 }}
+                    aria-label={`${wildlife.label} 발자국: E로 조사`}
+                    data-hunting-track={track.id}
+                    data-hunting-wildlife={track.wildlifeId}
+                  >
+                    <img src={EFFECT_SPRITES.note} alt="" aria-hidden="true" />
+                    <span>TRACK</span>
+                    {showHints && isNearby && <kbd>E</kbd>}
+                  </div>
+                );
+              })}
+              {activeHuntingEncounter && (() => {
+                const wildlife = HUNTING_WILDLIFE_INFO[activeHuntingEncounter.wildlifeId];
+                const isNearby = nearbyHuntingEncounter?.id === activeHuntingEncounter.id;
+                return (
+                  <div
+                    className={`hunting-encounter wildlife-${activeHuntingEncounter.wildlifeId} ${isNearby ? 'is-nearby' : ''}`}
+                    style={{ left: activeHuntingEncounter.encounter.x * TILE - 8, top: activeHuntingEncounter.encounter.y * TILE - 32, zIndex: 14 + (activeHuntingEncounter.encounter.y + 1) * 10 }}
+                    aria-label={`${wildlife.label}: E로 현장 관찰`}
+                    data-hunting-encounter={activeHuntingEncounter.id}
+                    data-hunting-wildlife={activeHuntingEncounter.wildlifeId}
+                  >
+                    <img src={wildlife.asset} alt="" aria-hidden="true" />
+                    <span>OBSERVE</span>
+                    {showHints && isNearby && <kbd>E</kbd>}
+                  </div>
+                );
+              })()}
               <img className={`player-sprite facing-${player.facing} ${isSailing ? 'is-sea-vessel' : playerAction ? 'is-action' : player.walking ? 'is-walking' : 'is-idle'}`} src={worldPlayerSprite} style={{ left: player.x * TILE, top: player.y * TILE, zIndex: getPlayerDepth(player) }} alt={isSailing ? '조종 중인 모스벨 작은 배' : '움직일 수 있는 픽셀 농부'} data-player-sprite={worldPlayerSprite} data-player-action={isSailing ? 'sailing' : playerAction?.kind ?? 'idle'} data-player-action-frame={playerAction?.frame ?? 0} data-sprite-normalization="bottom-centered-transparent-canvas" />
               {forageFeedback && (
                 <div className="forage-feedback" style={{ left: forageFeedback.x * TILE, top: forageFeedback.y * TILE - 52, zIndex: 916 }} role="status" data-forage-feedback={forageFeedback.item}>
@@ -4591,6 +5038,15 @@ export function MossbellFarmGame() {
                       <i aria-hidden="true"><Waves /></i>
                       <span><small>{openWorldState.discovered.includes(SEA_ROUTE_REGION_ID) ? 'SEA ROUTE' : 'UNKNOWN ROUTE'}</small><strong>{openWorldState.discovered.includes(SEA_ROUTE_REGION_ID) ? 'Mossbell Sea' : '???'}</strong></span>
                       <em>{currentRegion === SEA_ROUTE_REGION_ID ? 'YOU ARE SAILING' : openWorldState.discovered.includes(SEA_ROUTE_REGION_ID) ? 'RIVER COAST DOCK' : 'FOG'}</em>
+                    </div>
+                    <div
+                      className={`sea-route-map-card ${openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) ? 'is-discovered' : 'is-hidden'} ${currentRegion === MINE_CAVERN_REGION_ID ? 'is-current' : ''}`}
+                      data-mine-cavern={openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) ? 'discovered' : 'hidden'}
+                    >
+                      {openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) && <img src={getSeasonalMapAsset(MINE_CAVERN_REGION_ID, seasonState.season)} alt="" aria-hidden="true" />}
+                      <i aria-hidden="true"><Mountain /></i>
+                      <span><small>{openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) ? 'CAVERN' : 'UNKNOWN DEPTH'}</small><strong>{openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) ? 'Mossbell Cavern' : '???'}</strong></span>
+                      <em>{currentRegion === MINE_CAVERN_REGION_ID ? 'YOU ARE BELOW' : openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) ? 'MINE FOOTHILL GATE' : 'FOG'}</em>
                     </div>
                     </>
                   )}
@@ -5162,11 +5618,11 @@ export function MossbellFarmGame() {
           >
             {dialoguePortrait && <img className="dialogue-portrait" src={dialoguePortrait} alt="" aria-hidden="true" data-dialogue-portrait={dialoguePortraitNpc} />}
             <span>{dialogue
-              ? (interactionFocus === 'fishing' ? (visibleFishingTarget ? `Near: ${visibleFishingTarget.habitat.toUpperCase()} Water` : 'Near: 물가 찾는 중') : interactionFocus === 'ranch-fence' ? (ranchFenceTarget ? `RANCH BUILD · ${ranchFenceTarget.x}, ${ranchFenceTarget.y}` : 'RANCH BUILD · Find Ground') : interactionFocus === 'animal' && nearbyAnimal ? `Near: ${ANIMAL_INFO[nearbyAnimal.id].name}` : interactionFocus === 'farm-build' ? 'FARM MODE · Empty Ground' : interactionFocus === 'farm' && nearbyFarmPlot ? `Near: Farm Plot ${nearbyFarmPlot.id.replace('plot-', '')}` : interactionFocus === 'forage' && nearbyForageNode ? `Near: ${FORAGE_ITEM_INFO[nearbyForageNode.item].label}` : interactionFocus === 'entity' && nearby ? `Near: ${nearby.name}` : dialogue.name)
+              ? (interactionFocus === 'fishing' ? (visibleFishingTarget ? `Near: ${visibleFishingTarget.habitat.toUpperCase()} Water` : 'Near: 물가 찾는 중') : interactionFocus === 'ranch-fence' ? (ranchFenceTarget ? `RANCH BUILD · ${ranchFenceTarget.x}, ${ranchFenceTarget.y}` : 'RANCH BUILD · Find Ground') : interactionFocus === 'animal' && nearbyAnimal ? `Near: ${ANIMAL_INFO[nearbyAnimal.id].name}` : interactionFocus === 'farm-build' ? 'FARM MODE · Empty Ground' : interactionFocus === 'farm' && nearbyFarmPlot ? `Near: Farm Plot ${nearbyFarmPlot.id.replace('plot-', '')}` : interactionFocus === 'hunting' && (nearbyHuntingEncounter || nearbyHuntingTrack) ? `Near: ${HUNTING_WILDLIFE_INFO[(nearbyHuntingEncounter ?? nearbyHuntingTrack)!.wildlifeId].label}` : interactionFocus === 'forage' && nearbyForageNode ? `Near: ${FORAGE_ITEM_INFO[nearbyForageNode.item].label}` : interactionFocus === 'entity' && nearby ? `Near: ${nearby.name}` : dialogue.name)
               : `QUEST · ${questLabels[questStage]}`}</span>
             <strong>{dialogue ? dialogue.name : prompt}</strong>
             {dialogue && dialogue.dialogue.map((line) => <p key={line}>{line}</p>)}
-            <em>{fishingSession.status === 'bite' ? '[E] 지금 당기기!' : interactionFocus === 'fishing' ? '[E] 낚시' : interactionFocus === 'ranch-fence' ? '[E] 설치 / 철거' : interactionFocus === 'animal' ? '[E] 돌보기 / 수집' : interactionFocus === 'farm-build' ? '[E] 새 밭 만들기' : interactionFocus === 'farm' ? '[E] 농사' : interactionFocus === 'forage' ? '[E] 채집 / 채굴' : interactionFocus === 'entity' ? '[E] 조사 / 입장' : dialogue ? '이동하면 대화 닫기' : 'WASD / 방향키로 이동'}</em>
+            <em>{fishingSession.status === 'bite' ? '[E] 지금 당기기!' : interactionFocus === 'fishing' ? '[E] 낚시' : interactionFocus === 'ranch-fence' ? '[E] 설치 / 철거' : interactionFocus === 'animal' ? '[E] 돌보기 / 수집' : interactionFocus === 'farm-build' ? '[E] 새 밭 만들기' : interactionFocus === 'farm' ? '[E] 농사' : interactionFocus === 'hunting' ? '[E] 흔적 조사 / 관찰' : interactionFocus === 'forage' ? '[E] 채집 / 채굴' : interactionFocus === 'entity' ? '[E] 조사 / 입장' : dialogue ? '이동하면 대화 닫기' : 'WASD / 방향키로 이동'}</em>
           </div>
 
           <nav className="touch-pad" aria-label="Mobile game controls" aria-hidden={commerceView || storyCutscene || mobileInventoryOpen ? 'true' : undefined}>

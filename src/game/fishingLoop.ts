@@ -144,7 +144,7 @@ export function clearFishingState(): FishingState {
 }
 
 export function isFishingWaterCell(x: number, y: number, region: RegionId = 'farm-village') {
-  if (region === 'mossbell-sea') return false;
+  if (region === 'mossbell-sea' || region === 'mossbell-cavern') return false;
   return isWorldWaterCell(region, x, y);
 }
 

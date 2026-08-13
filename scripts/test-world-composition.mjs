@@ -49,17 +49,36 @@ function loadOpenWorldModule() {
     },
     fileName: 'seaRoute.ts',
   }).outputText;
+  const mineCavernSource = readFileSync('src/game/mineCavern.ts', 'utf8');
+  const compiledMineCavern = ts.transpileModule(mineCavernSource, {
+    compilerOptions: {
+      module: ts.ModuleKind.ES2022,
+      target: ts.ScriptTarget.ES2022,
+    },
+    fileName: 'mineCavern.ts',
+  }).outputText;
+  const minimapSource = readFileSync('src/game/minimap.ts', 'utf8')
+    .replace(/^import type \{ RegionId, WorldDirection \} from '\.\/openWorld';\r?\n/m, '');
 
   return Promise.all([
     import(`data:text/javascript;base64,${Buffer.from(compiledLayout).toString('base64')}`),
     import(`data:text/javascript;base64,${Buffer.from(compiledComposition).toString('base64')}`),
     import(`data:text/javascript;base64,${Buffer.from(compiledTerrain).toString('base64')}`),
     import(`data:text/javascript;base64,${Buffer.from(compiledSeaRoute).toString('base64')}`),
-  ]).then(async ([villageLayout, worldComposition, worldTerrain, seaRoute]) => {
+    import(`data:text/javascript;base64,${Buffer.from(compiledMineCavern).toString('base64')}`),
+  ]).then(async ([villageLayout, worldComposition, worldTerrain, seaRoute, mineCavern]) => {
       const source = readFileSync('src/game/openWorld.ts', 'utf8')
+        .replace(
+          /^import \{ normalizeExploredCellsByRegion, revealExploredCellsByRegion, type MinimapCellId \} from '\.\/minimap';\r?\n/m,
+          `${minimapSource}\n`,
+        )
         .replace(
           /^import \{ FARM_VILLAGE_BUILDING_RECTS, FARM_VILLAGE_PATH_RECTS \} from '\.\/villageLayout';\r?\n/m,
           `const FARM_VILLAGE_BUILDING_RECTS = ${JSON.stringify(villageLayout.FARM_VILLAGE_BUILDING_RECTS)};\nconst FARM_VILLAGE_PATH_RECTS = ${JSON.stringify(villageLayout.FARM_VILLAGE_PATH_RECTS)};\n`,
+        )
+        .replace(
+          /import \{\s*MINE_CAVERN_COLLISION_RECTS,[\s\S]*?from '\.\/mineCavern';\r?\n/m,
+          `const MINE_CAVERN_COLLISION_RECTS = ${JSON.stringify(mineCavern.MINE_CAVERN_COLLISION_RECTS)};\nconst MINE_CAVERN_ENTRY = ${JSON.stringify(mineCavern.MINE_CAVERN_ENTRY)};\nconst MINE_CAVERN_MAP_ASSET = ${JSON.stringify(mineCavern.MINE_CAVERN_MAP_ASSET)};\nconst MINE_CAVERN_REGION_ID = ${JSON.stringify(mineCavern.MINE_CAVERN_REGION_ID)};\nconst isMineCavernBlocked = ${mineCavern.isMineCavernBlocked.toString()};\n`,
         )
         .replace(
           /import \{\s*SEA_ROUTE_COLLISION_RECTS,[\s\S]*?from '\.\/seaRoute';\r?\n/m,

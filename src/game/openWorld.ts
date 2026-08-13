@@ -1,4 +1,12 @@
 import { FARM_VILLAGE_BUILDING_RECTS, FARM_VILLAGE_PATH_RECTS } from './villageLayout';
+import { normalizeExploredCellsByRegion, revealExploredCellsByRegion, type MinimapCellId } from './minimap';
+import {
+  MINE_CAVERN_COLLISION_RECTS,
+  MINE_CAVERN_ENTRY,
+  MINE_CAVERN_MAP_ASSET,
+  MINE_CAVERN_REGION_ID,
+  isMineCavernBlocked,
+} from './mineCavern';
 import {
   SEA_ROUTE_COLLISION_RECTS,
   SEA_ROUTE_MAP_ASSET,
@@ -16,7 +24,7 @@ import {
   type WorldRegionId,
 } from './worldComposition';
 
-export type RegionId = WorldRegionId | typeof SEA_ROUTE_REGION_ID;
+export type RegionId = WorldRegionId | typeof SEA_ROUTE_REGION_ID | typeof MINE_CAVERN_REGION_ID;
 export type WorldDirection = WorldEdge;
 export { WORLD_MAP_REGION_ORDER, WORLD_REGION_COORDINATES };
 
@@ -49,6 +57,7 @@ export type OpenWorldState = {
   discovered: RegionId[];
   fastTravelUnlocked: RegionId[];
   positions: Record<RegionId, WorldPosition>;
+  exploredCells: Record<RegionId, MinimapCellId[]>;
   transitionCount: number;
 };
 
@@ -65,7 +74,7 @@ export const WORLD_HEIGHT = 22;
 export const REGION_TRANSITION_SWAP_MS = 360;
 
 export const LAND_REGION_IDS: WorldRegionId[] = [...WORLD_REGION_IDS];
-export const REGION_IDS: RegionId[] = [...LAND_REGION_IDS, SEA_ROUTE_REGION_ID];
+export const REGION_IDS: RegionId[] = [...LAND_REGION_IDS, SEA_ROUTE_REGION_ID, MINE_CAVERN_REGION_ID];
 
 export const REGION_INFO: Record<RegionId, RegionInfo> = {
   'farm-village': {
@@ -103,6 +112,13 @@ export const REGION_INFO: Record<RegionId, RegionInfo> = {
     mapAsset: SEA_ROUTE_MAP_ASSET,
     tone: 'sea',
   },
+  'mossbell-cavern': {
+    label: 'Mossbell Cavern',
+    shortLabel: 'CAVERN',
+    description: '광산 발치 아래로 이어지는 차가운 동굴. 광맥과 낯선 흔적이 깊숙이 이어진다.',
+    mapAsset: MINE_CAVERN_MAP_ASSET,
+    tone: 'mine',
+  },
 };
 
 export const WORLD_GRAPH: Record<RegionId, RegionId[]> = Object.fromEntries(
@@ -110,9 +126,12 @@ export const WORLD_GRAPH: Record<RegionId, RegionId[]> = Object.fromEntries(
     region,
     region === SEA_ROUTE_REGION_ID
       ? ['river-coast']
+      : region === MINE_CAVERN_REGION_ID
+        ? ['mine-foothill']
       : [
         ...WORLD_EXIT_BLUEPRINTS.filter((exit) => exit.region === region).map((exit) => exit.to),
         ...(region === 'river-coast' ? [SEA_ROUTE_REGION_ID] : []),
+        ...(region === 'mine-foothill' ? [MINE_CAVERN_REGION_ID] : []),
       ],
   ]),
 ) as Record<RegionId, RegionId[]>;
@@ -161,21 +180,37 @@ export const REGION_COLLISION_RECTS: Record<RegionId, Array<{ x: number; y: numb
   'river-coast': [],
   'mine-foothill': [],
   'mossbell-sea': [...SEA_ROUTE_COLLISION_RECTS],
+  'mossbell-cavern': [...MINE_CAVERN_COLLISION_RECTS],
 };
 
+function seedExploredCells(
+  positions: Record<RegionId, WorldPosition>,
+  discovered: readonly RegionId[],
+  value?: unknown,
+) {
+  return discovered.reduce((exploredCells, region) => (
+    exploredCells[region].length > 0
+      ? exploredCells
+      : revealExploredCellsByRegion(exploredCells, region, positions[region])
+  ), normalizeExploredCellsByRegion(value, { regionIds: REGION_IDS }));
+}
+
 export function createInitialOpenWorldState(): OpenWorldState {
+  const positions: Record<RegionId, WorldPosition> = {
+    'farm-village': { x: 12, y: 3, facing: 'down' },
+    'whisper-forest': { x: 29, y: 8, facing: 'left' },
+    'river-coast': { x: 13, y: 19, facing: 'up' },
+    'mine-foothill': { x: 2, y: 14, facing: 'right' },
+    'mossbell-sea': { x: 7, y: 17, facing: 'right' },
+    'mossbell-cavern': { ...MINE_CAVERN_ENTRY.position },
+  };
   return {
     version: OPEN_WORLD_SAVE_VERSION,
     currentRegion: 'farm-village',
     discovered: ['farm-village'],
     fastTravelUnlocked: ['farm-village'],
-    positions: {
-      'farm-village': { x: 12, y: 3, facing: 'down' },
-      'whisper-forest': { x: 29, y: 8, facing: 'left' },
-      'river-coast': { x: 13, y: 19, facing: 'up' },
-      'mine-foothill': { x: 2, y: 14, facing: 'right' },
-      'mossbell-sea': { x: 7, y: 17, facing: 'right' },
-    },
+    positions,
+    exploredCells: seedExploredCells(positions, ['farm-village']),
     transitionCount: 0,
   };
 }
@@ -215,12 +250,14 @@ export function normalizeOpenWorldState(value: unknown): OpenWorldState {
     region,
     normalizePosition(region, (positionCandidate as Partial<Record<RegionId, WorldPosition>>)[region], initial.positions[region]),
   ])) as Record<RegionId, WorldPosition>;
+  const exploredCells = seedExploredCells(positions, discovered, candidate.exploredCells);
   return {
     version: OPEN_WORLD_SAVE_VERSION,
     currentRegion,
     discovered,
     fastTravelUnlocked,
     positions,
+    exploredCells,
     transitionCount: Math.max(0, Math.floor(Number(candidate.transitionCount) || 0)),
   };
 }
@@ -266,12 +303,14 @@ export function enterRegion(state: OpenWorldState, exit: RegionExit): RegionEntr
   const fastTravelUnlocked = state.fastTravelUnlocked.includes(exit.to)
     ? state.fastTravelUnlocked
     : [...state.fastTravelUnlocked, exit.to];
+  const arrival = getSafeRegionPosition(exit.to, exit.arrival);
   const nextState: OpenWorldState = {
     ...state,
     currentRegion: exit.to,
     discovered,
     fastTravelUnlocked,
-    positions: { ...state.positions, [exit.to]: getSafeRegionPosition(exit.to, exit.arrival) },
+    positions: { ...state.positions, [exit.to]: arrival },
+    exploredCells: revealExploredCellsByRegion(state.exploredCells, exit.to, arrival),
     transitionCount: state.transitionCount + 1,
   };
   return { state: nextState, firstVisit, worldExplorer: firstVisit && LAND_REGION_IDS.every((region) => discovered.includes(region)) };
@@ -280,11 +319,13 @@ export function enterRegion(state: OpenWorldState, exit: RegionExit): RegionEntr
 export function enterSpecialRegion(state: OpenWorldState, region: RegionId, arrival: WorldPosition): RegionEntryResult {
   const firstVisit = !state.discovered.includes(region);
   const discovered = firstVisit ? [...state.discovered, region] : state.discovered;
+  const safeArrival = getSafeRegionPosition(region, arrival);
   const nextState: OpenWorldState = {
     ...state,
     currentRegion: region,
     discovered,
-    positions: { ...state.positions, [region]: getSafeRegionPosition(region, arrival) },
+    positions: { ...state.positions, [region]: safeArrival },
+    exploredCells: revealExploredCellsByRegion(state.exploredCells, region, safeArrival),
     transitionCount: state.transitionCount + 1,
   };
   return { state: nextState, firstVisit, worldExplorer: false };
@@ -292,22 +333,32 @@ export function enterSpecialRegion(state: OpenWorldState, region: RegionId, arri
 
 export function rememberRegionPosition(state: OpenWorldState, position: WorldPosition): OpenWorldState {
   const previous = state.positions[state.currentRegion];
-  if (previous.x === position.x && previous.y === position.y && previous.facing === position.facing) return state;
-  return { ...state, positions: { ...state.positions, [state.currentRegion]: position } };
+  const nextPosition = getSafeRegionPosition(state.currentRegion, position, previous);
+  const exploredCells = revealExploredCellsByRegion(state.exploredCells, state.currentRegion, nextPosition);
+  if (
+    previous.x === nextPosition.x
+    && previous.y === nextPosition.y
+    && previous.facing === nextPosition.facing
+    && exploredCells[state.currentRegion].length === state.exploredCells[state.currentRegion].length
+  ) return state;
+  return { ...state, positions: { ...state.positions, [state.currentRegion]: nextPosition }, exploredCells };
 }
 
 export function fastTravelTo(state: OpenWorldState, region: RegionId): OpenWorldState {
-  if (!state.fastTravelUnlocked.includes(region) || region === SEA_ROUTE_REGION_ID) return state;
+  if (!state.fastTravelUnlocked.includes(region) || region === SEA_ROUTE_REGION_ID || region === MINE_CAVERN_REGION_ID) return state;
+  const arrival = getSafeRegionPosition(region, FAST_TRAVEL_ARRIVALS[region]);
   return {
     ...state,
     currentRegion: region,
-    positions: { ...state.positions, [region]: getSafeRegionPosition(region, FAST_TRAVEL_ARRIVALS[region]) },
+    positions: { ...state.positions, [region]: arrival },
+    exploredCells: revealExploredCellsByRegion<RegionId>(state.exploredCells, region, arrival),
     transitionCount: state.transitionCount + 1,
   };
 }
 
 export function isRegionBlocked(region: RegionId, x: number, y: number) {
   if (region === SEA_ROUTE_REGION_ID) return isSeaRouteBlocked(x, y);
+  if (region === MINE_CAVERN_REGION_ID) return isMineCavernBlocked(x, y);
   if (region === 'river-coast' && isRiverCoastDockWalkable(x, y)) return false;
   return isWorldWaterCell(region, x, y)
     || isTerrainMaskBlocked(region, x, y)

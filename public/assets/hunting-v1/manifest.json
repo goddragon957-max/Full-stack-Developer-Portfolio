@@ -1,0 +1,33 @@
+{
+  "id": "mossbell-hunting-v1",
+  "source": "OpenAI GPT Image built-in tool",
+  "runtime": {
+    "forestHare": "/assets/hunting-v1/sprites/forest-hare.png",
+    "crystalBeetle": "/assets/hunting-v1/sprites/crystal-beetle.png"
+  },
+  "style": "original cozy high-detail top-down pixel art",
+  "assets": [
+    {
+      "path": "sprites/forest-hare.png",
+      "source": "source/forest-hare-gpt.png",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "alpha": true,
+      "transparent_corners": true,
+      "sha256": "296e4b3d4a59925e0cea718ff009d482e69170965a7dfcfa68f0322841b84703"
+    },
+    {
+      "path": "sprites/crystal-beetle.png",
+      "source": "source/crystal-beetle-gpt.png",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "alpha": true,
+      "transparent_corners": true,
+      "sha256": "1a7d4a42da04789a118effd80e60dafea30ef699a618c9c5fa959eeda78f3d62"
+    }
+  ]
+}

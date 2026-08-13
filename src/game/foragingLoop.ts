@@ -3,13 +3,13 @@ import type { RegionId } from './openWorld';
 import { FORAGE_SPRITES, NPC_WALK_SPRITES, ORE_SPRITES } from './animationCatalog';
 
 export type ForageItemId = 'mushroom' | 'herb' | 'wild-berry' | 'fern' | 'moon-bloom' | 'stone' | 'copper-ore' | 'iron-ore' | 'star-crystal';
-export type ForageNodeId = 'forest-mushroom' | 'forest-herb' | 'forest-berry' | 'forest-fern' | 'forest-moon-bloom' | 'coast-berry' | 'mine-stone-a' | 'mine-stone-b' | 'mine-copper' | 'mine-iron' | 'mine-crystal';
+export type ForageNodeId = 'forest-mushroom' | 'forest-herb' | 'forest-berry' | 'forest-fern' | 'forest-moon-bloom' | 'coast-berry' | 'mine-stone-a' | 'mine-stone-b' | 'mine-copper' | 'mine-iron' | 'mine-crystal' | 'cavern-stone-a' | 'cavern-copper' | 'cavern-iron' | 'cavern-crystal';
 export type OpenWorldNpcId = 'forest-guide' | 'mine-keeper';
 export type ExplorationQuestStatus = 'available' | 'active' | 'ready' | 'complete';
 
 export type ForageNode = {
   id: ForageNodeId;
-  region: 'whisper-forest' | 'river-coast' | 'mine-foothill';
+  region: 'whisper-forest' | 'river-coast' | 'mine-foothill' | 'mossbell-cavern';
   x: number;
   y: number;
   item: ForageItemId;
@@ -79,6 +79,10 @@ export const FORAGE_NODES: ForageNode[] = [
   { id: 'mine-copper', region: 'mine-foothill', x: 15, y: 13, item: 'copper-ore', tool: 'pickaxe' },
   { id: 'mine-iron', region: 'mine-foothill', x: 17, y: 7, item: 'iron-ore', tool: 'pickaxe' },
   { id: 'mine-crystal', region: 'mine-foothill', x: 26, y: 13, item: 'star-crystal', tool: 'pickaxe' },
+  { id: 'cavern-stone-a', region: 'mossbell-cavern', x: 6, y: 13, item: 'stone', tool: 'pickaxe' },
+  { id: 'cavern-copper', region: 'mossbell-cavern', x: 18, y: 9, item: 'copper-ore', tool: 'pickaxe' },
+  { id: 'cavern-iron', region: 'mossbell-cavern', x: 18, y: 16, item: 'iron-ore', tool: 'pickaxe' },
+  { id: 'cavern-crystal', region: 'mossbell-cavern', x: 27, y: 12, item: 'star-crystal', tool: 'pickaxe' },
 ];
 
 export const OPEN_WORLD_NPC_INFO: Record<OpenWorldNpcId, {

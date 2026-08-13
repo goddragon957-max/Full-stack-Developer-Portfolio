@@ -622,6 +622,69 @@ main[data-app="mossbell-farm"] {
   border-radius: 50%;
   font: 950 11px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
 }
+.hunting-track {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  pointer-events: none;
+}
+.hunting-track > img {
+  width: 24px;
+  height: 24px;
+  margin: 5px 4px 0;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: sepia(.24) hue-rotate(212deg) saturate(1.35) drop-shadow(0 2px 0 rgba(43, 28, 55, .4));
+}
+.hunting-track > span,
+.hunting-encounter > span {
+  position: absolute;
+  left: 50%;
+  z-index: 3;
+  translate: -50% 0;
+  padding: 2px 3px;
+  color: #fff3d7;
+  background: rgba(48, 34, 64, .84);
+  border: 1px solid #c4a6ef;
+  font: 950 6px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  white-space: nowrap;
+}
+.hunting-track > span { top: -7px; }
+.hunting-track > kbd,
+.hunting-encounter > kbd {
+  position: absolute;
+  left: 50%;
+  top: -22px;
+  z-index: 4;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  translate: -50% 0;
+  color: #33213e;
+  background: #fff19c;
+  border: 2px solid #6b4b91;
+  border-radius: 50%;
+  font: 950 10px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+}
+.hunting-track.is-nearby > img { filter: sepia(.08) hue-rotate(200deg) saturate(1.7) drop-shadow(0 0 4px #d5b5ff); }
+.hunting-encounter {
+  position: absolute;
+  width: 48px;
+  height: 64px;
+  pointer-events: none;
+}
+.hunting-encounter > img {
+  width: 48px;
+  height: 64px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 0 rgba(42, 26, 17, .38));
+}
+.hunting-encounter > span { top: -8px; }
+.hunting-encounter.is-nearby > img { filter: drop-shadow(0 0 4px #fff19c) saturate(1.14); }
+.farm-game[data-hints-visible="false"] .hunting-track > kbd,
+.farm-game[data-hints-visible="false"] .hunting-encounter > kbd { display: none; }
 .world-hint-layer {
   position: absolute;
   left: var(--camera-left, 0px);
@@ -2226,14 +2289,49 @@ main[data-app="mossbell-farm"] {
   height: 100%;
 }
 .mini-map-image {
+  z-index: 0;
   object-fit: fill;
   image-rendering: pixelated;
 }
 .mini-map-shade {
+  z-index: 2;
   display: block;
   background: rgba(30, 43, 27, .08);
   box-shadow: inset 0 0 24px rgba(22, 13, 7, .25);
 }
+.mini-map-terrain,
+.mini-map-fog {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(32, minmax(0, 1fr));
+  grid-template-rows: repeat(22, minmax(0, 1fr));
+  pointer-events: none;
+}
+.mini-map-terrain { z-index: 1; }
+.mini-map-tile.kind-ground { background: rgba(102, 142, 81, .06); }
+.mini-map-tile.kind-blocked { background: rgba(26, 22, 19, .42); box-shadow: inset 0 0 0 1px rgba(20, 14, 10, .16); }
+.mini-map-tile.kind-water { background: rgba(75, 161, 183, .34); }
+.mini-map-fog { z-index: 3; }
+.mini-map-fog > i { display: block; background: rgba(19, 28, 20, .86); box-shadow: inset 0 0 0 1px rgba(7, 12, 8, .16); }
+.mini-map-legend {
+  position: absolute;
+  right: 5px;
+  bottom: 4px;
+  z-index: 6;
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  padding: 2px 4px;
+  color: #fff1b8;
+  background: rgba(34, 26, 17, .72);
+  border: 1px solid rgba(255, 241, 184, .32);
+  font: 950 5px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+}
+.mini-map-legend > i { width: 5px; height: 5px; display: block; border: 1px solid #2d2114; }
+.mini-map-legend .legend-exit { background: #ffd770; }
+.mini-map-legend .legend-resource { background: #9cff82; }
+.mini-map-legend .legend-trail { background: #b895e9; }
 .map-road {
   position: absolute;
   display: block;
@@ -2250,6 +2348,7 @@ main[data-app="mossbell-farm"] {
   border-radius: 999px;
 }
 .map-node {
+  z-index: 4;
   width: 9px;
   height: 9px;
   background: #4b8f43;
@@ -2259,6 +2358,13 @@ main[data-app="mossbell-farm"] {
 .map-node.node-building { background: #8b5c21; border-color: #3a2617; }
 .map-node.node-door { background: #ffca5c; border-color: #3a2617; }
 .map-node.node-crop { background: #ff6b6b; border-color: #3a2617; }
+.map-node.node-exit { width: 8px; height: 8px; background: #ffd770; border-color: #59351c; border-radius: 2px; }
+.map-node.node-fast-travel { background: #9cff82; border-color: #2f6532; }
+.map-node.node-npc { background: #f5a86d; border-color: #6f3f24; }
+.map-node.node-story { background: #ffd770; border-color: #fff7d8; box-shadow: 0 0 0 2px #6d4526, 0 0 0 4px rgba(255, 215, 112, .62); }
+.map-node.node-resource { width: 7px; height: 7px; background: #9cff82; border-color: #285c31; }
+.map-node.node-trail { width: 7px; height: 7px; background: #b895e9; border-color: #523b73; }
+.map-node.node-special { width: 9px; height: 9px; background: #8ce7e0; border-color: #1f5050; border-radius: 2px; }
 .map-node.is-nearby { box-shadow: 0 0 0 4px #fff19c; }
 .map-node.is-story-target {
   background: #ffd770;
@@ -2267,12 +2373,26 @@ main[data-app="mossbell-farm"] {
   animation: story-target-pulse 1.2s steps(2, end) infinite;
 }
 .map-player {
+  z-index: 5;
   width: 13px;
   height: 13px;
   background: #fff19c;
   border: 3px solid #2d2114;
   box-shadow: 0 0 0 4px rgba(156,255,130,.45);
 }
+.mini-map.is-detailed .map-player {
+  width: 0;
+  height: 0;
+  background: transparent;
+  border: 0;
+  border-style: solid;
+  border-radius: 0;
+  box-shadow: 0 0 0 3px rgba(45, 33, 20, .5);
+}
+.mini-map.is-detailed .map-player.player-up { border-width: 0 6px 11px; border-color: transparent transparent #fff19c; }
+.mini-map.is-detailed .map-player.player-down { border-width: 11px 6px 0; border-color: #fff19c transparent transparent; }
+.mini-map.is-detailed .map-player.player-left { border-width: 6px 11px 6px 0; border-color: transparent #fff19c transparent transparent; }
+.mini-map.is-detailed .map-player.player-right { border-width: 6px 0 6px 11px; border-color: transparent transparent transparent #fff19c; }
 .map-panel p,
 .journal-panel p,
 .settings-panel p {

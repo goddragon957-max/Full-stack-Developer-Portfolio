@@ -21,6 +21,7 @@ const bridge = readRequired('src/game/phaser/bridge.ts');
 const bootScene = readRequired('src/game/phaser/scenes/BootScene.ts');
 const villageScene = readRequired('src/game/phaser/scenes/WorldScene.ts');
 const cameraController = readRequired('src/game/phaser/cameraController.ts');
+const worldRegions = readRequired('src/game/phaser/worldRegions.ts');
 const host = readRequired('src/components/game/PhaserGameHost.tsx');
 const { getFitCameraZoom, updateDeadZoneCamera } = await import('../src/game/phaser/cameraController.ts');
 
@@ -55,7 +56,12 @@ assert(!villageScene.includes('children.removeAll(true)'), 'FarmVillageScene mus
 assert(villageScene.includes('spriteObjects'), 'FarmVillageScene must keep stable sprite objects between React snapshots');
 assert(villageScene.includes('spriteTargets'), 'FarmVillageScene must retain smooth target positions for moving sprites');
 assert(villageScene.includes('updateSpriteMotion'), 'FarmVillageScene must interpolate moving sprites every Phaser frame');
+assert(worldRegions.includes('export const PHASER_TILE_SIZE = 32;'), 'Phaser world and follower must share one 32px tile unit.');
+assert(villageScene.includes('PHASER_TILE_SIZE / (MOVE_INTERVAL_MS * SPRITE_FOLLOW_LAG)'), 'Player follow speed must use the same tile unit as Phaser world coordinates.');
+assert(villageScene.includes("sprite.id !== 'player' && distance > MAX_INTERPOLATED_DISTANCE"), 'A delayed player target must keep interpolating instead of snapping forward.');
 assert(villageScene.includes('advanceWalkFrame') && villageScene.includes('WALK_STRIDE_PX'), 'WorldScene must cycle walk frames by distance travelled, not once per tile');
+assert(villageScene.includes('previousTarget?.walking'), 'WorldScene must carry a walk cycle only while an unfinished movement target remains.');
+assert(villageScene.includes('settleSpriteMotion') && villageScene.includes('asset: sprite.asset'), 'WorldScene must restore the requested idle or action asset after interpolation settles.');
 assert(bridge.includes('frames?: string[]'), 'Sprite snapshots must be able to carry a walk-cycle frame set');
 assert(component.includes('frames: player.walking'), 'The player snapshot must hand Phaser its directional walk frames while moving');
 assert(villageScene.includes('Phaser.Scale.Events.RESIZE'), 'FarmVillageScene must respond when the RESIZE scale mode changes the canvas');
@@ -151,6 +157,8 @@ assert(component.includes('<PhaserGameHost'), 'Farm Village must mount the Phase
 assert(component.includes('data-map-renderer="single-generated-map-image"'), 'The original DOM renderer must remain available for regression comparison');
 assert(component.includes('handleGameInputIntent'), 'Keyboard and touch controls must converge on one typed input handler');
 assert(component.includes("if (intent.type === 'move') movePlayerRef.current(intent.direction)"), 'Phaser movement must reuse the existing React movement and collision path');
+assert(component.includes('resolveMovementKeyRelease'), 'DOM movement must immediately reuse an older held direction when the active key is released.');
+assert(villageScene.includes('resolveMovementKeyRelease'), 'Phaser movement must immediately reuse an older held direction when the active key is released.');
 assert(component.includes('const handleTouchMove = useCallback'), 'One-shot mobile movement must have an explicit lifecycle');
 assert(component.includes("handleGameInputIntent({ type: 'stop-moving' })"), 'Mobile movement must return the player to an idle frame after each step');
 assert(component.includes("onClick={() => handleTouchMove('right')}"), 'Mobile direction buttons must use the one-shot movement lifecycle');

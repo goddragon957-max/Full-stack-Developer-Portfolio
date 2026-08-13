@@ -9,12 +9,18 @@ import {
   type PhaserWorldSnapshot,
 } from '../bridge';
 import { getFitCameraZoom, updateDeadZoneCamera } from '../cameraController';
+import { PHASER_TILE_SIZE } from '../worldRegions';
+import {
+  MOVE_INTERVAL_MS,
+  getActiveMovementDirection,
+  isMoveStepDue,
+  pressMovementKey,
+  resolveMovementKeyRelease,
+  type HeldMovementKey,
+} from '../../movementInput';
 
-// Tile cadence (ms per tile). Must match MOVE_INTERVAL_MS in MossbellFarmGame.tsx
-// so the React move loop and the Phaser sprite interpolation stay in lockstep.
-// 140ms ≈ 7.1 tiles/s — a cozy farm-game walk instead of the previous 10.9/s dash.
-const MOVE_INTERVAL_MS = 140;
-const TILE_STEP_PX = 16;
+// Phaser snapshots use the world-region grid directly, so follower speed must
+// use the same 32px tile unit as each logical movement step.
 // The sprite trails the logical position on purpose. Travelling a tile in exactly
 // MOVE_INTERVAL_MS meant it arrived and then sat still until the next snapshot,
 // so every wobble in React's render timing showed up as a dead stop — and the
@@ -28,7 +34,7 @@ const TILE_STEP_PX = 16;
 // worst-case lag goes 20px -> 28px, i.e. ~177ms -> ~244ms behind the logical tile.
 // Removing that trail entirely needs continuous pixel movement, not a bigger lag.
 const SPRITE_FOLLOW_LAG = 1.25;
-const BASE_SPRITE_SPEED_PX_PER_MS = TILE_STEP_PX / (MOVE_INTERVAL_MS * SPRITE_FOLLOW_LAG);
+const BASE_SPRITE_SPEED_PX_PER_MS = PHASER_TILE_SIZE / (MOVE_INTERVAL_MS * SPRITE_FOLLOW_LAG);
 // Catch-up: speed scales with how far behind the sprite is, so the trail settles
 // at a bounded lag instead of drifting when snapshots arrive late.
 const MAX_INTERPOLATED_DISTANCE = 40;
@@ -47,17 +53,28 @@ const DIRECTION_BY_CODE: Record<string, PhaserDirection | undefined> = {
   KeyD: 'right',
 };
 
+type SpriteMotionTarget = {
+  x: number;
+  y: number;
+  smooth: boolean;
+  asset: string;
+  walking: boolean;
+  frames?: string[];
+};
+
+const SPRITE_POSITION_EPSILON = 0.01;
+
 export class WorldScene extends Phaser.Scene {
   private snapshot: PhaserWorldSnapshot | null = null;
   private unsubscribeSnapshot: (() => void) | null = null;
   private readonly pendingTextures = new Map<string, Promise<void>>();
   private readonly spriteObjects = new Map<string, Phaser.GameObjects.Image>();
-  private readonly spriteTargets = new Map<string, { x: number; y: number; smooth: boolean; frames?: string[] }>();
+  private readonly spriteTargets = new Map<string, SpriteMotionTarget>();
   private readonly strideDistance = new Map<string, number>();
   private readonly hintObjects = new Map<string, Phaser.GameObjects.GameObject[]>();
   private readonly hintSignatures = new Map<string, string>();
   private mapImage: Phaser.GameObjects.Image | null = null;
-  private pressedDirections: PhaserDirection[] = [];
+  private pressedDirections: HeldMovementKey[] = [];
   private lastMoveAt = 0;
   private renderSequence = 0;
   private isDisposed = false;
@@ -117,8 +134,8 @@ export class WorldScene extends Phaser.Scene {
       if (this.pressedDirections.length > 0) this.clearMovement();
       return;
     }
-    const direction = this.pressedDirections[this.pressedDirections.length - 1];
-    if (direction && time - this.lastMoveAt >= MOVE_INTERVAL_MS) {
+    const direction = getActiveMovementDirection(this.pressedDirections);
+    if (direction && isMoveStepDue(time, this.lastMoveAt)) {
       this.bridge.emitInputIntent({ type: 'move', direction });
       this.lastMoveAt = time;
     }
@@ -129,8 +146,7 @@ export class WorldScene extends Phaser.Scene {
     const direction = DIRECTION_BY_CODE[event.code];
     if (direction) {
       if (event.repeat) return;
-      this.pressedDirections = this.pressedDirections.filter((item) => item !== direction);
-      this.pressedDirections.push(direction);
+      this.pressedDirections = pressMovementKey(this.pressedDirections, { code: event.code, direction });
       this.bridge.emitInputIntent({ type: 'move', direction });
       this.lastMoveAt = this.time.now;
       return;
@@ -156,8 +172,15 @@ export class WorldScene extends Phaser.Scene {
   private handleKeyUp(event: KeyboardEvent) {
     const direction = DIRECTION_BY_CODE[event.code];
     if (!direction) return;
-    this.pressedDirections = this.pressedDirections.filter((item) => item !== direction);
-    if (this.pressedDirections.length === 0) this.bridge.emitInputIntent({ type: 'stop-moving' });
+    const release = resolveMovementKeyRelease(this.pressedDirections, event.code);
+    this.pressedDirections = release.keys;
+    if (release.shouldMoveImmediately && release.activeDirection) {
+      this.bridge.emitInputIntent({ type: 'move', direction: release.activeDirection });
+      this.lastMoveAt = this.time.now;
+      return;
+    }
+
+    if (release.keys.length === 0) this.bridge.emitInputIntent({ type: 'stop-moving' });
   }
 
   private clearMovement() {
@@ -379,16 +402,28 @@ export class WorldScene extends Phaser.Scene {
 
       const smooth = this.shouldSmoothSprite(sprite.id);
       const distance = Phaser.Math.Distance.Between(image.x, image.y, sprite.x, sprite.y);
-      if (!smooth || dimensionsChanged || distance > MAX_INTERPOLATED_DISTANCE) {
+      if (!smooth || dimensionsChanged || (sprite.id !== 'player' && distance > MAX_INTERPOLATED_DISTANCE)) {
         image.setPosition(sprite.x, sprite.y);
       }
       // On the frame the player stops, React drops the walk frames but the sprite
       // still has its trailing tile to cover. Carry the frames over — but only
       // while the new asset is itself one of them, so an action pose still wins.
-      const previousFrames = this.spriteTargets.get(sprite.id)?.frames;
-      const frames = sprite.frames
-        ?? (previousFrames?.includes(sprite.asset) ? previousFrames : undefined);
-      this.spriteTargets.set(sprite.id, { x: sprite.x, y: sprite.y, smooth, frames });
+      const previousTarget = this.spriteTargets.get(sprite.id);
+      const previousFrames = previousTarget?.frames;
+      // Keep the gait only while an already-started tile still has distance to
+      // cover. Once it arrives, an idle/action snapshot must win immediately.
+      const canFinishWalk = distance > SPRITE_POSITION_EPSILON
+        && previousTarget?.walking
+        && previousFrames?.includes(sprite.asset);
+      const frames = sprite.frames ?? (canFinishWalk ? previousFrames : undefined);
+      this.spriteTargets.set(sprite.id, {
+        x: sprite.x,
+        y: sprite.y,
+        smooth,
+        asset: sprite.asset,
+        walking: Boolean(sprite.frames),
+        frames,
+      });
     });
 
     this.spriteObjects.forEach((image, id) => {
@@ -414,17 +449,30 @@ export class WorldScene extends Phaser.Scene {
       const dx = target.x - image.x;
       const dy = target.y - image.y;
       const distance = Math.hypot(dx, dy);
-      if (distance < 0.01) {
-        this.strideDistance.set(id, 0);
+      if (distance < SPRITE_POSITION_EPSILON) {
+        this.settleSpriteMotion(id, image, target);
         return;
       }
       // Constant walking speed; scale up smoothly when input jitter queues more
       // than one tile of pending distance so the sprite catches up without snapping.
-      const speed = BASE_SPRITE_SPEED_PX_PER_MS * Math.max(1, distance / TILE_STEP_PX);
+      const speed = BASE_SPRITE_SPEED_PX_PER_MS * Math.max(1, distance / PHASER_TILE_SIZE);
       const step = Math.min(distance, speed * Math.max(0, delta));
-      image.setPosition(image.x + (dx / distance) * step, image.y + (dy / distance) * step);
+      const reachedTarget = distance - step < SPRITE_POSITION_EPSILON;
+      if (reachedTarget) image.setPosition(target.x, target.y);
+      else image.setPosition(image.x + (dx / distance) * step, image.y + (dy / distance) * step);
       this.advanceWalkFrame(id, image, target.frames, step);
+      if (reachedTarget && !target.walking) this.settleSpriteMotion(id, image, target);
     });
+  }
+
+  private settleSpriteMotion(id: string, image: Phaser.GameObjects.Image, target: SpriteMotionTarget) {
+    this.strideDistance.set(id, 0);
+    if (target.walking) return;
+    const assetKey = getPhaserTextureKey(target.asset);
+    if (image.texture.key !== assetKey && this.textures.exists(assetKey)) {
+      image.setTexture(assetKey);
+      image.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
   }
 
   private advanceWalkFrame(id: string, image: Phaser.GameObjects.Image, frames: string[] | undefined, moved: number) {

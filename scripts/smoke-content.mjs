@@ -9,6 +9,9 @@ const villagePulse = readFileSync('src/game/villagePulse.ts', 'utf8');
 const villageLife = existsSync('src/game/villageLife.ts') ? readFileSync('src/game/villageLife.ts', 'utf8') : '';
 const openWorld = existsSync('src/game/openWorld.ts') ? readFileSync('src/game/openWorld.ts', 'utf8') : '';
 const foragingLoop = existsSync('src/game/foragingLoop.ts') ? readFileSync('src/game/foragingLoop.ts', 'utf8') : '';
+const mineCavern = existsSync('src/game/mineCavern.ts') ? readFileSync('src/game/mineCavern.ts', 'utf8') : '';
+const huntingLoop = existsSync('src/game/huntingLoop.ts') ? readFileSync('src/game/huntingLoop.ts', 'utf8') : '';
+const minimap = existsSync('src/game/minimap.ts') ? readFileSync('src/game/minimap.ts', 'utf8') : '';
 const animationCatalog = existsSync('src/game/animationCatalog.ts') ? readFileSync('src/game/animationCatalog.ts', 'utf8') : '';
 const audioSystem = existsSync('src/game/audioSystem.ts') ? readFileSync('src/game/audioSystem.ts', 'utf8') : '';
 const economySystem = existsSync('src/game/economySystem.ts') ? readFileSync('src/game/economySystem.ts', 'utf8') : '';
@@ -23,7 +26,7 @@ const readme = readFileSync('README.md', 'utf8');
 const verify = readFileSync('VERIFY.md', 'utf8');
 const referenceBoard = readFileSync('docs/design/reference-board.md', 'utf8');
 
-const joined = `${app}\n${game}\n${seasonCalendarPanel}\n${farmLoop}\n${villagePulse}\n${villageLife}\n${openWorld}\n${foragingLoop}\n${animationCatalog}\n${audioSystem}\n${economySystem}\n${shippingLoop}\n${toolProgression}\n${seasonSystem}\n${weatherSystem}\n${festivalSystem}\n${css}\n${design}\n${readme}\n${verify}\n${referenceBoard}`;
+const joined = `${app}\n${game}\n${seasonCalendarPanel}\n${farmLoop}\n${villagePulse}\n${villageLife}\n${openWorld}\n${foragingLoop}\n${mineCavern}\n${huntingLoop}\n${minimap}\n${animationCatalog}\n${audioSystem}\n${economySystem}\n${shippingLoop}\n${toolProgression}\n${seasonSystem}\n${weatherSystem}\n${festivalSystem}\n${css}\n${design}\n${readme}\n${verify}\n${referenceBoard}`;
 const publicJoined = `${app}\n${game}\n${seasonCalendarPanel}\n${css}`;
 
 const required = [
@@ -171,10 +174,15 @@ const required = [
   'data-foraging-loop="v1"',
   'data-foraging-storage="localStorage"',
   'data-foraging-storage-key',
-  'data-forage-node-count="11"',
+  'data-forage-node-count="15"',
   'data-forage-inventory-total',
   'data-forage-quest',
   'data-mine-quest',
+  'data-hunting-loop="track-observe-v1"',
+  'data-hunting-storage-key',
+  'data-hunting-tracks',
+  'hunting-track',
+  'hunting-encounter',
   'data-inventory-tab-control="bag-farm-ranch-forage"',
   'data-open-world-storage-key',
   'getFishingCastTarget(player, currentRegion)',
@@ -211,6 +219,7 @@ const required = [
   'whisper-forest',
   'river-coast',
   'mine-foothill',
+  'mossbell-cavern',
   'portfolio-village-life-v2',
   'tomato',
   'corn',
@@ -263,6 +272,11 @@ const required = [
   'gear-button',
   'settings-window',
   'mini-map',
+  'data-minimap="detailed-v1"',
+  'mini-map-terrain',
+  'mini-map-fog',
+  'data-minimap-marker',
+  'data-minimap-player-direction',
   'map-player',
   '오브젝트 이름 표시',
   '상호작용 힌트 표시',
@@ -357,6 +371,9 @@ const requiredFiles = [
   'src/game/openWorld.ts',
   'src/game/worldComposition.ts',
   'src/game/foragingLoop.ts',
+  'src/game/mineCavern.ts',
+  'src/game/huntingLoop.ts',
+  'src/game/minimap.ts',
   'src/game/animationCatalog.ts',
   'src/game/audioSystem.ts',
   'src/game/interiorWorld.ts',
@@ -367,6 +384,10 @@ const requiredFiles = [
   'scripts/process-gpt-interiors.py',
   'scripts/process-gpt-cottages.py',
   'scripts/test-open-world.mjs',
+  'scripts/test-mine-cavern.mjs',
+  'scripts/test-hunting-loop.mjs',
+  'scripts/test-minimap.mjs',
+  'scripts/test-deep-expedition-assets.mjs',
   'scripts/test-world-composition.mjs',
   'scripts/test-interior-world.mjs',
   'scripts/process-gpt-remaster-assets.py',
@@ -550,6 +571,14 @@ const requiredFiles = [
   'public/assets/art-remaster-v1/props/buildings/hana-cottage.png',
   'public/assets/art-remaster-v1/props/buildings/jun-cottage.png',
   'public/assets/audio/manifest.json',
+  'public/assets/mine-cavern-v1/manifest.json',
+  'public/assets/mine-cavern-v1/maps/mossbell-cavern.png',
+  'public/assets/mine-cavern-v1/source/mossbell-cavern-gpt.png',
+  'public/assets/hunting-v1/manifest.json',
+  'public/assets/hunting-v1/source/forest-hare-gpt.png',
+  'public/assets/hunting-v1/source/crystal-beetle-gpt.png',
+  'public/assets/hunting-v1/sprites/forest-hare.png',
+  'public/assets/hunting-v1/sprites/crystal-beetle.png',
 ];
 
 if (game.includes('...currentEntities[0]')) {

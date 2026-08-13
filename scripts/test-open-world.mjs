@@ -48,10 +48,31 @@ const compiledSeaRoute = ts.transpileModule(seaRouteSource, {
 }).outputText;
 const seaRoute = await import(`data:text/javascript;base64,${Buffer.from(compiledSeaRoute).toString('base64')}`);
 
+const mineCavernSource = readFileSync('src/game/mineCavern.ts', 'utf8');
+const compiledMineCavern = ts.transpileModule(mineCavernSource, {
+  compilerOptions: {
+    module: ts.ModuleKind.ES2022,
+    target: ts.ScriptTarget.ES2022,
+  },
+  fileName: 'mineCavern.ts',
+}).outputText;
+const mineCavern = await import(`data:text/javascript;base64,${Buffer.from(compiledMineCavern).toString('base64')}`);
+
+const minimapSource = readFileSync('src/game/minimap.ts', 'utf8')
+  .replace(/^import type \{ RegionId, WorldDirection \} from '\.\/openWorld';\r?\n/m, '');
+
 const source = readFileSync('src/game/openWorld.ts', 'utf8')
+  .replace(
+    /^import \{ normalizeExploredCellsByRegion, revealExploredCellsByRegion, type MinimapCellId \} from '\.\/minimap';\r?\n/m,
+    `${minimapSource}\n`,
+  )
   .replace(
     /^import \{ FARM_VILLAGE_BUILDING_RECTS, FARM_VILLAGE_PATH_RECTS \} from '\.\/villageLayout';\r?\n/m,
     `const FARM_VILLAGE_BUILDING_RECTS = ${JSON.stringify(villageLayout.FARM_VILLAGE_BUILDING_RECTS)};\nconst FARM_VILLAGE_PATH_RECTS = ${JSON.stringify(villageLayout.FARM_VILLAGE_PATH_RECTS)};\n`,
+  )
+  .replace(
+    /import \{\s*MINE_CAVERN_COLLISION_RECTS,[\s\S]*?from '\.\/mineCavern';\r?\n/m,
+    `const MINE_CAVERN_COLLISION_RECTS = ${JSON.stringify(mineCavern.MINE_CAVERN_COLLISION_RECTS)};\nconst MINE_CAVERN_ENTRY = ${JSON.stringify(mineCavern.MINE_CAVERN_ENTRY)};\nconst MINE_CAVERN_MAP_ASSET = ${JSON.stringify(mineCavern.MINE_CAVERN_MAP_ASSET)};\nconst MINE_CAVERN_REGION_ID = ${JSON.stringify(mineCavern.MINE_CAVERN_REGION_ID)};\nconst isMineCavernBlocked = ${mineCavern.isMineCavernBlocked.toString()};\n`,
   )
   .replace(
     /import \{\s*SEA_ROUTE_COLLISION_RECTS,[\s\S]*?from '\.\/seaRoute';\r?\n/m,
@@ -127,6 +148,10 @@ assert(
   canReachRegionCell('river-coast', world.createInitialOpenWorldState().positions['river-coast'], seaRoute.SEA_ROUTE_RETURN.position),
   'River Coast arrival must connect to the ferry dock approach through walkable deck cells',
 );
+assert(
+  canReachRegionCell('mossbell-cavern', world.createInitialOpenWorldState().positions['mossbell-cavern'], mineCavern.MINE_CAVERN_RETURN_APPROACH),
+  'Cavern arrival must connect to the return lift through open cave ground',
+);
 
 // The boat route's fixed anchors. These sit on water and reef-free sea, which no
 // terrain mask covers, so nothing else would notice if a reef rect or the coast
@@ -136,6 +161,8 @@ assert(
 const seaAnchors = [
   ['sea route entry', seaRoute.SEA_ROUTE_REGION_ID, seaRoute.SEA_ROUTE_ENTRY.position],
   ['sea route return approach', seaRoute.SEA_ROUTE_REGION_ID, seaRoute.SEA_ROUTE_RETURN_APPROACH],
+  ['cavern entry', mineCavern.MINE_CAVERN_REGION_ID, mineCavern.MINE_CAVERN_ENTRY.position],
+  ['cavern return approach', mineCavern.MINE_CAVERN_REGION_ID, mineCavern.MINE_CAVERN_RETURN_APPROACH],
 ];
 for (const [label, region, position] of seaAnchors) {
   assert(!world.isRegionBlocked(region, position.x, position.y), `${label} must stay clear at (${position.x},${position.y})`);
@@ -179,6 +206,16 @@ const openMineRoutes = [
 for (const cell of openMineRoutes) {
   assert(!world.isRegionBlocked('mine-foothill', cell.x, cell.y), `${cell.label} must remain walkable`);
 }
+const openCavernRoutes = [
+  { x: 4, y: 17, label: 'cavern arrival path' },
+  { x: 10, y: 17, label: 'west crystal path' },
+  { x: 14, y: 9, label: 'central lift bypass' },
+  { x: 18, y: 17, label: 'south chamber route' },
+  { x: 26, y: 10, label: 'east chamber route' },
+];
+for (const cell of openCavernRoutes) {
+  assert(!world.isRegionBlocked('mossbell-cavern', cell.x, cell.y), `${cell.label} must remain walkable`);
+}
 
 function canReachMineCell(target) {
   const queue = [{ x: 2, y: 14 }];
@@ -210,6 +247,14 @@ const compiledForaging = ts.transpileModule(
   { compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 }, fileName: 'foragingLoop.ts' },
 ).outputText;
 const foraging = await import(`data:text/javascript;base64,${Buffer.from(compiledForaging).toString('base64')}`);
+
+const huntingSource = readFileSync('src/game/huntingLoop.ts', 'utf8')
+  .replace(/import type \{ RegionId \} from '\.\/openWorld';/, '');
+const compiledHunting = ts.transpileModule(
+  huntingSource,
+  { compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 }, fileName: 'huntingLoop.ts' },
+).outputText;
+const hunting = await import(`data:text/javascript;base64,${Buffer.from(compiledHunting).toString('base64')}`);
 
 // Village props and NPC patrols live on the same grid as the buildings, so moving
 // a building (or masking terrain) can swallow them. Anchors must stay clear and
@@ -259,6 +304,13 @@ assert(
 for (const node of foraging.FORAGE_NODES) {
   assert(!world.isRegionBlocked(node.region, node.x, node.y), `${node.id} must stay on reachable ground in ${node.region}`);
 }
+const cavernForageNodes = foraging.FORAGE_NODES.filter((node) => node.region === 'mossbell-cavern');
+assert(cavernForageNodes.length >= 4, 'Mossbell Cavern must contain a small independent set of ore and crystal nodes');
+assert(cavernForageNodes.every((node) => node.tool === 'pickaxe'), 'Cavern resource nodes must preserve the mining tool contract');
+for (const track of hunting.HUNTING_TRACKS) {
+  assert(!world.isRegionBlocked(track.region, track.position.x, track.position.y), `${track.id} trail must stay on walkable ground`);
+  assert(!world.isRegionBlocked(track.region, track.encounter.x, track.encounter.y), `${track.id} encounter must stay on walkable ground`);
+}
 for (const phase of ['dawn', 'day', 'sunset', 'night']) {
   const position = foraging.getOpenWorldNpcPosition('mine-keeper', phase);
   assert(!world.isRegionBlocked('mine-foothill', position.x, position.y), `Mine keeper ${phase} position must remain walkable`);
@@ -280,6 +332,19 @@ for (const region of world.REGION_IDS) {
 assert(recoveredState.positions['farm-village'].x !== 3 || recoveredState.positions['farm-village'].y !== 3, 'Farmhouse collision save must move to a safe village tile');
 assert(recoveredState.positions['whisper-forest'].x !== 17 || recoveredState.positions['whisper-forest'].y !== 4, 'A save in the forest stream must recover to dry ground');
 
+const initialExploration = world.createInitialOpenWorldState();
+assert(initialExploration.exploredCells['farm-village'].length > 0, 'A new save must reveal a small local-map area around the starting position');
+assert(initialExploration.exploredCells['mossbell-cavern'].length === 0, 'Undiscovered special regions must keep their local fog opaque');
+const revealedMove = world.rememberRegionPosition(initialExploration, { x: 13, y: 3, facing: 'right' });
+assert(revealedMove.exploredCells['farm-village'].includes('13:3'), 'Walking must permanently reveal the player cell on the local map');
+const legacyWithoutExploration = world.normalizeOpenWorldState({
+  ...initialExploration,
+  exploredCells: undefined,
+});
+assert(legacyWithoutExploration.exploredCells['farm-village'].length > 0, 'Legacy saves without fog data must recover a safe explored starting area');
+const cavernEntry = world.enterSpecialRegion(initialExploration, mineCavern.MINE_CAVERN_REGION_ID, mineCavern.MINE_CAVERN_ENTRY.position).state;
+assert(cavernEntry.exploredCells['mossbell-cavern'].includes(`${mineCavern.MINE_CAVERN_ENTRY.position.x}:${mineCavern.MINE_CAVERN_ENTRY.position.y}`), 'Entering the cavern must reveal its safe arrival area');
+
 const trappedMineState = world.createInitialOpenWorldState();
 trappedMineState.currentRegion = 'mine-foothill';
 trappedMineState.positions['mine-foothill'] = { x: 5, y: 18, facing: 'right' };
@@ -290,6 +355,11 @@ assert(
     || (recoveredMineState.positions['mine-foothill'].y >= 13 && recoveredMineState.positions['mine-foothill'].y <= 15),
   'Closed-terrace recovery must land on the central route or south corridor',
 );
+const trappedCavernState = world.createInitialOpenWorldState();
+trappedCavernState.currentRegion = 'mossbell-cavern';
+trappedCavernState.positions['mossbell-cavern'] = { x: 9, y: 5, facing: 'right' };
+const recoveredCavernState = world.normalizeOpenWorldState(trappedCavernState);
+assert(!world.isRegionBlocked('mossbell-cavern', recoveredCavernState.positions['mossbell-cavern'].x, recoveredCavernState.positions['mossbell-cavern'].y), 'A save inside the cavern wall must recover onto open cave ground');
 
 assert(world.getRegionExit('farm-village', { x: 1, y: 8 }, 'right') === null, 'A gate must require outward movement');
 assert(world.getRegionExit('farm-village', { x: 20, y: 8 }, 'left') === null, 'A gate must not trigger away from the edge');
@@ -358,7 +428,7 @@ for (const animalId of villageLife.ANIMAL_IDS) {
 // footprints or the tillable rule has to be deliberate.
 // To update: confirm the new blocked set is intended, then paste the hash the
 // failure prints.
-const COLLISION_FINGERPRINT = '1bfbf60b3c200aa53b8518eaf1251afd197c724f6ac7b2362c4e6e0ec34bfe0e';
+const COLLISION_FINGERPRINT = '79b7edad141f76a68cca25b5a95fc6827b02f06b27fd424c896b4d5c94651edc';
 const fingerprintLines = [];
 for (const region of world.REGION_IDS) {
   for (let y = 0; y < world.WORLD_HEIGHT; y += 1) {

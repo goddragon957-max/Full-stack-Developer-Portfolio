@@ -15,10 +15,16 @@ async function loadTypeScript(path, transform = (source) => source) {
 }
 
 const seaRoute = await loadTypeScript('src/game/seaRoute.ts');
-const season = await loadTypeScript('src/game/seasonSystem.ts', (source) => source.replace(
-  /import \{ SEA_ROUTE_MAP_ASSET, SEA_ROUTE_REGION_ID \} from '\.\/seaRoute';/,
-  `const SEA_ROUTE_MAP_ASSET = ${JSON.stringify(seaRoute.SEA_ROUTE_MAP_ASSET)};\nconst SEA_ROUTE_REGION_ID = ${JSON.stringify(seaRoute.SEA_ROUTE_REGION_ID)};`,
-));
+const mineCavern = await loadTypeScript('src/game/mineCavern.ts');
+const season = await loadTypeScript('src/game/seasonSystem.ts', (source) => source
+  .replace(
+    /import \{ MINE_CAVERN_MAP_ASSET, MINE_CAVERN_REGION_ID \} from '\.\/mineCavern';/,
+    `const MINE_CAVERN_MAP_ASSET = ${JSON.stringify(mineCavern.MINE_CAVERN_MAP_ASSET)};\nconst MINE_CAVERN_REGION_ID = ${JSON.stringify(mineCavern.MINE_CAVERN_REGION_ID)};`,
+  )
+  .replace(
+    /import \{ SEA_ROUTE_MAP_ASSET, SEA_ROUTE_REGION_ID \} from '\.\/seaRoute';/,
+    `const SEA_ROUTE_MAP_ASSET = ${JSON.stringify(seaRoute.SEA_ROUTE_MAP_ASSET)};\nconst SEA_ROUTE_REGION_ID = ${JSON.stringify(seaRoute.SEA_ROUTE_REGION_ID)};`,
+  ));
 const weather = await loadTypeScript('src/game/weatherSystem.ts');
 const festival = await loadTypeScript('src/game/festivalSystem.ts');
 

@@ -1,3 +1,4 @@
+import { MINE_CAVERN_MAP_ASSET, MINE_CAVERN_REGION_ID } from './mineCavern';
 import type { CropType } from './farmLoop';
 import type { RegionId } from './openWorld';
 import { SEA_ROUTE_MAP_ASSET, SEA_ROUTE_REGION_ID } from './seaRoute';
@@ -166,6 +167,7 @@ export function getDemandPriceMultiplier(itemId: string, date: SeasonDate) {
 
 export function getSeasonalMapAsset(region: RegionId, season: Season) {
   if (region === SEA_ROUTE_REGION_ID) return SEA_ROUTE_MAP_ASSET;
+  if (region === MINE_CAVERN_REGION_ID) return MINE_CAVERN_MAP_ASSET;
   return `/assets/seasons-v1/maps/${region}-${season}.png`;
 }
 

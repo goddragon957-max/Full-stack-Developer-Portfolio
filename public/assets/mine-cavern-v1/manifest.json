@@ -1,0 +1,24 @@
+{
+  "id": "mossbell-cavern-v1",
+  "source": "OpenAI GPT Image built-in tool",
+  "runtime": {
+    "map": "/assets/mine-cavern-v1/maps/mossbell-cavern.png",
+    "mapSize": [
+      512,
+      352
+    ],
+    "logicalGrid": [
+      32,
+      22
+    ]
+  },
+  "style": "original cozy high-detail top-down pixel art",
+  "maps": [
+    {
+      "path": "maps/mossbell-cavern.png",
+      "source": "source/mossbell-cavern-gpt.png",
+      "source_sha256": "a0dde047b043dd0a6f0becefd19d369509d335d29f3f75de41f92c342b91817c",
+      "sha256": "9f50e43ff64f9341df8b813d242a9933b57d3824c02567d72afc6775b7f67566"
+    }
+  ]
+}

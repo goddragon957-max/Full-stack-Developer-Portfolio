@@ -20,6 +20,7 @@ const TRACK_BY_REGION: Record<RegionId, AudioTrackId> = {
   'river-coast': 'coast-day',
   'mine-foothill': 'mine-day',
   'mossbell-sea': 'coast-day',
+  'mossbell-cavern': 'mine-day',
 };
 
 export const AUDIO_TRACKS: Record<AudioTrackId, { path: string; available: boolean }> = {

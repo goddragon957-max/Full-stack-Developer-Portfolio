@@ -20,7 +20,7 @@ const bootScene = readFileSync('src/game/phaser/scenes/BootScene.ts', 'utf8');
 const worldScene = readRequired('src/game/phaser/scenes/WorldScene.ts');
 const worldRegions = readRequired('src/game/phaser/worldRegions.ts');
 
-const regionIds = ['farm-village', 'whisper-forest', 'river-coast', 'mine-foothill'];
+const regionIds = ['farm-village', 'whisper-forest', 'river-coast', 'mine-foothill', 'mossbell-cavern'];
 
 assert(worldRegions.includes('PHASER_WORLD_REGIONS'), 'Outdoor Phaser regions must have one exported data registry');
 for (const region of regionIds) {
@@ -42,6 +42,8 @@ assert(component.includes('usePhaserOutdoor'), 'All outdoor regions must share t
 assert(!/phaserOutdoorRequested[\s\S]{0,220}currentRegion\s*===\s*'farm-village'/.test(component), 'Outdoor Phaser activation must not be restricted to Farm Village');
 assert(component.includes('getPhaserWorldRegion(currentRegion, seasonState.season)'), 'Snapshots must derive their map and dimensions from the current region registry');
 assert(component.includes('getVisibleForageNodes(foragingState, currentRegion)'), 'Phaser must render forage and ore nodes for the active region');
+assert(worldRegions.includes("'whisper-forest': ['forage', 'fast-travel', 'hunting']"), 'Whisper Forest must advertise the separate hunting interaction');
+assert(worldRegions.includes("'mossbell-cavern': ['mining', 'hunting']"), 'Mossbell Cavern must advertise its separate hunting interaction');
 assert(/region:\s*currentRegion/.test(component), 'The Phaser snapshot must publish the active region');
 assert(component.includes('transition: regionTransition'), 'React transition state must drive the Phaser pixel fade');
 assert(component.includes('currentRegion === \'farm-village\' ? villageLifeState.fencePieces : []'), 'Farm-only fences must not leak into other Phaser regions');
@@ -75,7 +77,7 @@ assert(!worldScene.includes('children.removeAll(true)'), 'WorldScene must reconc
 assert(worldScene.includes("this.scale.off(Phaser.Scale.Events.RESIZE"), 'WorldScene must clean up its resize listener');
 assert(worldScene.includes("this.input.keyboard?.off('keydown'"), 'WorldScene must clean up its keyboard listeners');
 
-assert((packageJson.scripts?.test ?? '').includes('test-phaser-world-regions.mjs'), 'npm test must include the four-region Phaser contract');
+assert((packageJson.scripts?.test ?? '').includes('test-phaser-world-regions.mjs'), 'npm test must include the outdoor Phaser contract');
 
 if (failures.length > 0) {
   console.error('Outdoor Phaser world RED contract failed:');

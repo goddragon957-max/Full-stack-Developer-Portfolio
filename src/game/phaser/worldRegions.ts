@@ -17,7 +17,7 @@ import {
 } from '../../game/openWorld';
 import { getSeasonalMapAsset, SEASONS, type Season } from '../../game/seasonSystem';
 
-const PHASER_TILE_SIZE = 32;
+export const PHASER_TILE_SIZE = 32;
 
 export type PhaserRegionInteractionId =
   | 'buildings'
@@ -27,6 +27,7 @@ export type PhaserRegionInteractionId =
   | 'forage'
   | 'shoreline-fishing'
   | 'mining'
+  | 'hunting'
   | 'story-marker'
   | 'boat-route';
 
@@ -55,14 +56,16 @@ const REGION_NPC_IDS: Record<RegionId, string[]> = {
   'river-coast': [],
   'mine-foothill': ['mine-keeper'],
   'mossbell-sea': [],
+  'mossbell-cavern': [],
 };
 
 const REGION_INTERACTION_IDS: Record<RegionId, PhaserRegionInteractionId[]> = {
   'farm-village': ['buildings', 'farm-plots', 'ranch', 'fast-travel', 'shoreline-fishing'],
-  'whisper-forest': ['forage', 'fast-travel'],
+  'whisper-forest': ['forage', 'fast-travel', 'hunting'],
   'river-coast': ['shoreline-fishing', 'forage', 'fast-travel', 'story-marker', 'boat-route'],
   'mine-foothill': ['mining', 'fast-travel'],
   'mossbell-sea': ['boat-route'],
+  'mossbell-cavern': ['mining', 'hunting'],
 };
 
 function createRegionDefinition(id: RegionId): PhaserWorldRegionDefinition {
