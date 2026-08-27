@@ -4157,3 +4157,157 @@ main[data-app="mossbell-farm"] {
   .celebration-banner { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
   .earnings-feedback { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+/* Playable pass: keep the active route visible while the world stays primary. */
+.quest-tracker {
+  margin: 10px 12px 0;
+  padding: 10px 11px 9px;
+  color: #3a2617;
+  background: rgba(255, 247, 216, .94);
+  border: 3px solid #6d4526;
+  box-shadow: 0 3px 0 rgba(58, 38, 23, .2), inset 0 0 0 2px rgba(255, 255, 255, .46);
+}
+.quest-tracker header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 7px;
+  border-bottom: 2px solid rgba(109, 69, 38, .26);
+}
+.quest-tracker header span {
+  color: #8b5c21;
+  font: 950 9px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  letter-spacing: .08em;
+}
+.quest-tracker header strong {
+  min-width: 0;
+  overflow: hidden;
+  color: #3a2617;
+  font-size: 12px;
+  line-height: 1.1;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quest-tracker ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin: 9px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.quest-tracker li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: #8a7254;
+  font-size: 8px;
+  line-height: 1.1;
+  text-align: center;
+}
+.quest-tracker li::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: calc(50% + 12px);
+  width: calc(100% - 4px);
+  height: 2px;
+  background: #cfb98a;
+}
+.quest-tracker li:last-child::after { display: none; }
+.quest-tracker li > span {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  color: #fff7d8;
+  background: #b89b6d;
+  border: 2px solid #6d4526;
+  border-radius: 50%;
+  font: 950 9px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.quest-tracker li > strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 850;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quest-tracker li.is-active { color: #3a2617; }
+.quest-tracker li.is-active > span {
+  color: #2d2114;
+  background: #9cff82;
+  box-shadow: 0 0 0 3px rgba(156, 255, 130, .26);
+}
+.quest-tracker li.is-complete { color: #5e8b45; }
+.quest-tracker li.is-complete > span { background: #5e9e47; }
+.quest-tracker li.is-complete::after { background: #79bd63; }
+.quest-tracker > p {
+  margin: 0;
+  color: #5f472b;
+  font-size: 11px;
+  line-height: 1.3;
+  font-weight: 800;
+}
+.intro-controls {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.intro-controls span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  color: #ffeec0;
+  background: rgba(45, 33, 20, .46);
+  border: 2px solid rgba(243, 197, 109, .58);
+}
+.intro-controls kbd {
+  min-width: 30px;
+  padding: 3px 5px;
+  color: #2d2114;
+  background: #ffd770;
+  border: 2px solid #2d2114;
+  font: 950 9px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  text-align: center;
+}
+.intro-controls strong {
+  font: 950 9px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  letter-spacing: .06em;
+}
+@media (max-width: 620px) {
+  .quest-tracker {
+    margin: 6px 4px 0;
+    padding: 7px 6px 6px;
+    border-width: 2px;
+  }
+  .quest-tracker header { padding-bottom: 5px; }
+  .quest-tracker header span { font-size: 7px; }
+  .quest-tracker header strong { font-size: 9px; }
+  .quest-tracker ol { gap: 2px; margin: 6px 0; }
+  .quest-tracker li { gap: 3px; font-size: 7px; }
+  .quest-tracker li::after {
+    top: 7px;
+    left: calc(50% + 9px);
+  }
+  .quest-tracker li > span {
+    width: 15px;
+    height: 15px;
+    font-size: 8px;
+  }
+  .quest-tracker > p { font-size: 9px; }
+  .intro-controls { gap: 5px; margin-top: 14px; }
+  .intro-controls span { padding: 5px 6px; }
+  .intro-controls strong { font-size: 8px; }
+}
+@media (max-width: 360px) {
+  .intro-controls span { flex: 1 1 90px; justify-content: center; }
+}

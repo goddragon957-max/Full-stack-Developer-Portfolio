@@ -288,6 +288,10 @@ const required = [
   'data-label-display-mode="nearby-only-default"',
   'data-quest-stage',
   'data-quest-objective',
+  'data-quest-tracker',
+  'ACTIVE ROUTE',
+  'intro-controls',
+  'WASD',
   'visit-seed-shop',
   'harvest-village-crops',
   'inspect-barn',
@@ -559,6 +563,7 @@ const requiredFiles = [
   'public/assets/art-remaster-v1/interiors/manifest.json',
   'public/assets/art-remaster-v1/buildings/cottages-manifest.json',
   'public/assets/art-remaster-v1/source/economy-progression-sheet.png',
+  'public/assets/art-remaster-v1/props/quest-board-v2.png',
   'public/assets/art-remaster-v1/props/shipping-box.png',
   'public/assets/art-remaster-v1/economy/coin.png',
   'public/assets/art-remaster-v1/economy/seed-pouch.png',
@@ -729,7 +734,7 @@ if (
   || remasterManifest.runtime_map_size?.width !== 512
   || remasterManifest.runtime_map_size?.height !== 352
   || remasterManifest.sources?.length !== 20
-  || remasterManifest.assets?.length !== 287
+  || remasterManifest.assets?.length !== 288
   || remasterManifest.maps?.length !== 4
   || remasterManifest.interiors?.length !== 5
   || remasterManifest.audio?.length !== 5

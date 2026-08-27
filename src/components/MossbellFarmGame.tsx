@@ -922,7 +922,7 @@ const outsideEntities: Entity[] = [
     kind: 'prop',
     ...VILLAGE_PROP_LAYOUT.board,
     range: 3,
-    sprite: '/assets/art-remaster-v1/props/quest-board.png',
+    sprite: '/assets/art-remaster-v1/props/quest-board-v2.png',
     label: 'QUEST BOARD',
     prompt: '오늘의 마을 심부름이 붙어 있다.',
     journalTitle: '마을 게시판',
@@ -5381,6 +5381,25 @@ export function MossbellFarmGame() {
                 <small>{WEATHER_INFO[weatherState.weather].label.toUpperCase()}</small>
               </div>
 
+              <section className="quest-tracker" aria-label="Current quest route" data-quest-tracker={questStage}>
+                <header>
+                  <span>ACTIVE ROUTE</span>
+                  <strong>{questLabels[questStage]}</strong>
+                </header>
+                <ol>
+                  {questStageOrder.slice(1, -1).map((step, index) => {
+                    const isComplete = questStage === 'complete' || questStageIndex > index + 1;
+                    const isActive = questStage === step;
+                    return (
+                      <li key={step} className={(isComplete ? 'is-complete ' : '') + (isActive ? 'is-active' : '')} data-quest-step={step}>
+                        <span>{isComplete ? '✓' : index + 1}</span>
+                        <strong>{questLabels[step]}</strong>
+                      </li>
+                    );
+                  })}
+                </ol>
+                <p>{questObjective}</p>
+              </section>
               <section className="farm-toolbelt" aria-label="Farm, fishing, ranch building, and exploration toolbelt" data-farm-toolbelt="six-tools">
                 <header>
                   <span>TOOLBELT</span>
@@ -5645,6 +5664,11 @@ export function MossbellFarmGame() {
             <div className="intro-actions">
               <button type="button" className="intro-start" onClick={newGame}>NEW GAME</button>
               <button type="button" className="intro-start is-continue" onClick={continueGame} disabled={!canContinue}>CONTINUE</button>
+            </div>
+            <div className="intro-controls" aria-label="Game controls">
+              <span><kbd>WASD</kbd><strong>MOVE</strong></span>
+              <span><kbd>E</kbd><strong>INTERACT</strong></span>
+              <span><kbd>1–6</kbd><strong>TOOLS</strong></span>
             </div>
           </div>
         </div>
