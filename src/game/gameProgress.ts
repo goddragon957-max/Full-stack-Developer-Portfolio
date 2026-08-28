@@ -75,11 +75,30 @@ export function persistGameProgress(progress: GameProgress) {
 
 export function markGameStarted() {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(GAME_STARTED_STORAGE_KEY, 'true');
+  try {
+    window.localStorage.setItem(GAME_STARTED_STORAGE_KEY, 'true');
+  } catch {
+    // Starting the current session does not depend on saving its marker.
+  }
 }
 
 export function hasSavedGame(storageKeys: string[]) {
   if (typeof window === 'undefined') return false;
-  return window.localStorage.getItem(GAME_STARTED_STORAGE_KEY) === 'true'
-    || storageKeys.some((key) => window.localStorage.getItem(key) !== null);
+  try {
+    return window.localStorage.getItem(GAME_STARTED_STORAGE_KEY) === 'true'
+      || storageKeys.some((key) => window.localStorage.getItem(key) !== null);
+  } catch {
+    return false;
+  }
+}
+
+export function clearGameStorage(storageKeys: string[]) {
+  if (typeof window === 'undefined') return;
+  for (const key of storageKeys) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // Keep clearing the remaining game saves if one removal fails.
+    }
+  }
 }

@@ -386,12 +386,20 @@ export function loadFarmState(): FarmState {
 
 export function persistFarmState(state: FarmState): void {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(FARM_STORAGE_KEY, JSON.stringify(state));
+  try {
+    window.localStorage.setItem(FARM_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // The current farm session remains playable when storage is unavailable.
+  }
 }
 
 export function clearFarmState(): FarmState {
   if (typeof window !== 'undefined') {
-    window.localStorage.removeItem(FARM_STORAGE_KEY);
+    try {
+      window.localStorage.removeItem(FARM_STORAGE_KEY);
+    } catch {
+      // Reset the in-memory farm even if storage is unavailable.
+    }
   }
   return createInitialFarmState();
 }

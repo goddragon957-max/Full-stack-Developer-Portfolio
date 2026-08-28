@@ -119,11 +119,21 @@ export function loadShippingState(day = 1): ShippingState {
 
 export function persistShippingState(state: ShippingState) {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(SHIPPING_STORAGE_KEY, JSON.stringify(state));
+  try {
+    window.localStorage.setItem(SHIPPING_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // The current shipment remains usable when storage is unavailable.
+  }
 }
 
 export function clearShippingState(day = 1) {
-  if (typeof window !== 'undefined') window.localStorage.removeItem(SHIPPING_STORAGE_KEY);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(SHIPPING_STORAGE_KEY);
+    } catch {
+      // Reset the in-memory shipment even if storage is unavailable.
+    }
+  }
   return createInitialShippingState(day);
 }
 

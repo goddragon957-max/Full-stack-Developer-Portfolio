@@ -154,11 +154,21 @@ export function loadEconomyState(): EconomyState {
 
 export function persistEconomyState(state: EconomyState) {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(ECONOMY_STORAGE_KEY, JSON.stringify(state));
+  try {
+    window.localStorage.setItem(ECONOMY_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // The current economy remains usable when storage is unavailable.
+  }
 }
 
 export function clearEconomyState() {
-  if (typeof window !== 'undefined') window.localStorage.removeItem(ECONOMY_STORAGE_KEY);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(ECONOMY_STORAGE_KEY);
+    } catch {
+      // Reset the in-memory economy even if storage is unavailable.
+    }
+  }
   return createInitialEconomyState();
 }
 

@@ -73,11 +73,21 @@ export function loadToolProgressionState(): ToolProgressionState {
 
 export function persistToolProgressionState(state: ToolProgressionState) {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(TOOL_PROGRESSION_STORAGE_KEY, JSON.stringify(state));
+  try {
+    window.localStorage.setItem(TOOL_PROGRESSION_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Tool upgrades remain usable in the current session without storage.
+  }
 }
 
 export function clearToolProgressionState() {
-  if (typeof window !== 'undefined') window.localStorage.removeItem(TOOL_PROGRESSION_STORAGE_KEY);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(TOOL_PROGRESSION_STORAGE_KEY);
+    } catch {
+      // Reset the in-memory upgrades even if storage is unavailable.
+    }
+  }
   return createInitialToolProgressionState();
 }
 
