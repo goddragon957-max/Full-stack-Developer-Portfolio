@@ -101,6 +101,16 @@ export const HAND_AUTHORED = {
   ],
 };
 
+// Narrow paths traced over the seasonal source art. These cross the coarse
+// forest rectangles without opening neighboring trees or the river itself.
+export const WALKABLE_PATH_CELLS = {
+  'whisper-forest': [
+    [8, 10], [8, 11], [8, 12], [8, 13], [9, 13], [9, 14],
+    [17, 9], [18, 9], [18, 10], [19, 10], [19, 11], [20, 11],
+    [21, 11], [22, 11], [22, 10], [23, 10], [23, 9],
+  ],
+};
+
 export function buildMask(region) {
   const grid = Array.from({ length: ROWS }, () => Array.from({ length: COLS }, () => '.'));
   const hand = HAND_AUTHORED[region];
@@ -119,6 +129,7 @@ export function buildMask(region) {
       }
     }
   }
+  for (const [x, y] of WALKABLE_PATH_CELLS[region] ?? []) grid[y][x] = '.';
   return grid.map((row) => row.join(''));
 }
 

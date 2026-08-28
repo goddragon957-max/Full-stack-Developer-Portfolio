@@ -6,6 +6,7 @@ function assert(condition, message) {
 
 const css = readFileSync('src/styles.css', 'utf8');
 const game = readFileSync('src/components/MossbellFarmGame.tsx', 'utf8');
+const touchControls = readFileSync('src/components/game/TouchControls.tsx', 'utf8');
 
 const dialogueRule = css.match(/\.dialogue-box\s*\{([\s\S]*?)\}/)?.[1] ?? '';
 const openDialogueRule = css.match(/\.dialogue-box\.is-open\s*\{([\s\S]*?)\}/)?.[1] ?? '';
@@ -19,6 +20,9 @@ const inventoryRailInnerRule = css.match(/\.inventory-rail-inner\s*\{([\s\S]*?)\
 const gameViewportRule = css.match(/\.game-viewport\s*\{([\s\S]*?)\}/)?.[1] ?? '';
 const phaserHostRule = css.match(/\.phaser-game-host\s*\{([\s\S]*?)\}/)?.[1] ?? '';
 const mobileInventoryInputRule = css.match(/\.mobile-inventory-toggle,\s*\.mobile-inventory-scrim,\s*\.mobile-inventory-close\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+const pickupLayer = Number(css.match(/\.item-pickup-toast\s*\{[^}]*z-index:\s*(\d+)/)?.[1]);
+const menuLayer = Number(css.match(/\.settings-window\s*\{[^}]*z-index:\s*(\d+)/)?.[1]);
+assert(pickupLayer < menuLayer, 'Transient pickup feedback must not cover menu controls');
 
 assert(/overflow:\s*hidden/.test(dialogueRule), 'Bottom dialogue must not create an internal scrollbar');
 assert(/padding:\s*10px/.test(openDialogueRule), 'Open dialogue must use compact viewport-safe padding');
@@ -30,7 +34,7 @@ assert(game.includes('const DESKTOP_COLLAPSED_DIALOGUE_HEIGHT = 54;'), 'Desktop 
 assert(game.includes('const MOBILE_COLLAPSED_DIALOGUE_HEIGHT = 52;'), 'Mobile status bar must stay compact while dialogue is closed');
 assert(game.includes('const OPEN_DIALOGUE_HEIGHT = 128;'), 'Open dialogue must remain readable without shrinking the game canvas');
 assert(game.includes("data-dialogue-height-mode=\"overlay-dynamic\""), 'Runtime diagnostics must identify the overlay dialogue contract');
-assert(game.includes('data-camera-mode="fit-center"'), 'Runtime diagnostics must identify the fit-center camera mode that keeps the whole region visible');
+assert(game.includes("data-camera-mode={isMobileInventory ? 'follow-player' : 'fit-center'}"), 'Desktop fit and readable mobile follow modes must be explicit');
 assert(!game.includes('fixed-overview'), 'Game-first layout must not restore the whole-map fixed overview');
 assert(game.includes('const DESKTOP_INVENTORY_CONTENT_WIDTH = 368;'), 'Desktop inventory content must remain capped at a readable 368px');
 assert(game.includes('const DESKTOP_INVENTORY_RAIL_MIN = 320;'), 'Desktop inventory rail must remain readable without becoming a second game panel');
@@ -39,11 +43,20 @@ assert(!game.includes('viewport.width - scaledWorldWidth'), 'Unused game width m
 assert(!game.includes('viewport.height - scaledWorldHeight'), 'Unused game height must not be absorbed by the dialogue bar');
 assert(game.includes('data-inventory-rail-width={inventoryRailWidth}'), 'Runtime diagnostics must expose the responsive inventory width');
 assert(game.includes('data-dialogue-bar-height={dialogueBarHeight}'), 'Runtime diagnostics must expose the responsive dialogue height');
-assert(game.includes('data-phaser-edge-fit="fit-letterbox"'), 'Runtime diagnostics must identify fit rendering that letterboxes instead of cropping the region');
+assert(game.includes("data-phaser-edge-fit={isMobileInventory ? 'readable-follow' : 'fit-letterbox'}"), 'Mobile follow must not shrink the world into a tiny letterbox');
 assert(game.includes('data-inventory-layout="single-column"'), 'Desktop HUD must remain a single column at every width');
 assert(game.includes("data-inventory-mode={isMobileInventory ? 'overlay-drawer' : 'fixed-rail'}"), 'Runtime must expose mobile drawer and desktop rail modes');
 assert(game.includes('data-mobile-inventory-open={mobileInventoryOpen ? \'true\' : \'false\'}'), 'Mobile inventory state must be browser-testable');
 assert(game.includes('className="mobile-inventory-toggle"'), 'Mobile must provide an explicit inventory drawer button');
+assert(game.includes("window.matchMedia('(pointer: coarse)').matches"), 'Wide handheld devices must not be classified from width alone');
+assert(game.includes('const isMobileInventory = usesTouchLayout(viewport);'), 'The camera and inventory must use one touch-layout policy');
+assert(game.includes("'touch-landscape' : 'touch-portrait' : 'desktop'"), 'The control layout must expose its orientation without changing domain state');
+assert(game.includes('inert={isMobileInventory && !mobileInventoryOpen}'), 'Hidden drawer controls must not retain keyboard or assistive focus');
+assert(game.includes('mobileInventoryToggleRef.current?.focus({ preventScroll: true })'), 'Closing a drawer must restore focus before it becomes hidden');
+assert(game.includes('getMobileControlsHeight(viewport)'), 'DOM camera and CSS must share the orientation-specific control height');
+assert(game.includes('data-orientation-hint="landscape-recommended"'), 'Portrait users must receive an orientation hint');
+assert(touchControls.includes("window.addEventListener('resize', stop)"), 'Rotation must release held movement');
+assert(touchControls.includes("window.removeEventListener('resize', stop)"), 'Rotation listeners must be cleaned up');
 assert(game.includes('className="mobile-inventory-scrim"'), 'Open mobile inventory must block accidental world input');
 assert(game.includes('className="inventory-rail-inner"'), 'Expanded right HUD must keep its controls in a bounded inner column');
 assert(!game.includes('inventory-rail-status-column'), 'The obsolete wide HUD status column must be removed');

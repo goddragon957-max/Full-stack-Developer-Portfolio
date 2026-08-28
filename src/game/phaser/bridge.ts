@@ -87,6 +87,7 @@ export type PhaserWorldSnapshot = {
   region: RegionId;
   worldWidth: number;
   worldHeight: number;
+  compactViewport: boolean;
   mapAsset: string;
   environment: PhaserEnvironmentSnapshot;
   inputEnabled: boolean;

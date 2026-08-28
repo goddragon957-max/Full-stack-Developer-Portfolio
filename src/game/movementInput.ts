@@ -8,6 +8,12 @@ export type HeldMovementKey = {
 // A shared cadence keeps DOM and Phaser movement visually and logically aligned.
 export const MOVE_INTERVAL_MS = 140;
 
+export function shouldUseNativeKeyboard(code: string, target: { tagName?: string; isContentEditable?: boolean } | null): boolean {
+  const tag = target?.tagName?.toUpperCase();
+  return Boolean(target?.isContentEditable || (tag && ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag))
+    || (tag === 'BUTTON' && (code === 'Space' || code === 'Enter')));
+}
+
 export function pressMovementKey(
   keys: readonly HeldMovementKey[],
   key: HeldMovementKey,

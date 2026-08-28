@@ -55,7 +55,7 @@ const required = [
   'const OPEN_DIALOGUE_HEIGHT = 128;',
   'data-dialogue-height-mode="overlay-dynamic"',
   'data-mobile-fit-mode="camera-fullscreen-safe-area"',
-  'data-camera-mode="fit-center"',
+  "data-camera-mode={isMobileInventory ? 'follow-player' : 'fit-center'}",
   'data-map-grid="32x22"',
   'data-collision-mode="entity-and-water-bounds"',
   'data-depth-sorting="y-axis-feet"',
@@ -564,6 +564,7 @@ const requiredFiles = [
   'public/assets/art-remaster-v1/buildings/cottages-manifest.json',
   'public/assets/art-remaster-v1/source/economy-progression-sheet.png',
   'public/assets/art-remaster-v1/props/quest-board-v2.png',
+  'public/assets/art-remaster-v1/source/quest-board-v2.png',
   'public/assets/art-remaster-v1/props/shipping-box.png',
   'public/assets/art-remaster-v1/economy/coin.png',
   'public/assets/art-remaster-v1/economy/seed-pouch.png',
@@ -733,8 +734,9 @@ if (
   || remasterManifest.logical_tile_size !== 16
   || remasterManifest.runtime_map_size?.width !== 512
   || remasterManifest.runtime_map_size?.height !== 352
-  || remasterManifest.sources?.length !== 20
+  || remasterManifest.sources?.length !== 21
   || remasterManifest.assets?.length !== 288
+  || remasterManifest.validation?.asset_count !== remasterManifest.assets?.length
   || remasterManifest.maps?.length !== 4
   || remasterManifest.interiors?.length !== 5
   || remasterManifest.audio?.length !== 5

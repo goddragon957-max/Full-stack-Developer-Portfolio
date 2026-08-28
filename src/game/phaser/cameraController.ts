@@ -1,4 +1,5 @@
 export type DeadZoneCameraInput = {
+  compactViewport?: boolean;
   canvasWidth: number;
   canvasHeight: number;
   worldWidth: number;
@@ -13,6 +14,7 @@ export type DeadZoneCameraInput = {
 };
 
 export type DeadZoneCameraResult = {
+  mode: 'fit-center' | 'dead-zone-follow';
   zoom: number;
   scrollX: number;
   scrollY: number;
@@ -48,18 +50,24 @@ export function getFitCameraZoom(canvasWidth: number, canvasHeight: number, worl
 }
 
 export function updateDeadZoneCamera(input: DeadZoneCameraInput): DeadZoneCameraResult {
-  const zoom = getFitCameraZoom(input.canvasWidth, input.canvasHeight, input.worldWidth, input.worldHeight);
+  const mode = input.compactViewport ? 'dead-zone-follow' : 'fit-center';
+  // Preserve the desktop overview. Mobile keeps 32px logical tiles readable
+  // and covers tall canvases without introducing empty space around the map.
+  const zoom = mode === 'dead-zone-follow'
+    ? Math.max(1, input.canvasWidth / Math.max(1, input.worldWidth), input.canvasHeight / Math.max(1, input.worldHeight))
+    : getFitCameraZoom(input.canvasWidth, input.canvasHeight, input.worldWidth, input.worldHeight);
   const visibleWidth = Math.min(input.worldWidth, input.canvasWidth / zoom);
   const visibleHeight = Math.min(input.worldHeight, input.canvasHeight / zoom);
-  const maxScrollX = Math.max(0, input.worldWidth - visibleWidth);
-  const maxScrollY = Math.max(0, input.worldHeight - visibleHeight);
+  // Round the far bounds inward so pixel alignment cannot expose a blank edge.
+  const maxScrollX = Math.max(0, Math.floor((input.worldWidth - visibleWidth) * zoom) / zoom);
+  const maxScrollY = Math.max(0, Math.floor((input.worldHeight - visibleHeight) * zoom) / zoom);
   const deadZoneWidth = visibleWidth * clamp(input.deadZoneWidthRatio ?? DEFAULT_DEAD_ZONE_WIDTH_RATIO, 0.2, 0.9);
   const deadZoneHeight = visibleHeight * clamp(input.deadZoneHeightRatio ?? DEFAULT_DEAD_ZONE_HEIGHT_RATIO, 0.2, 0.9);
 
   if (!input.initialized) {
     const scrollX = alignToPhysicalPixel(clamp(input.targetX - visibleWidth / 2, 0, maxScrollX), zoom);
     const scrollY = alignToPhysicalPixel(clamp(input.targetY - visibleHeight / 2, 0, maxScrollY), zoom);
-    return { zoom, scrollX, scrollY, visibleWidth, visibleHeight, deadZoneWidth, deadZoneHeight, moved: false };
+    return { mode, zoom, scrollX, scrollY, visibleWidth, visibleHeight, deadZoneWidth, deadZoneHeight, moved: false };
   }
 
   let scrollX = clamp(input.previousScrollX, 0, maxScrollX);
@@ -77,5 +85,5 @@ export function updateDeadZoneCamera(input: DeadZoneCameraInput): DeadZoneCamera
   scrollX = alignToPhysicalPixel(clamp(scrollX, 0, maxScrollX), zoom);
   scrollY = alignToPhysicalPixel(clamp(scrollY, 0, maxScrollY), zoom);
   const moved = Math.abs(scrollX - input.previousScrollX) > 0.001 || Math.abs(scrollY - input.previousScrollY) > 0.001;
-  return { zoom, scrollX, scrollY, visibleWidth, visibleHeight, deadZoneWidth, deadZoneHeight, moved };
+  return { mode, zoom, scrollX, scrollY, visibleWidth, visibleHeight, deadZoneWidth, deadZoneHeight, moved };
 }

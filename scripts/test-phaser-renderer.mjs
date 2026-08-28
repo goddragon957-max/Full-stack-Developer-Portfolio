@@ -1,4 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
+import * as movementInput from '../src/game/movementInput.ts';
 
 const failures = [];
 
@@ -23,6 +26,7 @@ const villageScene = readRequired('src/game/phaser/scenes/WorldScene.ts');
 const cameraController = readRequired('src/game/phaser/cameraController.ts');
 const worldRegions = readRequired('src/game/phaser/worldRegions.ts');
 const host = readRequired('src/components/game/PhaserGameHost.tsx');
+const touchControls = readRequired('src/components/game/TouchControls.tsx');
 const { getFitCameraZoom, updateDeadZoneCamera } = await import('../src/game/phaser/cameraController.ts');
 
 assert(typeof dependencies.phaser === 'string', 'Phaser must be the only new rendering dependency');
@@ -68,7 +72,7 @@ assert(villageScene.includes('Phaser.Scale.Events.RESIZE'), 'FarmVillageScene mu
 assert(villageScene.includes('syncCameraViewport'), 'FarmVillageScene must synchronize its camera viewport with the resized canvas');
 assert(villageScene.includes('setViewport(0, 0, canvasWidth, canvasHeight)'), 'Phaser camera viewport must fill the complete canvas without dark gutters');
 assert(villageScene.includes('camera.setOrigin(0.5, 0.5)'), 'Phaser camera must use its centered projection origin so bounded fit zoom centers the region inside the canvas');
-assert(villageScene.includes('getFitCameraZoom'), 'WorldScene must derive fit zoom from the canvas and world dimensions so the whole region stays visible');
+assert(villageScene.includes('camera.setZoom(nextCamera.zoom)'), 'WorldScene must use the controller zoom for both rendering and camera telemetry');
 assert(villageScene.includes('updateDeadZoneCamera'), 'WorldScene must resolve its camera through the shared controller');
 assert(villageScene.includes('camera.setBounds(0, 0, snapshot.worldWidth, snapshot.worldHeight)'), 'Bounds must let Phaser center a region smaller than the canvas into a neutral letterbox');
 assert(!villageScene.includes('snapshot.camera.zoom'), 'React snapshots must not dictate Phaser zoom');
@@ -127,6 +131,145 @@ assert(cameraInsideDeadZone.scrollX === cameraBase.scrollX && cameraInsideDeadZo
 assert(!cameraOutsideDeadZone.moved && cameraOutsideDeadZone.scrollX === cameraBase.scrollX, 'A region that fits the canvas must never scroll as the player crosses it');
 assert(cameraOutsideDeadZone.visibleWidth === 1024, 'The whole region width must stay visible so edge buildings are never cropped');
 assert(Math.abs(cameraOutsideDeadZone.scrollX * cameraOutsideDeadZone.zoom - Math.round(cameraOutsideDeadZone.scrollX * cameraOutsideDeadZone.zoom)) < 1e-9, 'Camera scroll must align to a physical pixel');
+
+const mobileInput = {
+  compactViewport: true,
+  canvasWidth: 390, canvasHeight: 652, worldWidth: 1024, worldHeight: 704,
+  targetX: 512, targetY: 352, previousScrollX: 0, previousScrollY: 0, initialized: false,
+};
+const narrowDesktop = updateDeadZoneCamera({ ...mobileInput, canvasWidth: 524, canvasHeight: 390, compactViewport: false });
+assert(narrowDesktop.zoom === getFitCameraZoom(524, 390, 1024, 704), 'An 844px window with a 320px rail must stay in desktop fit mode');
+for (const [canvasWidth, canvasHeight] of [[390, 652], [390, 576], [320, 568], [620, 700], [390, 844], [391, 853]]) {
+  const input = { ...mobileInput, canvasWidth, canvasHeight };
+  const base = updateDeadZoneCamera(input);
+  const label = `${canvasWidth}x${canvasHeight}`;
+  assert(base.zoom === Math.max(1, canvasWidth / input.worldWidth, canvasHeight / input.worldHeight), `${label}: mobile must use native tile size or cover zoom`);
+  assert(32 * base.zoom >= 32, `${label}: a logical tile must occupy at least 32 screen pixels`);
+  assert(input.worldWidth * base.zoom >= canvasWidth && input.worldHeight * base.zoom >= canvasHeight, `${label}: mobile terrain must cover the canvas`);
+  const followInput = { ...input, previousScrollX: base.scrollX, previousScrollY: base.scrollY, initialized: true };
+  const inside = updateDeadZoneCamera({ ...followInput, targetX: base.scrollX + base.visibleWidth / 2 + 16, targetY: base.scrollY + base.visibleHeight / 2 });
+  assert(!inside.moved && inside.scrollX === base.scrollX && inside.scrollY === base.scrollY, `${label}: movement inside the dead zone must not move the camera`);
+  const outside = updateDeadZoneCamera({ ...followInput, targetX: base.scrollX + base.visibleWidth, targetY: base.scrollY + base.visibleHeight });
+  assert(outside.moved && outside.scrollX > base.scrollX, `${label}: crossing the dead zone must follow the player horizontally`);
+  if (input.worldHeight - base.visibleHeight > 1e-9) assert(outside.scrollY > base.scrollY, `${label}: crossing the vertical dead zone must follow the player`);
+  for (const initialized of [false, true]) {
+    for (const target of [-100, 2000]) {
+      const edge = updateDeadZoneCamera({ ...followInput, targetX: target, targetY: target, initialized });
+      assert(edge.scrollX >= 0 && edge.scrollX <= input.worldWidth - edge.visibleWidth + 1e-9, `${label}: horizontal bounds must survive pixel rounding`);
+      assert(edge.scrollY >= 0 && edge.scrollY <= input.worldHeight - edge.visibleHeight + 1e-9, `${label}: vertical bounds must survive pixel rounding`);
+      for (const scroll of [edge.scrollX, edge.scrollY]) {
+        assert(Math.abs(scroll * edge.zoom - Math.round(scroll * edge.zoom)) < 1e-9, `${label}: bounded scroll must align to a screen pixel`);
+      }
+    }
+  }
+}
+for (const [canvasWidth, canvasHeight] of [[621, 652], [844, 390], [1120, 900], [1920, 1080]]) {
+  const input = { ...mobileInput, compactViewport: false, canvasWidth, canvasHeight, previousScrollX: 400, previousScrollY: 52, initialized: true };
+  const desktop = updateDeadZoneCamera(input);
+  assert(desktop.zoom === getFitCameraZoom(canvasWidth, canvasHeight, input.worldWidth, input.worldHeight), `${canvasWidth}px: desktop must retain exact fit zoom`);
+  assert(Math.abs(desktop.visibleWidth - input.worldWidth) < 1e-9 && Math.abs(desktop.visibleHeight - input.worldHeight) < 1e-9, `${canvasWidth}px: resizing from mobile must restore the whole region`);
+  assert(desktop.scrollX === 0 && desktop.scrollY === 0, `${canvasWidth}px: desktop must clear mobile follow scroll`);
+  const movedPlayer = updateDeadZoneCamera({ ...input, previousScrollX: desktop.scrollX, previousScrollY: desktop.scrollY, targetX: 1000, targetY: 680 });
+  assert(!movedPlayer.moved && movedPlayer.scrollX === 0 && movedPlayer.scrollY === 0, `${canvasWidth}px: desktop must remain still as the player crosses the region`);
+}
+
+// Execute the real scene methods with a small engine boundary double; Phaser's
+// full browser renderer is not needed to verify zoom ownership or interpolation.
+const sceneModule = {};
+const sceneImages = [];
+const phaserStub = {
+  Scene: class {},
+  Geom: { Intersects: { RectangleToRectangle: (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y } },
+  Textures: { FilterMode: { NEAREST: 'nearest' } },
+};
+const sceneDependencies = {
+  phaser: { default: phaserStub },
+  '../bridge': { getPhaserTextureKey: (asset) => asset },
+  '../cameraController': { getFitCameraZoom, updateDeadZoneCamera },
+  '../worldRegions': { PHASER_TILE_SIZE: 32 },
+  '../../movementInput': movementInput,
+};
+runInNewContext(ts.transpileModule(villageScene, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: false },
+}).outputText, {
+  exports: sceneModule,
+  Image: class { constructor() { sceneImages.push(this); } },
+  require: (id) => {
+    if (!(id in sceneDependencies)) throw new Error(`Unexpected scene test dependency: ${id}`);
+    return sceneDependencies[id];
+  },
+});
+for (const canvasHeight of [652, 576, 844]) {
+  let reportedCamera;
+  const scene = new sceneModule.WorldScene({ emitCameraState: (state) => { reportedCamera = state; } });
+  const camera = {
+    setViewport(_x, _y, width, height) { Object.assign(this, { width, height }); },
+    setOrigin(x, y) { Object.assign(this, { originX: x, originY: y }); },
+    setBounds() {},
+    setZoom(zoom) { this.zoom = zoom; },
+    setScroll(scrollX, scrollY) { Object.assign(this, { scrollX, scrollY }); },
+  };
+  scene.game = { canvas: { width: 390, height: canvasHeight, dataset: {} } };
+  scene.cameras = { main: camera };
+  const snapshot = { compactViewport: true, worldWidth: 1024, worldHeight: 704, player: { x: 496, y: 320, width: 32, height: 40 } };
+  scene.syncCameraViewport(snapshot);
+  const expected = updateDeadZoneCamera({ ...mobileInput, canvasHeight });
+  assert(camera.zoom === expected.zoom && reportedCamera.zoom === camera.zoom, `390x${canvasHeight}: scene render and telemetry must use the controller zoom`);
+  // Phaser's centered projection offsets worldView from its raw scroll at zoom != 1.
+  const viewX = camera.scrollX + camera.width / 2 - camera.width / (2 * camera.zoom);
+  const viewY = camera.scrollY + camera.height / 2 - camera.height / (2 * camera.zoom);
+  assert(Math.abs(viewX - expected.scrollX) < 1e-9 && Math.abs(viewY - expected.scrollY) < 1e-9, `390x${canvasHeight}: the rendered viewport must follow the controller's world coordinates`);
+  assert(scene.game.canvas.dataset.phaserCameraMode !== 'fit-center', `390x${canvasHeight}: mobile diagnostics must identify the following camera`);
+}
+
+const motionScene = new sceneModule.WorldScene({});
+motionScene.cameras = { main: { worldView: { x: 500, y: 0, width: 390, height: 704 } } };
+function makeMotionImage() {
+  return {
+    x: 100, y: 100, texture: { key: 'idle' },
+    getBounds() { return { x: this.x, y: this.y, width: 32, height: 32 }; },
+    setPosition(x, y) { this.x = x; this.y = y; },
+  };
+}
+const playerImage = makeMotionImage();
+const npcImage = makeMotionImage();
+for (const [id, image] of [['player', playerImage], ['entity-npc', npcImage]]) {
+  motionScene.spriteObjects.set(id, image);
+  motionScene.spriteTargets.set(id, { x: 560, y: 100, smooth: true, asset: 'idle', walking: false });
+}
+motionScene.updateSpriteMotion(16);
+assert(playerImage.x > 100 && playerImage.x < 560, 'An offscreen player must keep interpolating toward the target without snapping');
+assert(npcImage.x === 100, 'Offscreen non-player sprites must retain their culling optimization');
+for (let frame = 0; frame < 180; frame += 1) motionScene.updateSpriteMotion(16);
+assert(playerImage.x === 560 && playerImage.y === 100, 'A player left behind by camera scroll must reach the target and settle');
+
+// Image events may arrive after React unmount has destroyed the texture manager.
+const lateTextureScene = new sceneModule.WorldScene({});
+let lateUploads = 0;
+lateTextureScene.textures = {
+  game: null,
+  exists: () => false,
+  addImage() { lateUploads++; return this.game.renderer; },
+};
+const lateTexturePromise = lateTextureScene.ensureTexture('delayed-sprite.png');
+lateTextureScene.isDisposed = true;
+let lateCallbackError;
+try { sceneImages.at(-1).onload(); } catch (error) { lateCallbackError = error; }
+assert(!lateCallbackError, `A late image callback must not touch a destroyed renderer: ${lateCallbackError?.message ?? ''}`);
+assert(lateUploads === 0, 'Disposed scenes must never upload a late texture');
+if (!lateCallbackError) {
+  await lateTexturePromise;
+  assert(lateTextureScene.pendingTextures.size === 0, 'Cancelled texture work must settle and release its pending entry');
+}
+
+const failedTextureScene = new sceneModule.WorldScene({});
+failedTextureScene.textures = { exists: () => false, addImage() { throw new Error('GPU upload rejected'); } };
+const failedTexturePromise = failedTextureScene.ensureTexture('bad-upload.png').then(() => false, error => error.message === 'GPU upload rejected');
+let uploadCallbackError;
+try { sceneImages.at(-1).onload(); } catch (error) { uploadCallbackError = error; }
+assert(!uploadCallbackError, 'Texture upload errors must reject the promise instead of escaping the image event');
+if (!uploadCallbackError) assert(await failedTexturePromise, 'Texture upload errors must reach the existing fallback error path');
+
 assert(!bridge.includes('PhaserCameraSnapshot'), 'Camera ownership must stay inside Phaser instead of the React bridge');
 assert(villageScene.includes("this.scale.off(Phaser.Scale.Events.RESIZE"), 'FarmVillageScene must remove its scale resize listener during disposal');
 assert(!villageScene.includes('mapBackdrop'), 'The seasonal gutter backdrop must stay outside WebGL to avoid duplicate texture sampling');
@@ -159,9 +302,20 @@ assert(component.includes('handleGameInputIntent'), 'Keyboard and touch controls
 assert(component.includes("if (intent.type === 'move') movePlayerRef.current(intent.direction)"), 'Phaser movement must reuse the existing React movement and collision path');
 assert(component.includes('resolveMovementKeyRelease'), 'DOM movement must immediately reuse an older held direction when the active key is released.');
 assert(villageScene.includes('resolveMovementKeyRelease'), 'Phaser movement must immediately reuse an older held direction when the active key is released.');
-assert(component.includes('const handleTouchMove = useCallback'), 'One-shot mobile movement must have an explicit lifecycle');
-assert(component.includes("handleGameInputIntent({ type: 'stop-moving' })"), 'Mobile movement must return the player to an idle frame after each step');
-assert(component.includes("onClick={() => handleTouchMove('right')}"), 'Mobile direction buttons must use the one-shot movement lifecycle');
+assert(component.includes('<TouchControls disabled={!gameplayInputEnabled || (usePhaserOutdoor && !phaserReady)}'), 'The held D-pad must respect both the shared input gate and renderer readiness');
+assert(component.includes("onMove={direction => handleGameInputIntent({ type: 'move', direction })}"), 'Held mobile movement must use the same input bridge as the keyboard');
+assert(component.includes("onStop={() => handleGameInputIntent({ type: 'stop-moving' })}"), 'Releasing the mobile D-pad must stop walking through the shared input bridge');
+assert(touchControls.includes('window.setInterval(() => callbacks.current.onMove(direction), MOVE_INTERVAL_MS)'), 'Holding a direction must repeat at the existing movement cadence');
+assert(touchControls.includes('setPointerCapture(event.pointerId)'), 'Held mobile movement must capture its active pointer');
+assert(touchControls.includes('onPointerUp={release}') && touchControls.includes('onPointerCancel={release}') && touchControls.includes('onLostPointerCapture={release}'), 'Release, cancellation, and lost pointer capture must stop held movement');
+assert(touchControls.includes('if (pointer.current === event.pointerId) stop()'), 'Only the active pointer may release held movement');
+assert(/const stop = useCallback\([\s\S]*?window\.clearInterval\(timer\.current\)[\s\S]*?timer\.current = null;[\s\S]*?pointer\.current = null;[\s\S]*?callbacks\.current\.onStop\(\)/.test(touchControls), 'Stopping held movement must clear the timer, pointer, and walking state');
+assert(touchControls.includes('if (disabled) stop()'), 'Opening an input-blocking overlay must stop held mobile movement');
+const touchCleanup = touchControls.match(/return \(\) => \{([\s\S]*?)\};/)?.[1] ?? '';
+assert(touchCleanup.includes('window.clearInterval(timer.current)'), 'Unmounting TouchControls must clear its movement timer');
+for (const event of ['blur', 'pagehide']) {
+  assert(touchControls.includes(`window.addEventListener('${event}', stop)`) && touchCleanup.includes(`window.removeEventListener('${event}', stop)`), `TouchControls must stop on ${event} and remove the listener on unmount`);
+}
 assert(component.includes('isBlockedByEntity(nextX, nextY'), 'The existing entity and terrain collision guard must remain authoritative');
 assert(component.includes('getPhaserWorldRegion(currentRegion, seasonState.season)'), 'Outdoor Phaser snapshots must select the active region and seasonal map');
 assert(!component.includes('camera: {'), 'MossbellFarmGame must not calculate Phaser camera state');

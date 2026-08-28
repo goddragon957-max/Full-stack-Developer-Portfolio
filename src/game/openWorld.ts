@@ -197,7 +197,7 @@ function seedExploredCells(
 
 export function createInitialOpenWorldState(): OpenWorldState {
   const positions: Record<RegionId, WorldPosition> = {
-    'farm-village': { x: 12, y: 3, facing: 'down' },
+    'farm-village': { x: 2, y: 7, facing: 'left' },
     'whisper-forest': { x: 29, y: 8, facing: 'left' },
     'river-coast': { x: 13, y: 19, facing: 'up' },
     'mine-foothill': { x: 2, y: 14, facing: 'right' },

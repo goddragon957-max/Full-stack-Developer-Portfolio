@@ -25,19 +25,23 @@ Mossbell Farm is a game-first cozy farming RPG. The first screen is the playable
 ## Interface
 
 - The game world remains the primary full-screen surface.
-- A fixed right rail contains player status, tools, inventory tabs, and the current objective.
+- On desktop, a fixed 320–368px right rail contains player status, tools, inventory tabs, and the current objective. Touch devices use a closed-by-default overlay drawer instead.
 - Dialogue stays in a bottom bar.
 - The gear menu contains MAP, CALENDAR, JOURNAL, AUDIO, SETUP, and RESET.
 - MAP reuses the active GPT seasonal region art for discovered-region thumbnails and the local position preview.
 - CALENDAR shows all four seasons, a deterministic seven-day forecast, festivals, and preferred crops.
 - SETUP owns display and time controls; RESET contains only isolated farm, ranch, and fishing data resets.
-- The right rail always shows GOLD; on wide Phaser screens it may expand into unused map gutters while commerce remains a compact in-game window.
+- The inventory shows GOLD and remains a bounded single column; unused map space never expands the rail. Commerce remains a compact in-game window.
 - The farmhouse shipping box accepts same-day edits and settles an itemized receipt on the next date.
 - A compact season and weather strip stays below the village clock; the full seven-day planner lives in the CALENDAR tab.
 - Harvest Night and Starlight Festival reuse the Farm Village plaza, dialogue bar, journal, inventory, and celebration layers.
 - MAIN STORY lives inside the existing JOURNAL, MAP, CALENDAR, dialogue, and cutscene layers rather than opening a separate page.
 - Story destinations are highlighted on both the world map and local preview; short skippable cutscenes never block the right rail.
-- Mobile uses the same world and systems with touch movement and an `E` action button.
+- Landscape is the primary mobile layout: full-width readable world, left held D-pad, right contextual `E`, six quick tools, and a visible next-destination map button. Portrait is a fallback with a non-blocking rotation hint that disappears while a panel is open.
+- Camera and inventory share one pointer-aware viewport policy. A wide coarse-pointer phone must not become a desktop rail layout; a narrow mouse-driven desktop must retain its fit camera.
+- Short landscape screens keep 44px gameplay targets through a two-row arrow cluster and three-column tools. Dialogue retains its text; duplicate pickup overlays yield to controls and menus.
+- Rotation changes layout, never player coordinates, quest progress, saves, or the active renderer. Held input stops on resize, blur, pointer cancellation, and blocking overlays.
+- Opening inventory blocks world input; closing it restores focus to BAG and makes the hidden controls inert.
 - Selecting the hoe activates FARM MODE: movement toward an empty field cell targets it, and `E` tills a new persistent plot for the existing seed, water, growth, and harvest loop.
 - Selecting the fishing rod activates shoreline casting: facing any valid pond, river, or coast water cell exposes one cast target without permanent fishing-zone markers.
 
@@ -57,14 +61,19 @@ Mossbell Farm is a game-first cozy farming RPG. The first screen is the playable
 - `src/game/weatherSystem.ts`: deterministic daily weather, rain application, and audio mix rules
 - `src/game/festivalSystem.ts`: annual festival schedule, plaza interactions, souvenirs, and journal completion
 - `src/game/storySystem.ts`: action-gated chapters, seasonal seals, story destinations, dialogue, cutscenes, save migration, and ending rewards
+- `src/game/interactionTarget.ts`: facing-first selection within existing entity ranges
+- `src/game/questGuide.ts`: one state-derived first-quest instruction and destination for HUD, map, and world marker
+- `src/components/game/TouchControls.tsx`: pointer lifecycle and held movement using the existing 140ms cadence
+- `src/game/phaser/cameraController.ts`: desktop fit versus readable touch follow camera, without owning player movement
 
 ## Constraints
 
 - Preserve existing save keys for backward compatibility.
 - Do not add a new runtime dependency for game logic or visuals.
 - Do not copy commercial farming RPG or RPG Maker assets.
-- Do not expand the outdoor map resolution; right-rail and dialogue chrome may adapt to absorb unused fixed-overview space.
+- Do not expand the outdoor map resolution. Chrome adapts to the viewport; it does not absorb unused map space or alter domain coordinates.
 - Seasonal maps preserve the same collision, building, fishing-water, exit, and interaction coordinates as their base region.
 - The seasonal ranch enclosure uses a flat, straight-top rectangular GPT gate; the former rounded gate is removed during deterministic map assembly.
 - Story progress only advances from actions performed after the relevant chapter starts; existing inventory cannot retroactively complete objectives.
 - Story rewards and chapter-completion cutscenes are idempotent across refreshes and repeated interactions.
+- Late image completion after a Phaser scene is disposed must not upload textures or emit a stale runtime failure. Active upload failures still reach the existing safe-fallback path.

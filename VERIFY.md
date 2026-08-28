@@ -7,6 +7,7 @@ npm test
 npm run lint
 npm run build
 python scripts/clean-sprite-mattes.py --check
+git diff --check
 ```
 
 `npm test` covers content markers, weather-aware audio mapping, the complete outdoor region loop, mine cliff collision and trapped-save recovery, five building interiors, safe arrivals, room collisions, persistence normalization, expandable `5x4` farming, free shoreline casting, economy purchases, quality-aware shipping, inventory deduction, tool progression, four seven-day seasons, deterministic weather, automatic rain watering, seasonal fishing pools, annual festival rewards, and the complete prologue-to-finale story state machine.
@@ -25,8 +26,8 @@ Run the game at `http://127.0.0.1:4193/` and verify:
 8. Check MAP, CALENDAR, JOURNAL, AUDIO, SETUP, RESET, and all four inventory tabs.
 9. Confirm MAP thumbnails and the local preview use the active seasonal region art; undiscovered regions remain obscured.
 10. Confirm CALENDAR shows exactly seven days, one current day, deterministic weather, and the matching seasonal festival.
-11. Check desktop `1440x900` and mobile `390x844` for overlap and horizontal scrolling.
-12. Confirm browser console errors remain at zero.
+11. Check desktop `1440x900` and primary mobile landscape `844x390` for overlap and horizontal scrolling. Also rotate through portrait `390x844`, preserving the session and releasing held input.
+12. Confirm browser console errors and warnings remain at zero; record expected navigation-cancelled requests separately.
 13. Buy a seed and feed, confirm GOLD and stock change once, and plant one purchased seed.
 14. Ship one quality crop, remove and re-add it on the same day, then REST and confirm GOLD, inventory deduction, DAY EARNINGS, and the itemized receipt.
 15. Upgrade all three tool types and confirm watering area, fishing bite window, mining bonus, level caps, and milestone persistence.
@@ -43,6 +44,33 @@ Run the game at `http://127.0.0.1:4193/` and verify:
 26. Select the hoe, walk toward an empty cell beside the original six plots, confirm FARM MODE holds the player at the edge, and press `E` to create a seventh tilled plot.
 27. Refresh and continue; confirm the added plot remains, then inspect Spring, Summer, Autumn, and Winter to confirm the ranch gate stays rectangular with a straight top.
 28. In Mine Foothill, confirm the three enclosed cliff terraces reject movement while the west path, central route, upper mining ground, five nodes, and south exit remain reachable.
+
+## Repeatable Browser Verification
+
+Start the built game in one terminal:
+
+```powershell
+npm run build
+npm run preview -- --host 0.0.0.0 --port 4193 --strictPort
+```
+
+In another terminal, point to an existing Playwright installation, then run the desired scope:
+
+```powershell
+$env:PLAYWRIGHT_MODULE_PATH = 'C:\path\to\playwright\index.mjs'
+node scripts/test-browser-playability.mjs
+node scripts/test-browser-playability.mjs --full
+node scripts/test-browser-playability.mjs --full --soak
+```
+
+- Default: lifecycle and touch-layout gates, including `844x390`, `568x256`, `480x320`, `768x1024`, and `390x844`; open dialogue, 44px gameplay targets, no overlap/occlusion/clipping, rotation, held-input release, drawer Escape/scrim/Tab behavior, and console checks.
+- `--full`: adds NEW GAME → mailbox → paid seed purchase → till/seed/water → three harvests → barn → first quest completion on desktop and landscape touch. It continues through shipping/rest, animal products, fishing, forest/coast/mine, sea/cavern, wildlife observations, all five interiors, menus, and reload persistence.
+- `--soak`: keeps the mobile session active for at least ten minutes through actual purchases, planting, harvesting, fishing, shipping, rest, and periodic reloads. It records elapsed time and real movement/interaction counts, without idle padding or save/state injection. Used alone it runs the mobile tour; combined with `--full` it includes desktop too.
+- Edge is the default browser channel. `PLAYWRIGHT_CHANNEL` and `MOSSBELL_TEST_URL` can point to another installed Chromium channel or an existing local preview.
+- Each run uses isolated browser contexts, never a person's browser profile or saved game. Source collision data only plans routes; all progression uses ordinary keyboard or touch input.
+- JSON reports and screenshots are generated under `.omx/state/playability-v2/`. The modes write `lifecycle-results.json`, `playtest-results.json`, or `soak-results.json`; use the latest dated report for the matching scope. A previous failed report is not proof about a later build.
+
+The larger runtime checklist above also includes long-story/seasonal content beyond this first-play tour. Do not mark all of it manually verified just because the automated state-machine tests pass. Browser touch emulation does not establish physical iOS/Android behavior, thermal performance, audio quality, or subjective fun.
 
 ## Asset Contracts
 

@@ -188,7 +188,7 @@ const DEFAULT_OUTDOOR: InteriorSave['lastOutdoor'] = {
 const SHOP_KEEPER: InteriorActor = {
   id: 'shopKeeper', kind: 'npc', name: '루미', label: 'SHOPKEEPER',
   prompt: '루미가 씨앗 진열대를 정리하고 있다.',
-  dialogue: ['어서 와요. 씨앗은 돈 없이도 밭에서 원하는 종류를 골라 심을 수 있어요.', '감자와 당근은 다루기 쉽고, 딸기와 호박은 수확할 때 특히 뿌듯하답니다.'],
+  dialogue: ['어서 와요. 왼쪽 씨앗 진열대에서 E를 누르면 GOLD로 씨앗과 도구를 살 수 있어요.', '첫 의뢰에는 감자, 딸기, 당근 중 세 개를 수확해 주세요. 씨앗을 심은 뒤 물뿌리개로 물을 주면 자랍니다.'],
   x: 15, y: 7, w: 1, h: 2, range: 2.2, spriteKind: 'lumi', facing: 'down',
 };
 

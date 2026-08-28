@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import ts from 'typescript';
+import { buildMask } from './build-terrain-masks.mjs';
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -94,6 +95,11 @@ const compiled = ts.transpileModule(source, {
   fileName: 'openWorld.ts',
 }).outputText;
 const world = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
+
+const openingPosition = world.createInitialOpenWorldState().positions['farm-village'];
+const mailbox = villageLayout.VILLAGE_PROP_LAYOUT.mailbox;
+assert(!world.isRegionBlocked('farm-village', openingPosition.x, openingPosition.y), 'A new game must start on a walkable tile');
+assert(Math.hypot(openingPosition.x - mailbox.x, openingPosition.y - mailbox.y) <= 2 && openingPosition.facing === 'left', 'A new farmer must start close enough to face and inspect the mailbox');
 
 const visualGateChecks = [
   ['farm-village', { x: 1, y: 8 }, 'left', 'village-west'],
@@ -303,7 +309,10 @@ assert(
 // cells, so a new mask must never bury a gatherable under a tree or in water.
 for (const node of foraging.FORAGE_NODES) {
   assert(!world.isRegionBlocked(node.region, node.x, node.y), `${node.id} must stay on reachable ground in ${node.region}`);
+  assert(canReachRegionCell(node.region, world.createInitialOpenWorldState().positions[node.region], node), `${node.id} must connect to the arrival route, not just be stranded on an isolated clear tile`);
 }
+assert(JSON.stringify(buildMask('whisper-forest')) === JSON.stringify(worldTerrain.REGION_TERRAIN_MASKS['whisper-forest']), 'Published forest mask must match its authoring source');
+assert(world.isRegionBlocked('whisper-forest', 7, 13) && world.isRegionBlocked('whisper-forest', 10, 13), 'River cells beside the lower bridge must remain blocked');
 const cavernForageNodes = foraging.FORAGE_NODES.filter((node) => node.region === 'mossbell-cavern');
 assert(cavernForageNodes.length >= 4, 'Mossbell Cavern must contain a small independent set of ore and crystal nodes');
 assert(cavernForageNodes.every((node) => node.tool === 'pickaxe'), 'Cavern resource nodes must preserve the mining tool contract');
@@ -428,7 +437,8 @@ for (const animalId of villageLife.ANIMAL_IDS) {
 // footprints or the tillable rule has to be deliberate.
 // To update: confirm the new blocked set is intended, then paste the hash the
 // failure prints.
-const COLLISION_FINGERPRINT = '79b7edad141f76a68cca25b5a95fc6827b02f06b27fd424c896b4d5c94651edc';
+// 2026-08-28: 17 painted forest path cells, including the lower bridge, restored.
+const COLLISION_FINGERPRINT = '0a436472e91c4da970f7801e30dd3183660150283997180ac3888bce394c62b0';
 const fingerprintLines = [];
 for (const region of world.REGION_IDS) {
   for (let y = 0; y < world.WORLD_HEIGHT; y += 1) {

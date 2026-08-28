@@ -77,7 +77,7 @@ export const FORAGE_NODES: ForageNode[] = [
   { id: 'mine-stone-a', region: 'mine-foothill', x: 5, y: 14, item: 'stone', tool: 'pickaxe' },
   { id: 'mine-stone-b', region: 'mine-foothill', x: 22, y: 14, item: 'stone', tool: 'pickaxe' },
   { id: 'mine-copper', region: 'mine-foothill', x: 15, y: 13, item: 'copper-ore', tool: 'pickaxe' },
-  { id: 'mine-iron', region: 'mine-foothill', x: 17, y: 7, item: 'iron-ore', tool: 'pickaxe' },
+  { id: 'mine-iron', region: 'mine-foothill', x: 17, y: 11, item: 'iron-ore', tool: 'pickaxe' },
   { id: 'mine-crystal', region: 'mine-foothill', x: 26, y: 13, item: 'star-crystal', tool: 'pickaxe' },
   { id: 'cavern-stone-a', region: 'mossbell-cavern', x: 6, y: 13, item: 'stone', tool: 'pickaxe' },
   { id: 'cavern-copper', region: 'mossbell-cavern', x: 18, y: 9, item: 'copper-ore', tool: 'pickaxe' },

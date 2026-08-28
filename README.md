@@ -1,6 +1,6 @@
 # Mossbell Farm
 
-Mossbell Farm is a playable cozy 2D pixel RPG built with Vite, React, and TypeScript.
+Mossbell Farm is a cozy 2D pixel RPG built with Vite, React, TypeScript, and Phaser. React owns game rules and saves; Phaser renders the world and forwards input.
 
 ## Play
 
@@ -11,7 +11,20 @@ E / Space          Interact, enter, fish, forage
 1 / 2 / 3          Hoe, seeds, watering can
 4                  Fishing rod
 5                  Pickaxe
+6                  Fence hammer
 ```
+
+On phones and other touch devices, play in landscape. The left D-pad supports holding a direction, the right `E` button describes the current action, and the bottom toolbar selects all six tools. `BAG` opens an inventory drawer; the destination button opens the map. Portrait mode remains usable and shows a rotation hint. Rotating keeps the current game and releases held movement.
+
+The primary handheld layout is `844x390`. Shorter/narrower landscape screens use a two-row arrow cluster and a three-column toolbar, keeping the gameplay buttons at least `44x44`. A mouse-driven desktop retains the fixed inventory rail even at the same window width.
+
+### First route
+
+1. Choose `NEW GAME` and inspect the mailbox beside the starting position.
+2. Follow the destination marker to the seed shop, inspect its shelf, and buy seeds with GOLD.
+3. Return to the field: hoe → seeds → watering can → harvest. Repeat until three village crops are harvested; the guide names the next action and target plot.
+4. Inspect the barn, then return to the village quest board to finish the first request.
+5. Try next-day shipping, livestock care, pond fishing, and the connected exploration routes. Progress is restored through `CONTINUE` after a reload.
 
 The world contains four connected `32x22` regions:
 
@@ -21,6 +34,8 @@ The world contains four connected `32x22` regions:
 - Mine Foothill: ore, crystals, and a mining quest
 
 Enter the farmhouse, seed shop, barn, Hana's cottage, and Jun's cottage by approaching their doors and pressing `E`. Edge roads connect the four outdoor regions without reloading the page.
+
+The River Coast dock also leads to a sailing area, and Mine Foothill has a deeper cavern with ore and wildlife observations.
 
 ## Systems
 
@@ -60,4 +75,6 @@ npm run build
 python scripts/clean-sprite-mattes.py --check
 ```
 
-Local game: `http://127.0.0.1:4193/`
+Local game: [Mossbell Farm](http://127.0.0.1:4193/).
+
+See `VERIFY.md` for the repeatable real-browser first-quest tour, rotation tests, and ten-minute touch-play soak. These use an already installed Playwright runtime and do not add a project dependency.

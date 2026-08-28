@@ -8,10 +8,11 @@ import {
   type PhaserSpriteSnapshot,
   type PhaserWorldSnapshot,
 } from '../bridge';
-import { getFitCameraZoom, updateDeadZoneCamera } from '../cameraController';
+import { updateDeadZoneCamera } from '../cameraController';
 import { PHASER_TILE_SIZE } from '../worldRegions';
 import {
   MOVE_INTERVAL_MS,
+  shouldUseNativeKeyboard,
   getActiveMovementDirection,
   isMoveStepDue,
   pressMovementKey,
@@ -98,24 +99,6 @@ export class WorldScene extends Phaser.Scene {
       void this.applySnapshot(snapshot);
     });
 
-    this.input.keyboard?.addCapture([
-      Phaser.Input.Keyboard.KeyCodes.W,
-      Phaser.Input.Keyboard.KeyCodes.A,
-      Phaser.Input.Keyboard.KeyCodes.S,
-      Phaser.Input.Keyboard.KeyCodes.D,
-      Phaser.Input.Keyboard.KeyCodes.UP,
-      Phaser.Input.Keyboard.KeyCodes.DOWN,
-      Phaser.Input.Keyboard.KeyCodes.LEFT,
-      Phaser.Input.Keyboard.KeyCodes.RIGHT,
-      Phaser.Input.Keyboard.KeyCodes.E,
-      Phaser.Input.Keyboard.KeyCodes.SPACE,
-      Phaser.Input.Keyboard.KeyCodes.ONE,
-      Phaser.Input.Keyboard.KeyCodes.TWO,
-      Phaser.Input.Keyboard.KeyCodes.THREE,
-      Phaser.Input.Keyboard.KeyCodes.FOUR,
-      Phaser.Input.Keyboard.KeyCodes.FIVE,
-      Phaser.Input.Keyboard.KeyCodes.SIX,
-    ]);
     this.input.keyboard?.on('keydown', this.handleKeyDown, this);
     this.input.keyboard?.on('keyup', this.handleKeyUp, this);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.handleScaleResize, this);
@@ -143,8 +126,10 @@ export class WorldScene extends Phaser.Scene {
 
   private handleKeyDown(event: KeyboardEvent) {
     if (!this.snapshot?.inputEnabled) return;
+    if (shouldUseNativeKeyboard(event.code, event.target as HTMLElement | null)) return;
     const direction = DIRECTION_BY_CODE[event.code];
     if (direction) {
+      event.preventDefault();
       if (event.repeat) return;
       this.pressedDirections = pressMovementKey(this.pressedDirections, { code: event.code, direction });
       this.bridge.emitInputIntent({ type: 'move', direction });
@@ -154,6 +139,7 @@ export class WorldScene extends Phaser.Scene {
 
     if (event.repeat) return;
     if (event.code === 'KeyE' || event.code === 'Space') {
+      event.preventDefault();
       this.bridge.emitInputIntent({ type: 'interact' });
       return;
     }
@@ -166,7 +152,10 @@ export class WorldScene extends Phaser.Scene {
       Digit5: 'pickaxe',
       Digit6: 'fence-hammer',
     }[event.code] as 'hoe' | 'seeds' | 'watering-can' | 'fishing-rod' | 'pickaxe' | 'fence-hammer' | undefined;
-    if (tool) this.bridge.emitInputIntent({ type: 'select-tool', tool });
+    if (tool) {
+      event.preventDefault();
+      this.bridge.emitInputIntent({ type: 'select-tool', tool });
+    }
   }
 
   private handleKeyUp(event: KeyboardEvent) {
@@ -199,6 +188,7 @@ export class WorldScene extends Phaser.Scene {
       this.reconcileRegionTransition(snapshot);
       this.renderWorld(snapshot);
     } catch (error) {
+      if (this.isDisposed) return;
       const message = error instanceof Error ? error.message : 'Unknown Phaser texture error.';
       this.bridge.emitRuntimeState({ status: 'error', message });
     }
@@ -242,6 +232,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private ensureTexture(asset: string) {
+    if (this.isDisposed) return Promise.resolve();
     const key = getPhaserTextureKey(asset);
     if (this.textures.exists(key)) {
       this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
@@ -255,13 +246,18 @@ export class WorldScene extends Phaser.Scene {
       const image = new Image();
       image.decoding = 'async';
       image.onload = () => {
-        if (!this.textures.exists(key)) {
-          const texture = this.textures.addImage(key, image);
-          texture?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+        if (this.isDisposed) { resolve(); return; }
+        try {
+          if (!this.textures.exists(key)) {
+            const texture = this.textures.addImage(key, image);
+            texture?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+          }
+          resolve();
+        } catch (error) {
+          reject(error);
         }
-        resolve();
       };
-      image.onerror = () => reject(new Error(`Could not load pixel asset: ${asset}`));
+      image.onerror = () => this.isDisposed ? resolve() : reject(new Error(`Could not load pixel asset: ${asset}`));
       image.src = asset;
     }).finally(() => this.pendingTextures.delete(key));
 
@@ -289,8 +285,8 @@ export class WorldScene extends Phaser.Scene {
     const camera = this.cameras.main;
     const previousScrollX = this.cameraScrollX;
     const previousScrollY = this.cameraScrollY;
-    const coverZoom = getFitCameraZoom(canvasWidth, canvasHeight, snapshot.worldWidth, snapshot.worldHeight);
     const nextCamera = updateDeadZoneCamera({
+      compactViewport: snapshot.compactViewport,
       canvasWidth,
       canvasHeight,
       worldWidth: snapshot.worldWidth,
@@ -304,8 +300,12 @@ export class WorldScene extends Phaser.Scene {
     camera.setViewport(0, 0, canvasWidth, canvasHeight);
     camera.setOrigin(0.5, 0.5);
     camera.setBounds(0, 0, snapshot.worldWidth, snapshot.worldHeight);
-    camera.setZoom(coverZoom);
-    camera.setScroll(nextCamera.scrollX, nextCamera.scrollY);
+    camera.setZoom(nextCamera.zoom);
+    // The controller tracks the visible world's top-left. Phaser scroll uses
+    // the unzoomed viewport center, so cover zoom needs this projection offset.
+    const scrollOffsetX = nextCamera.mode === 'dead-zone-follow' ? (canvasWidth / nextCamera.zoom - canvasWidth) / 2 : 0;
+    const scrollOffsetY = nextCamera.mode === 'dead-zone-follow' ? (canvasHeight / nextCamera.zoom - canvasHeight) / 2 : 0;
+    camera.setScroll(nextCamera.scrollX + scrollOffsetX, nextCamera.scrollY + scrollOffsetY);
     camera.roundPixels = true;
     const cameraViewChanged = !this.cameraInitialized
       || Math.abs(this.cameraZoom - nextCamera.zoom) > 0.0001
@@ -328,7 +328,7 @@ export class WorldScene extends Phaser.Scene {
     canvas.dataset.phaserCameraScrollY = String(camera.scrollY);
     canvas.dataset.phaserCameraPreviousScrollX = String(previousScrollX);
     canvas.dataset.phaserCameraPreviousScrollY = String(previousScrollY);
-    canvas.dataset.phaserCameraMode = 'fit-center';
+    canvas.dataset.phaserCameraMode = nextCamera.mode;
     canvas.dataset.phaserCameraTargetX = String(targetX);
     canvas.dataset.phaserCameraTargetY = String(targetY);
     canvas.dataset.phaserCameraDeadZoneWidth = String(nextCamera.deadZoneWidth);
@@ -445,7 +445,9 @@ export class WorldScene extends Phaser.Scene {
       if (!target.smooth) return;
       const image = this.spriteObjects.get(id);
       if (!image) return;
-      if (!Phaser.Geom.Intersects.RectangleToRectangle(camera.worldView, image.getBounds())) return;
+      // A following camera may leave the trailing player behind the viewport.
+      // Keep that sprite advancing so it can catch up and re-enter the screen.
+      if (id !== 'player' && !Phaser.Geom.Intersects.RectangleToRectangle(camera.worldView, image.getBounds())) return;
       const dx = target.x - image.x;
       const dy = target.y - image.y;
       const distance = Math.hypot(dx, dy);

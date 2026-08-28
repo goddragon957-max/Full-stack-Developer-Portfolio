@@ -83,6 +83,9 @@ export function PhaserGameHost({ snapshot, onInputIntent, onReady, onError, onCa
           if (!activeGame || !entry) return;
           const width = Math.max(1, Math.round(entry.contentRect.width));
           const height = Math.max(1, Math.round(entry.contentRect.height));
+          // RESIZE refreshes from cached parent bounds and otherwise overwrites
+          // these new dimensions with the pre-dialogue canvas size.
+          activeGame.scale.getParentBounds();
           activeGame.scale.resize(width, height);
           activeGame.renderer.resize(width, height);
           parent.dataset.phaserRenderWidth = String(width);
