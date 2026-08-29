@@ -34,7 +34,7 @@ assert(game.includes('const DESKTOP_COLLAPSED_DIALOGUE_HEIGHT = 54;'), 'Desktop 
 assert(game.includes('const MOBILE_COLLAPSED_DIALOGUE_HEIGHT = 52;'), 'Mobile status bar must stay compact while dialogue is closed');
 assert(game.includes('const OPEN_DIALOGUE_HEIGHT = 128;'), 'Open dialogue must remain readable without shrinking the game canvas');
 assert(game.includes("data-dialogue-height-mode=\"overlay-dynamic\""), 'Runtime diagnostics must identify the overlay dialogue contract');
-assert(game.includes("data-camera-mode={isMobileInventory ? 'follow-player' : 'fit-center'}"), 'Desktop fit and readable mobile follow modes must be explicit');
+assert(game.includes('data-camera-mode="follow-player"'), 'Every gameplay viewport must use the readable follow camera');
 assert(!game.includes('fixed-overview'), 'Game-first layout must not restore the whole-map fixed overview');
 assert(game.includes('const INVENTORY_DRAWER_MAX = 340;'), 'The shared inventory drawer must remain bounded');
 assert(game.includes('function getInventoryRailWidth()'), 'The removed desktop rail must have one explicit zero-width contract');
@@ -44,7 +44,7 @@ assert(!game.includes('viewport.width - scaledWorldWidth'), 'Unused game width m
 assert(!game.includes('viewport.height - scaledWorldHeight'), 'Unused game height must not be absorbed by the dialogue bar');
 assert(game.includes('data-inventory-rail-width={inventoryRailWidth}'), 'Runtime diagnostics must expose the responsive inventory width');
 assert(game.includes('data-dialogue-bar-height={dialogueBarHeight}'), 'Runtime diagnostics must expose the responsive dialogue height');
-assert(game.includes("data-phaser-edge-fit={isMobileInventory ? 'readable-follow' : 'fit-letterbox'}"), 'Mobile follow must not shrink the world into a tiny letterbox');
+assert(game.includes('data-phaser-edge-fit="readable-follow"'), 'Gameplay must fill the canvas instead of exposing one-sided gutters');
 assert(game.includes('data-inventory-layout="single-column"'), 'Desktop HUD must remain a single column at every width');
 assert(game.includes('data-inventory-mode="overlay-drawer"'), 'Every viewport must use the closed overlay drawer');
 assert(game.includes('data-layout-mode="full-screen-world-with-overlay-drawer"'), 'Runtime must expose the world-first layout');

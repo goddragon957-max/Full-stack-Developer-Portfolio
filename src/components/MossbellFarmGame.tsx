@@ -2278,7 +2278,7 @@ export function MossbellFarmGame() {
       region: currentRegion,
       worldWidth: phaserRegion.worldWidth,
       worldHeight: phaserRegion.worldHeight,
-      compactViewport: isMobileInventory,
+      compactViewport: true,
       mapAsset,
       environment: {
         time: {
@@ -4332,7 +4332,7 @@ export function MossbellFarmGame() {
       data-phaser-ready={phaserReady ? 'true' : 'false'}
       data-phaser-runtime={phaserRenderer}
       data-phaser-fallback={phaserFallback ?? 'none'}
-      data-phaser-edge-fit={isMobileInventory ? 'readable-follow' : 'fit-letterbox'}
+      data-phaser-edge-fit="readable-follow"
       data-input-owner={usePhaserOutdoor ? 'phaser-bridge' : 'react-dom'}
       data-economy-system="v1"
       data-season-system="v1"
@@ -4393,7 +4393,7 @@ export function MossbellFarmGame() {
       data-world-scale-mode="pixel-locked-fit"
       data-map-grid="32x22"
       data-mobile-fit-mode="camera-fullscreen-safe-area"
-      data-camera-mode={isMobileInventory ? 'follow-player' : 'fit-center'}
+      data-camera-mode="follow-player"
       data-collision-mode="entity-and-water-bounds"
       data-depth-sorting="y-axis-feet"
       data-right-inventory-bar="overlay-drawer"

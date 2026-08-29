@@ -493,17 +493,17 @@ try {
   await desktop.page.screenshot({ path: `${output}/lifecycle-desktop.png` });
   await desktop.page.setViewportSize({ width: 844, height: 390 });
   await desktop.page.waitForTimeout(200);
-  await check('desktop landscape uses the full-width world and retains desktop camera policy', async () => {
+  await check('desktop landscape uses a full-width cover camera without touch controls', async () => {
     const state = await read(desktop.page);
     assert.equal(state.inventoryMode, 'overlay-drawer');
     assert.equal(Number(state.inventoryRailWidth), 0);
     assert.equal(state.sidebarVisible, 'false');
     const camera = await desktop.page.locator('[data-phaser-canvas]').evaluate(canvas => ({ width: canvas.width, height: canvas.height, zoom: Number(canvas.dataset.phaserCameraZoom), mode: canvas.dataset.phaserCameraMode }));
     assert.equal(camera.width, 844);
-    assert.equal(camera.mode, 'fit-center');
+    assert.equal(camera.mode, 'dead-zone-follow');
+    assert(Math.abs(camera.zoom - Math.max(1, camera.width / 1024, camera.height / 704)) < .001);
     assert.equal(await desktop.page.locator('.touch-pad').isVisible(), false, 'Desktop must not expose touch controls merely because BAG uses a drawer');
     assert.equal(await desktop.page.locator('.mobile-inventory-toggle').isVisible(), true, 'Desktop must expose the compact BAG trigger');
-    assert(Math.abs(camera.zoom - Math.min(camera.width / 1024, camera.height / 704)) < .001);
   });
   await desktop.context.close();
 

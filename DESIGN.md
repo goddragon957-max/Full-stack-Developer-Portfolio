@@ -38,7 +38,8 @@ Mossbell Farm is a game-first cozy farming RPG. The first screen is the playable
 - MAIN STORY lives inside the existing JOURNAL, MAP, CALENDAR, dialogue, and cutscene layers rather than opening a separate page.
 - Story destinations are highlighted on both the world map and local preview; short skippable cutscenes never block the right rail.
 - Landscape is the primary mobile layout: full-width readable world, left held D-pad, right contextual `E`, six quick tools, and a visible next-destination map button. Portrait is a fallback with a non-blocking rotation hint that disappears while a panel is open.
-- Camera and inventory share one pointer-aware viewport policy. A wide coarse-pointer phone must not become a desktop rail layout; a narrow mouse-driven desktop must retain its fit camera.
+- Touch controls and inventory use pointer-aware layout policy. A wide coarse-pointer phone gets touch controls, while a narrow mouse-driven desktop keeps keyboard controls; both use the gameplay cover/follow camera.
+- Gameplay cameras use cover/follow on desktop and touch so the world fills the viewport; map/menu previews remain the place for a whole-region overview.
 - Short landscape screens keep 44px gameplay targets through a two-row arrow cluster and three-column tools. Dialogue retains its text; duplicate pickup overlays yield to controls and menus.
 - Rotation changes layout, never player coordinates, quest progress, saves, or the active renderer. Held input stops on resize, blur, pointer cancellation, and blocking overlays.
 - Opening inventory blocks world input; closing it restores focus to BAG and makes the hidden controls inert.
