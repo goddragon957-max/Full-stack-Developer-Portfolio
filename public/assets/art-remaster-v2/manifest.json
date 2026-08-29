@@ -1,0 +1,37 @@
+{
+  "version": "art-remaster-v2",
+  "stage": "reference-selection",
+  "createdAt": "2026-08-30",
+  "generator": "OpenAI built-in image_gen",
+  "selectedReference": "reference/direction-a-restrained.png",
+  "selectionRationale": "Preserves landmark hierarchy, reduces texture noise, keeps the world dominant, and uses a more coherent palette and HUD scale than direction B.",
+  "styleContract": {
+    "logicalTile": 32,
+    "outdoorRuntime": [512, 352],
+    "palette": "moss, sage, wheat, clay, lake blue, berry accents",
+    "outline": "consistent 1px dark sepia",
+    "lighting": "upper-left",
+    "ui": "world-first corner HUD; no persistent rail",
+    "copyright": "original genre artwork; no commercial asset or layout copying"
+  },
+  "references": [
+    {
+      "id": "direction-a-restrained",
+      "path": "reference/direction-a-restrained.png",
+      "role": "selected visual-verdict reference",
+      "size": [1672, 941],
+      "sha256": "5666924c67f5f8d9a7861328f8969f92c36c69a8c608eafb0971cc0d99c3f936",
+      "promptSummary": "Restrained handcrafted 16-bit Farm Village with a limited natural palette, one-pixel sepia outlines, reduced grass noise and a world-first corner HUD."
+    },
+    {
+      "id": "direction-b-storybook",
+      "path": "reference/direction-b-storybook.png",
+      "role": "rejected comparison reference",
+      "size": [1672, 941],
+      "sha256": "c8c79b1a30b73a587c1d47431c7c4e9ff5d1e3d12987de022bdc1c42dd1b803a",
+      "promptSummary": "Chunky storybook village with two-pixel warm outlines and a brighter spring palette.",
+      "rejectedBecause": "Repeats high-frequency flower and terrain detail and introduces larger generic status icons."
+    }
+  ],
+  "runtimeAssets": []
+}
