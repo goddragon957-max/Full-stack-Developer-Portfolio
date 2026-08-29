@@ -25,13 +25,13 @@ Mossbell Farm is a game-first cozy farming RPG. The first screen is the playable
 ## Interface
 
 - The game world remains the primary full-screen surface.
-- On desktop, a fixed 320–368px right rail contains player status, tools, inventory tabs, and the current objective. Touch devices use a closed-by-default overlay drawer instead.
+- Desktop and touch viewports use the same closed-by-default BAG overlay drawer. No persistent inventory rail may reduce the playable world.
 - Dialogue stays in a bottom bar.
 - The gear menu contains MAP, CALENDAR, JOURNAL, AUDIO, SETUP, and RESET.
 - MAP reuses the active GPT seasonal region art for discovered-region thumbnails and the local position preview.
 - CALENDAR shows all four seasons, a deterministic seven-day forecast, festivals, and preferred crops.
 - SETUP owns display and time controls; RESET contains only isolated farm, ranch, and fishing data resets.
-- The inventory shows GOLD and remains a bounded single column; unused map space never expands the rail. Commerce remains a compact in-game window.
+- The BAG drawer shows GOLD and remains a bounded single column over the world only while open. Commerce remains a compact in-game window.
 - The farmhouse shipping box accepts same-day edits and settles an itemized receipt on the next date.
 - A compact season and weather strip stays below the village clock; the full seven-day planner lives in the CALENDAR tab.
 - Harvest Night and Starlight Festival reuse the Farm Village plaza, dialogue bar, journal, inventory, and celebration layers.

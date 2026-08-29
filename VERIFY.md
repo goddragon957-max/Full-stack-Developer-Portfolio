@@ -64,6 +64,7 @@ node scripts/test-browser-playability.mjs --full --soak
 ```
 
 - Default: lifecycle and touch-layout gates, including `844x390`, `568x256`, `480x320`, `768x1024`, and `390x844`; open dialogue, 44px gameplay targets, no overlap/occlusion/clipping, rotation, held-input release, drawer Escape/scrim/Tab behavior, and console checks.
+- Desktop also uses a zero-width inventory rail and closed BAG drawer; the full-width canvas must retain the desktop fit-camera policy without showing touch controls.
 - `--full`: adds NEW GAME → mailbox → paid seed purchase → till/seed/water → three harvests → barn → first quest completion on desktop and landscape touch. It continues through shipping/rest, animal products, fishing, forest/coast/mine, sea/cavern, wildlife observations, all five interiors, menus, and reload persistence.
 - `--soak`: keeps the mobile session active for at least ten minutes through actual purchases, planting, harvesting, fishing, shipping, rest, and periodic reloads. It records elapsed time and real movement/interaction counts, without idle padding or save/state injection. Used alone it runs the mobile tour; combined with `--full` it includes desktop too.
 - Edge is the default browser channel. `PLAYWRIGHT_CHANNEL` and `MOSSBELL_TEST_URL` can point to another installed Chromium channel or an existing local preview.

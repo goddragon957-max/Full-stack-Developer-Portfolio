@@ -36,8 +36,9 @@ assert(game.includes('const OPEN_DIALOGUE_HEIGHT = 128;'), 'Open dialogue must r
 assert(game.includes("data-dialogue-height-mode=\"overlay-dynamic\""), 'Runtime diagnostics must identify the overlay dialogue contract');
 assert(game.includes("data-camera-mode={isMobileInventory ? 'follow-player' : 'fit-center'}"), 'Desktop fit and readable mobile follow modes must be explicit');
 assert(!game.includes('fixed-overview'), 'Game-first layout must not restore the whole-map fixed overview');
-assert(game.includes('const DESKTOP_INVENTORY_CONTENT_WIDTH = 368;'), 'Desktop inventory content must remain capped at a readable 368px');
-assert(game.includes('const DESKTOP_INVENTORY_RAIL_MIN = 320;'), 'Desktop inventory rail must remain readable without becoming a second game panel');
+assert(game.includes('const INVENTORY_DRAWER_MAX = 340;'), 'The shared inventory drawer must remain bounded');
+assert(game.includes('function getInventoryRailWidth()'), 'The removed desktop rail must have one explicit zero-width contract');
+assert(game.includes('const inventoryRailWidth = getInventoryRailWidth();'), 'Game chrome must never reserve a desktop rail');
 assert(game.includes('function getGameChromeLayout(viewport: ViewportSize, dialogueOpen: boolean)'), 'Game chrome must be independent of map aspect ratio');
 assert(!game.includes('viewport.width - scaledWorldWidth'), 'Unused game width must not be absorbed by the inventory HUD');
 assert(!game.includes('viewport.height - scaledWorldHeight'), 'Unused game height must not be absorbed by the dialogue bar');
@@ -45,13 +46,15 @@ assert(game.includes('data-inventory-rail-width={inventoryRailWidth}'), 'Runtime
 assert(game.includes('data-dialogue-bar-height={dialogueBarHeight}'), 'Runtime diagnostics must expose the responsive dialogue height');
 assert(game.includes("data-phaser-edge-fit={isMobileInventory ? 'readable-follow' : 'fit-letterbox'}"), 'Mobile follow must not shrink the world into a tiny letterbox');
 assert(game.includes('data-inventory-layout="single-column"'), 'Desktop HUD must remain a single column at every width');
-assert(game.includes("data-inventory-mode={isMobileInventory ? 'overlay-drawer' : 'fixed-rail'}"), 'Runtime must expose mobile drawer and desktop rail modes');
+assert(game.includes('data-inventory-mode="overlay-drawer"'), 'Every viewport must use the closed overlay drawer');
+assert(game.includes('data-layout-mode="full-screen-world-with-overlay-drawer"'), 'Runtime must expose the world-first layout');
+assert(game.includes('data-sidebar-visible="false"'), 'No persistent sidebar may remain');
 assert(game.includes('data-mobile-inventory-open={mobileInventoryOpen ? \'true\' : \'false\'}'), 'Mobile inventory state must be browser-testable');
 assert(game.includes('className="mobile-inventory-toggle"'), 'Mobile must provide an explicit inventory drawer button');
 assert(game.includes("window.matchMedia('(pointer: coarse)').matches"), 'Wide handheld devices must not be classified from width alone');
 assert(game.includes('const isMobileInventory = usesTouchLayout(viewport);'), 'The camera and inventory must use one touch-layout policy');
 assert(game.includes("'touch-landscape' : 'touch-portrait' : 'desktop'"), 'The control layout must expose its orientation without changing domain state');
-assert(game.includes('inert={isMobileInventory && !mobileInventoryOpen}'), 'Hidden drawer controls must not retain keyboard or assistive focus');
+assert(game.includes('inert={!mobileInventoryOpen}'), 'Hidden drawer controls must not retain keyboard or assistive focus');
 assert(game.includes('mobileInventoryToggleRef.current?.focus({ preventScroll: true })'), 'Closing a drawer must restore focus before it becomes hidden');
 assert(game.includes('getMobileControlsHeight(viewport)'), 'DOM camera and CSS must share the orientation-specific control height');
 assert(game.includes('data-orientation-hint="landscape-recommended"'), 'Portrait users must receive an orientation hint');
@@ -83,4 +86,4 @@ assert(/font-size:\s*11px/.test(inventorySummaryRule), 'Inventory summary must r
 assert(/font:[^;]*10px/.test(inventoryTabRule), 'Inventory tabs must use readable 10px labels');
 assert(/font-size:\s*12\.5px/.test(inventoryDetailCopyRule), 'Inventory detail copy must use readable body text');
 
-console.log('viewport layout test passed: game-first canvas, single-column HUD, overlay dialogue, and mobile inventory drawer');
+console.log('viewport layout test passed: full-width game world, shared inventory drawer, overlay dialogue, and touch controls');

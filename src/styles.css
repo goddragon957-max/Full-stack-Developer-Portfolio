@@ -4336,7 +4336,9 @@ main[data-app="mossbell-farm"] {
     bottom: calc(var(--dialogue-bar-height) + var(--mobile-controls-height));
     height: auto;
 }
-  .farm-game[data-inventory-mode="overlay-drawer"] .touch-pad { display: flex; pointer-events: none; }
+  .farm-game[data-inventory-mode="overlay-drawer"] .touch-pad { pointer-events: none; }
+  .farm-game[data-control-layout="touch-landscape"] .touch-pad,
+  .farm-game[data-control-layout="touch-portrait"] .touch-pad { display: flex; }
   .farm-game[data-inventory-mode="overlay-drawer"] .touch-directions,
   .farm-game[data-inventory-mode="overlay-drawer"] .touch-action { pointer-events: auto; }
   .farm-game[data-inventory-mode="overlay-drawer"] .gear-button { right: 68px; top: 10px; width: 48px; height: 48px; }

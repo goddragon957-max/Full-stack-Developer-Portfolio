@@ -493,9 +493,16 @@ try {
   await desktop.page.screenshot({ path: `${output}/lifecycle-desktop.png` });
   await desktop.page.setViewportSize({ width: 844, height: 390 });
   await desktop.page.waitForTimeout(200);
-  await check('landscape with a fixed inventory rail retains desktop camera policy', async () => {
+  await check('desktop landscape uses the full-width world and retains desktop camera policy', async () => {
+    const state = await read(desktop.page);
+    assert.equal(state.inventoryMode, 'overlay-drawer');
+    assert.equal(Number(state.inventoryRailWidth), 0);
+    assert.equal(state.sidebarVisible, 'false');
     const camera = await desktop.page.locator('[data-phaser-canvas]').evaluate(canvas => ({ width: canvas.width, height: canvas.height, zoom: Number(canvas.dataset.phaserCameraZoom), mode: canvas.dataset.phaserCameraMode }));
+    assert.equal(camera.width, 844);
     assert.equal(camera.mode, 'fit-center');
+    assert.equal(await desktop.page.locator('.touch-pad').isVisible(), false, 'Desktop must not expose touch controls merely because BAG uses a drawer');
+    assert.equal(await desktop.page.locator('.mobile-inventory-toggle').isVisible(), true, 'Desktop must expose the compact BAG trigger');
     assert(Math.abs(camera.zoom - Math.min(camera.width / 1024, camera.height / 704)) < .001);
   });
   await desktop.context.close();
@@ -657,12 +664,14 @@ try {
         await small.page.waitForTimeout(180);
         assert.equal((await read(small.page)).mobileInventoryOpen, 'true', 'The drawer must remain open when the phone rotates');
         await small.page.keyboard.press('Escape');
-        assert.equal((await read(small.page)).mobileInventoryOpen, 'false');
+        await small.page.locator('[data-mobile-inventory-open="false"]').waitFor();
+        assert.equal((await read(small.page)).mobileInventoryOpen, 'false', 'Escape must close the rotated drawer');
         assert(await small.page.locator('.mobile-inventory-toggle').evaluate(element => element === document.activeElement));
         await tap(small.page, '.mobile-inventory-toggle');
         const drawer = await small.page.locator('#mossbell-inventory').boundingBox();
         await small.page.touchscreen.tap(Math.max(8, drawer.x / 2), small.page.viewportSize().height / 2);
-        assert.equal((await read(small.page)).mobileInventoryOpen, 'false');
+        await small.page.locator('[data-mobile-inventory-open="false"]').waitFor();
+        assert.equal((await read(small.page)).mobileInventoryOpen, 'false', 'Tapping the visible scrim must close the drawer');
         for (let tab = 0; tab < 8; tab++) {
           await small.page.keyboard.press('Tab');
           assert.equal(await small.page.locator('#mossbell-inventory').evaluate(element => element.contains(document.activeElement)), false, 'Tab entered the hidden drawer');

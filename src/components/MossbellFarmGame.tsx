@@ -513,9 +513,7 @@ const MOBILE_WORLD_ZOOM = 0.78;
 const DESKTOP_MAX_WORLD_SCALE = 1.45;
 const TABLET_MAX_WORLD_SCALE = 1.24;
 const MOBILE_MAX_WORLD_SCALE = 1.08;
-const DESKTOP_INVENTORY_RAIL_MIN = 320;
-const DESKTOP_INVENTORY_CONTENT_WIDTH = 368;
-const MOBILE_INVENTORY_DRAWER_MAX = 340;
+const INVENTORY_DRAWER_MAX = 340;
 const MOBILE_CONTROLS_HEIGHT = 208;
 const MOBILE_LANDSCAPE_CONTROLS_HEIGHT = 56;
 
@@ -1164,18 +1162,15 @@ function getWorldScale(viewport: ViewportSize, availableWidth: number, available
   return Math.max(coverScale, preferredScale);
 }
 
-function getInventoryRailWidth(viewport: ViewportSize) {
-  if (usesTouchLayout(viewport)) return 0;
-  return clamp(viewport.width * .2, DESKTOP_INVENTORY_RAIL_MIN, DESKTOP_INVENTORY_CONTENT_WIDTH);
+function getInventoryRailWidth() {
+  return 0;
 }
 
 function getGameChromeLayout(viewport: ViewportSize, dialogueOpen: boolean) {
-  const inventoryRailWidth = getInventoryRailWidth(viewport);
+  const inventoryRailWidth = getInventoryRailWidth();
   return {
     inventoryRailWidth,
-    inventoryContentWidth: inventoryRailWidth > 0
-      ? inventoryRailWidth
-      : Math.min(MOBILE_INVENTORY_DRAWER_MAX, viewport.width * .88),
+    inventoryContentWidth: Math.min(INVENTORY_DRAWER_MAX, viewport.width * .88),
     dialogueBarHeight: getDialogueBarHeight(viewport, dialogueOpen),
   };
 }
@@ -4363,12 +4358,12 @@ export function MossbellFarmGame() {
       data-inventory-rail-width={inventoryRailWidth}
       data-inventory-content-width={inventoryContentWidth}
       data-inventory-layout="single-column"
-      data-inventory-mode={isMobileInventory ? 'overlay-drawer' : 'fixed-rail'}
+      data-inventory-mode="overlay-drawer"
       data-mobile-inventory-open={mobileInventoryOpen ? 'true' : 'false'}
       data-dialogue-bar-height={dialogueBarHeight}
-      data-layout-mode="full-screen-map-with-right-inventory-bar"
+      data-layout-mode="full-screen-world-with-overlay-drawer"
       data-topbar-visible="false"
-      data-sidebar-visible="true"
+      data-sidebar-visible="false"
       data-overlay-layer="dialogue-and-menu"
       data-dialogue-mode="bottom-bar"
       data-dialogue-height-mode="overlay-dynamic"
@@ -4401,10 +4396,10 @@ export function MossbellFarmGame() {
       data-camera-mode={isMobileInventory ? 'follow-player' : 'fit-center'}
       data-collision-mode="entity-and-water-bounds"
       data-depth-sorting="y-axis-feet"
-      data-right-inventory-bar={isMobileInventory ? 'overlay-drawer' : 'persistent'}
+      data-right-inventory-bar="overlay-drawer"
       data-settings-open={menuOpen ? 'true' : 'false'}
       data-settings-tab={activeMenuTab}
-      data-inventory-open={!isMobileInventory || mobileInventoryOpen ? 'true' : 'false'}
+      data-inventory-open={mobileInventoryOpen ? 'true' : 'false'}
       data-inventory-count={inventoryItems.length}
       data-inventory-tab={activeInventoryTab}
       data-inventory-tab-control="bag-farm-ranch-forage"
@@ -5379,9 +5374,9 @@ export function MossbellFarmGame() {
           <aside
             id="mossbell-inventory"
             className={`inventory-rail ${mobileInventoryOpen ? 'is-mobile-open' : ''}`}
-            aria-label="Persistent inventory bar"
-            aria-hidden={isMobileInventory && !mobileInventoryOpen ? true : undefined}
-            inert={isMobileInventory && !mobileInventoryOpen}
+            aria-label="Inventory drawer"
+            aria-hidden={!mobileInventoryOpen ? true : undefined}
+            inert={!mobileInventoryOpen}
             data-inventory-panel="right-game-bar"
           >
             <div className="inventory-rail-inner">
