@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -9,6 +10,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_ROOT = ROOT / "public" / "assets" / "art-remaster-v2"
+V1_ROOT = ROOT / "public" / "assets" / "art-remaster-v1"
 MANIFEST_PATH = ASSET_ROOT / "manifest.json"
 
 SPECS = [
@@ -46,6 +48,14 @@ def normalize(source: Path, canvas: tuple[int, int], content: tuple[int, int], p
     return target
 
 
+def apply_palette(source: Path, palette: Image.Image) -> Image.Image:
+    image = Image.open(source).convert("RGBA")
+    alpha = np.asarray(image.getchannel("A").point(lambda value: 0 if value < 152 else 255))
+    rgb = np.asarray(image.convert("RGB").quantize(palette=palette, dither=Image.Dither.NONE).convert("RGB")).copy()
+    rgb[alpha == 0] = 0
+    return Image.fromarray(np.dstack((rgb, alpha)).astype(np.uint8), "RGBA")
+
+
 def main() -> None:
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     reference = Image.open(ASSET_ROOT / manifest["selectedReference"]).convert("RGB")
@@ -73,6 +83,35 @@ def main() -> None:
             "alpha": "binary",
             "transparentRgb": "zero",
             "sha256": output_sha,
+        })
+    player_inputs = [
+        *(f"characters/player/{direction}-{frame}.png" for direction in ("down", "left", "right", "up") for frame in range(3)),
+        *(f"characters/player/actions/{action}-{frame}.png" for action in ("hoe", "water") for frame in range(3)),
+    ]
+    for input_rel in player_inputs:
+        short_rel = input_rel.removeprefix("characters/player/")
+        source_rel = f"source/player/{short_rel}"
+        output_rel = f"player/{short_rel}"
+        input_path = V1_ROOT / input_rel
+        source = ASSET_ROOT / source_rel
+        output = ASSET_ROOT / "runtime" / output_rel
+        source.parent.mkdir(parents=True, exist_ok=True)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(input_path, source)
+        apply_palette(source, palette).save(output, optimize=True)
+        source_sha = digest(source)
+        sources.append({"id": f"player-{short_rel[:-4].replace('/', '-')}", "path": source_rel, "derivedFrom": f"art-remaster-v1/{input_rel}", "generator": "OpenAI image source plus deterministic palette normalization", "sha256": source_sha})
+        runtime_assets.append({
+            "id": f"player-{short_rel[:-4].replace('/', '-')}",
+            "path": output_rel,
+            "source": source_rel,
+            "sourceSha256": source_sha,
+            "canvas": {"width": Image.open(output).width, "height": Image.open(output).height},
+            "paletteReference": manifest["selectedReference"],
+            "paletteColors": 48,
+            "alpha": "binary",
+            "transparentRgb": "zero",
+            "sha256": digest(output),
         })
     manifest["stage"] = "first-route-runtime"
     manifest["sources"] = sources

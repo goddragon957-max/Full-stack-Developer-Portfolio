@@ -80,6 +80,276 @@
       "alpha": "binary",
       "transparentRgb": "zero",
       "sha256": "b26b8c08250d5efe64a6768fa8af235ac8228b382c9f5a886167ae63f7759c8e"
+    },
+    {
+      "id": "player-down-0",
+      "path": "player/down-0.png",
+      "source": "source/player/down-0.png",
+      "sourceSha256": "24761426bd483a93044510e458bb2d0b931a0410bc329f4a7a718aaf953fb5b7",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "f88a0b85405b55b3084f9e4ebb20ea6453e57a282185a9ec13a304d99eaf1c3d"
+    },
+    {
+      "id": "player-down-1",
+      "path": "player/down-1.png",
+      "source": "source/player/down-1.png",
+      "sourceSha256": "e965bea00104f253fb6dbaf0f7b8bb4385401e37bd50d9477b93597ae714817b",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "893069ae2554936ce7849ea677f2f52a2412aef504d96f27368ef7a15762d7ae"
+    },
+    {
+      "id": "player-down-2",
+      "path": "player/down-2.png",
+      "source": "source/player/down-2.png",
+      "sourceSha256": "f01350326ff531e743c867d942cd69261bdec7adfbf663e97dd6c10aa2d3d99c",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "a73f97f614e0751ebea2d9a52054bc0de90581f0460d455109ea76f6299daac1"
+    },
+    {
+      "id": "player-left-0",
+      "path": "player/left-0.png",
+      "source": "source/player/left-0.png",
+      "sourceSha256": "8be68fbc7bb7ce17b3aaea8fb888042afcb4c00c59c0a58fed770b02338d0995",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "d91472275d43978a0c8f1017b86a4c163b40624529f985a53981a27824155027"
+    },
+    {
+      "id": "player-left-1",
+      "path": "player/left-1.png",
+      "source": "source/player/left-1.png",
+      "sourceSha256": "3dfac59ce4896b3f002895e2e4a5e7329add9b446e16c9c7ce9a8e499ecc5192",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "82891e64f9af682c4ccf248580632bc91d532d9772a7e28c955e25ac5aeddd36"
+    },
+    {
+      "id": "player-left-2",
+      "path": "player/left-2.png",
+      "source": "source/player/left-2.png",
+      "sourceSha256": "4e5fdb327127b9460c55b7b814256218f172279c73162c511038f937ba1a09df",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "013fe6418c31dd13b8efa29aa0b2e4e6b966513558e574c67ed9de2328ce25a5"
+    },
+    {
+      "id": "player-right-0",
+      "path": "player/right-0.png",
+      "source": "source/player/right-0.png",
+      "sourceSha256": "f563165be74adfea8a63875b814d92a4b6c6e21f0cedb3f5a49c805606d63fbc",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "d9a4a7b9436a3a04f75b734d2f5bbd568ea4d1770e8e6fe17fdce5b5727da9c6"
+    },
+    {
+      "id": "player-right-1",
+      "path": "player/right-1.png",
+      "source": "source/player/right-1.png",
+      "sourceSha256": "cd2ccb176ef4878e3c58d2f0c3c84dfc78b85ced84971611293bf8a325e523c6",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "ca9f2aaaaf3590cb1b8774f8c66512cd7bd383ae02a735e8337ee7e4d9b80fb8"
+    },
+    {
+      "id": "player-right-2",
+      "path": "player/right-2.png",
+      "source": "source/player/right-2.png",
+      "sourceSha256": "f5c01599ee7abf9970b065b0544d2ed472fcea1753b2d376d843b2a60e835144",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "3769d9fa1538adcddc29f48a90696a16b4b08e1e28581eef80df88e10842c315"
+    },
+    {
+      "id": "player-up-0",
+      "path": "player/up-0.png",
+      "source": "source/player/up-0.png",
+      "sourceSha256": "9e8dee3af665c1d3058f85e24665cb709c713e6321559421b7fb4517e23075de",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "d4d1ed078dedc2b14394365e54fcde820d748ec084cad6e73e3df238bc9111d4"
+    },
+    {
+      "id": "player-up-1",
+      "path": "player/up-1.png",
+      "source": "source/player/up-1.png",
+      "sourceSha256": "b6ecd27803e0b0fe9c5877b40906bdf39861e277b3d48cff90bf75442edbe4b8",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "536aa287c9458c128f193ee6defd3e88162e88de4b0921da91a95513880e6fa2"
+    },
+    {
+      "id": "player-up-2",
+      "path": "player/up-2.png",
+      "source": "source/player/up-2.png",
+      "sourceSha256": "e35e32e16bd57a0a785874caf7bd4b95ddd3e9ae37ef50788f01b70878d21a94",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "92da9a59f98d467cef9a9db8eeea027ae88afc58b71c82427fb8cdd8c5e5e8e9"
+    },
+    {
+      "id": "player-actions-hoe-0",
+      "path": "player/actions/hoe-0.png",
+      "source": "source/player/actions/hoe-0.png",
+      "sourceSha256": "e3e8f21a8247133b17879e3a1822fcf087c55869b6532393ac8bcab9082013dc",
+      "canvas": {
+        "width": 64,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "d429c3f9354ee6e7cf25d4d29ea66ddca67e51239969d6f448207e3763eee158"
+    },
+    {
+      "id": "player-actions-hoe-1",
+      "path": "player/actions/hoe-1.png",
+      "source": "source/player/actions/hoe-1.png",
+      "sourceSha256": "946907d64e296dd69271c5cc21c36220e11bdf04bdf9ebcca4b105a7a0c95a68",
+      "canvas": {
+        "width": 64,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "73bf47eb8cbea35bf0f7d9739e0866a764ae3cfd70054951e74bf7c842e8b8d2"
+    },
+    {
+      "id": "player-actions-hoe-2",
+      "path": "player/actions/hoe-2.png",
+      "source": "source/player/actions/hoe-2.png",
+      "sourceSha256": "9c49a6fc273ce5a7641435f703a7575dc7eabd2c3263f3fd430d75c020e445a0",
+      "canvas": {
+        "width": 64,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "232718be2f0a199fdb9a2c494f2ae8ca2a0ce06971c973851ee051c5184b4740"
+    },
+    {
+      "id": "player-actions-water-0",
+      "path": "player/actions/water-0.png",
+      "source": "source/player/actions/water-0.png",
+      "sourceSha256": "1d8d53f37ca96b2e5b564c9947bd8b069e237e1a520013e4421bdd6ba1172d15",
+      "canvas": {
+        "width": 64,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "1897e243b3735f6e0b92767c2c029265be06edcddd789d4eed607710569533c3"
+    },
+    {
+      "id": "player-actions-water-1",
+      "path": "player/actions/water-1.png",
+      "source": "source/player/actions/water-1.png",
+      "sourceSha256": "e4df53734c3f2b778ce42ecc42d2f0b2cdd975b1d37c523f7bc28008ca6c694e",
+      "canvas": {
+        "width": 64,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "801ea351dc90cbcf9ac1ba0d14aa0ce00faa96bb7cb02b2da9cec36916b3f7d3"
+    },
+    {
+      "id": "player-actions-water-2",
+      "path": "player/actions/water-2.png",
+      "source": "source/player/actions/water-2.png",
+      "sourceSha256": "dbe2673dd279aa46b3d692c157ecf80c2b307400bc3252357506305f0fc50f12",
+      "canvas": {
+        "width": 64,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "f9fc9acd6fbabfdd580e31434f7747542b67546b4b1af52afcdfa6bea696a55b"
     }
   ],
   "sources": [
@@ -96,6 +366,132 @@
       "generator": "OpenAI built-in image_gen",
       "promptSummary": "Single wooden community board with bell, three notes and blue envelope, transparent background",
       "sha256": "71a89585b86fba70e2c28e8393383e5f5c3db06338dc5e7012779dbad029f43d"
+    },
+    {
+      "id": "player-down-0",
+      "path": "source/player/down-0.png",
+      "derivedFrom": "art-remaster-v1/characters/player/down-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "24761426bd483a93044510e458bb2d0b931a0410bc329f4a7a718aaf953fb5b7"
+    },
+    {
+      "id": "player-down-1",
+      "path": "source/player/down-1.png",
+      "derivedFrom": "art-remaster-v1/characters/player/down-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "e965bea00104f253fb6dbaf0f7b8bb4385401e37bd50d9477b93597ae714817b"
+    },
+    {
+      "id": "player-down-2",
+      "path": "source/player/down-2.png",
+      "derivedFrom": "art-remaster-v1/characters/player/down-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "f01350326ff531e743c867d942cd69261bdec7adfbf663e97dd6c10aa2d3d99c"
+    },
+    {
+      "id": "player-left-0",
+      "path": "source/player/left-0.png",
+      "derivedFrom": "art-remaster-v1/characters/player/left-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "8be68fbc7bb7ce17b3aaea8fb888042afcb4c00c59c0a58fed770b02338d0995"
+    },
+    {
+      "id": "player-left-1",
+      "path": "source/player/left-1.png",
+      "derivedFrom": "art-remaster-v1/characters/player/left-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "3dfac59ce4896b3f002895e2e4a5e7329add9b446e16c9c7ce9a8e499ecc5192"
+    },
+    {
+      "id": "player-left-2",
+      "path": "source/player/left-2.png",
+      "derivedFrom": "art-remaster-v1/characters/player/left-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "4e5fdb327127b9460c55b7b814256218f172279c73162c511038f937ba1a09df"
+    },
+    {
+      "id": "player-right-0",
+      "path": "source/player/right-0.png",
+      "derivedFrom": "art-remaster-v1/characters/player/right-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "f563165be74adfea8a63875b814d92a4b6c6e21f0cedb3f5a49c805606d63fbc"
+    },
+    {
+      "id": "player-right-1",
+      "path": "source/player/right-1.png",
+      "derivedFrom": "art-remaster-v1/characters/player/right-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "cd2ccb176ef4878e3c58d2f0c3c84dfc78b85ced84971611293bf8a325e523c6"
+    },
+    {
+      "id": "player-right-2",
+      "path": "source/player/right-2.png",
+      "derivedFrom": "art-remaster-v1/characters/player/right-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "f5c01599ee7abf9970b065b0544d2ed472fcea1753b2d376d843b2a60e835144"
+    },
+    {
+      "id": "player-up-0",
+      "path": "source/player/up-0.png",
+      "derivedFrom": "art-remaster-v1/characters/player/up-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "9e8dee3af665c1d3058f85e24665cb709c713e6321559421b7fb4517e23075de"
+    },
+    {
+      "id": "player-up-1",
+      "path": "source/player/up-1.png",
+      "derivedFrom": "art-remaster-v1/characters/player/up-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "b6ecd27803e0b0fe9c5877b40906bdf39861e277b3d48cff90bf75442edbe4b8"
+    },
+    {
+      "id": "player-up-2",
+      "path": "source/player/up-2.png",
+      "derivedFrom": "art-remaster-v1/characters/player/up-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "e35e32e16bd57a0a785874caf7bd4b95ddd3e9ae37ef50788f01b70878d21a94"
+    },
+    {
+      "id": "player-actions-hoe-0",
+      "path": "source/player/actions/hoe-0.png",
+      "derivedFrom": "art-remaster-v1/characters/player/actions/hoe-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "e3e8f21a8247133b17879e3a1822fcf087c55869b6532393ac8bcab9082013dc"
+    },
+    {
+      "id": "player-actions-hoe-1",
+      "path": "source/player/actions/hoe-1.png",
+      "derivedFrom": "art-remaster-v1/characters/player/actions/hoe-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "946907d64e296dd69271c5cc21c36220e11bdf04bdf9ebcca4b105a7a0c95a68"
+    },
+    {
+      "id": "player-actions-hoe-2",
+      "path": "source/player/actions/hoe-2.png",
+      "derivedFrom": "art-remaster-v1/characters/player/actions/hoe-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "9c49a6fc273ce5a7641435f703a7575dc7eabd2c3263f3fd430d75c020e445a0"
+    },
+    {
+      "id": "player-actions-water-0",
+      "path": "source/player/actions/water-0.png",
+      "derivedFrom": "art-remaster-v1/characters/player/actions/water-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "1d8d53f37ca96b2e5b564c9947bd8b069e237e1a520013e4421bdd6ba1172d15"
+    },
+    {
+      "id": "player-actions-water-1",
+      "path": "source/player/actions/water-1.png",
+      "derivedFrom": "art-remaster-v1/characters/player/actions/water-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "e4df53734c3f2b778ce42ecc42d2f0b2cdd975b1d37c523f7bc28008ca6c694e"
+    },
+    {
+      "id": "player-actions-water-2",
+      "path": "source/player/actions/water-2.png",
+      "derivedFrom": "art-remaster-v1/characters/player/actions/water-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "dbe2673dd279aa46b3d692c157ecf80c2b307400bc3252357506305f0fc50f12"
     }
   ]
 }

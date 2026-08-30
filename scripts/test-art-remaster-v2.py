@@ -15,6 +15,12 @@ EXPECTED = {
     "first-route/mailbox.png": (32, 48),
     "first-route/quest-board.png": (64, 64),
 }
+for direction in ("down", "left", "right", "up"):
+    for frame in range(3):
+        EXPECTED[f"player/{direction}-{frame}.png"] = (48, 64)
+for action in ("hoe", "water"):
+    for frame in range(3):
+        EXPECTED[f"player/actions/{action}-{frame}.png"] = (64, 64)
 
 assert MANIFEST["selectedReference"] == "reference/direction-a-restrained.png"
 runtime = {entry["path"]: entry for entry in MANIFEST["runtimeAssets"]}
@@ -24,9 +30,12 @@ reference = Image.open(ASSET_ROOT / MANIFEST["selectedReference"]).convert("RGB"
 palette_image = reference.quantize(colors=48, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
 palette = set(map(tuple, np.asarray(palette_image.convert("RGB")).reshape(-1, 3)))
 component = (ROOT / "src" / "components" / "MossbellFarmGame.tsx").read_text(encoding="utf-8")
+catalog = (ROOT / "src" / "game" / "animationCatalog.ts").read_text(encoding="utf-8")
 assert "/assets/art-remaster-v2/runtime/first-route/mailbox.png" in component
 assert "/assets/art-remaster-v2/runtime/first-route/quest-board.png" in component
 assert "const entitySpriteHeight = entity.id === 'mailbox' ? 48 : entity.h * TILE;" in component
+assert "const V2_PLAYER_ROOT = '/assets/art-remaster-v2/runtime/player';" in catalog
+assert "['hoe', 'water'].includes(action)" in catalog
 
 for relative, size in EXPECTED.items():
     path = ASSET_ROOT / "runtime" / relative

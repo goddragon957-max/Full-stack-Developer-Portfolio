@@ -6,6 +6,7 @@ export type PlayerAction = 'hoe' | 'water' | 'pickaxe' | 'fish-cast' | 'fish-ree
 export type NpcPortraitExpression = 'neutral' | 'happy' | 'concerned';
 
 const ROOT = '/assets/art-remaster-v1';
+const V2_PLAYER_ROOT = '/assets/art-remaster-v2/runtime/player';
 const directions: SpriteDirection[] = ['down', 'left', 'right', 'up'];
 
 function directionalFrames(root: string) {
@@ -15,12 +16,12 @@ function directionalFrames(root: string) {
   ])) as Record<SpriteDirection, string[]>;
 }
 
-export const PLAYER_WALK_SPRITES = directionalFrames(`${ROOT}/characters/player`);
+export const PLAYER_WALK_SPRITES = directionalFrames(V2_PLAYER_ROOT);
 
 export const PLAYER_ACTION_SPRITES = Object.fromEntries(
   ['hoe', 'water', 'pickaxe', 'fish-cast', 'fish-reel'].map((action) => [
     action,
-    [0, 1, 2].map((frame) => `${ROOT}/characters/player/actions/${action}-${frame}.png`),
+    [0, 1, 2].map((frame) => `${['hoe', 'water'].includes(action) ? V2_PLAYER_ROOT : `${ROOT}/characters/player`}/actions/${action}-${frame}.png`),
   ]),
 ) as Record<PlayerAction, string[]>;
 
