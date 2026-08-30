@@ -1,5 +1,20 @@
 # Mossbell Farm Verification
 
+## 2026-08-30 First-Five-Minute Vertical Slice
+
+Current implementation tip: `b6b2bd3` on `codex/mossbell-playable-pass`.
+
+- Holistic visual-verdict: **92/100 pass** — title 90, world 94, HUD 92, feedback 91, transition 90, mobile landscape 93.
+- `npm test`: pass, including v2 art hashes/palettes, dialogue paging, scene presentation, interaction targeting, saves, collision, economy, seasons, story, and responsive viewport contracts.
+- `npm run build`: pass. Vite still reports the existing large-chunk advisory; it is not a build failure.
+- Desktop `1440x900` full tour: pass from NEW GAME through paid seed purchase, three harvests, barn quest, save restore, shipping, ranch, fishing, all regions/interiors, menus, and reset.
+- Mobile `844x390` touch full tour: pass for the same route, including 64px dialogue focus mode, interior fades, rotation, held input, BAG, and console/network checks.
+- Mobile soak: **614,280ms**, **1,656 moves**, **503 interactions**, **12 sustained paid-play cycles**, DAY 15, 13 fish caught; zero console errors, warnings, or non-cancellation request failures.
+- Evidence: `.omx/state/playability-v2/soak-results.json`, `playtest-results.json`, current title/quest/harvest/transition PNGs, and `.omx/state/farm-village-vertical-slice/ralph-progress.json`.
+- Art provenance: generated originals and deterministic runtime files are separated under `public/assets/art-remaster-v2/source` and `runtime`; `manifest.json` records source/runtime hashes and the selected palette reference.
+
+Not established by this pass: physical iOS/Android behavior, Safari, thermal/battery performance, speaker/headphone audio quality, accessibility with real assistive technology, or subjective long-session fun.
+
 ## Automated Checks
 
 ```bash
