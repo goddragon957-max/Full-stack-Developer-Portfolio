@@ -516,7 +516,7 @@ const DESKTOP_COLLAPSED_DIALOGUE_HEIGHT = 54;
 const MOBILE_COLLAPSED_DIALOGUE_HEIGHT = 52;
 const OPEN_DIALOGUE_HEIGHT = 96;
 const SHORT_OPEN_DIALOGUE_HEIGHT = 96;
-const COMPACT_LANDSCAPE_DIALOGUE_HEIGHT = 88;
+const COMPACT_LANDSCAPE_DIALOGUE_HEIGHT = 64;
 const DESKTOP_WORLD_ZOOM = 0.74;
 const TABLET_WORLD_ZOOM = 0.78;
 const MOBILE_WORLD_ZOOM = 0.78;
@@ -1101,7 +1101,7 @@ function usesTouchLayout(viewport: ViewportSize) {
 }
 
 function isCompactTouchLandscape(viewport: ViewportSize) {
-  return usesTouchLayout(viewport) && viewport.width > viewport.height && (viewport.width <= 640 || viewport.height <= 320);
+  return usesTouchLayout(viewport) && viewport.width > viewport.height && (viewport.width <= 640 || viewport.height <= 420);
 }
 
 function getMobileControlsHeight(viewport: ViewportSize) {
@@ -2251,7 +2251,7 @@ export function MossbellFarmGame() {
 
     const hints = [] as PhaserWorldSnapshot['hints'];
     const hasFocusedWorldTarget = Boolean(nearbyFarmPlot || nearbyAnimal || farmBuildTarget || ranchFenceTarget || (!specialGateNearby && (nearbyHuntingTrack || nearbyHuntingEncounter || nearbyForageNode)));
-    if (showHints && nearby && !hasFocusedWorldTarget) {
+    if (gameplayInputEnabled && showHints && nearby && !hasFocusedWorldTarget) {
       hints.push({
         id: `nearby-${nearby.id}`,
         x: nearby.x * TILE,
@@ -2359,7 +2359,7 @@ export function MossbellFarmGame() {
         // between one-tile snapshots. Omitted while sailing or mid-action.
         frames: player.walking && !isSailing && !playerAction ? playerFrames : undefined,
       },
-      hints,
+      hints: gameplayInputEnabled ? hints : [],
     };
   }, [
     activeFishingSpot,

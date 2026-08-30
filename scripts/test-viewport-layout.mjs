@@ -33,7 +33,8 @@ assert(game.includes('function getDialogueBarHeight(viewport: ViewportSize, dial
 assert(game.includes('const DESKTOP_COLLAPSED_DIALOGUE_HEIGHT = 54;'), 'Desktop status bar must stay compact while dialogue is closed');
 assert(game.includes('const MOBILE_COLLAPSED_DIALOGUE_HEIGHT = 52;'), 'Mobile status bar must stay compact while dialogue is closed');
 assert(game.includes('const OPEN_DIALOGUE_HEIGHT = 96;'), 'Paged dialogue must use a compact readable ribbon');
-assert(game.includes('const COMPACT_LANDSCAPE_DIALOGUE_HEIGHT = 88;'), 'Short landscape must reserve more world space');
+assert(game.includes('const COMPACT_LANDSCAPE_DIALOGUE_HEIGHT = 64;'), 'Touch landscape dialogue must use a 64px focus ribbon');
+assert(game.includes('viewport.height <= 420'), '844x390 handheld landscape must use the compact dialogue contract');
 assert(game.includes("data-dialogue-height-mode=\"overlay-dynamic\""), 'Runtime diagnostics must identify the overlay dialogue contract');
 assert(game.includes('data-camera-mode="follow-player"'), 'Every gameplay viewport must use the readable follow camera');
 assert(!game.includes('fixed-overview'), 'Game-first layout must not restore the whole-map fixed overview');
@@ -80,6 +81,28 @@ assert(/min-height:\s*var\(--dialogue-bar-height\)/.test(dialogueRule), 'The dia
 assert(/inset:\s*0 var\(--inventory-rail-width\) 0 0/.test(gameViewportRule), 'Game viewport must reserve only the desktop inventory rail');
 assert(!/padding:[^;]*var\(--dialogue-bar-height\)/.test(gameViewportRule), 'Overlay dialogue must not reduce game viewport height');
 assert(/inset:\s*0/.test(phaserHostRule), 'Phaser canvas must fill the complete game viewport behind dialogue');
+assert(/data-control-layout="touch-landscape"\]\s+\.game-viewport\s*\{[^}]*bottom:\s*0/s.test(css),
+  'Touch landscape world must continue behind overlay dialogue and controls');
+assert(css.includes('[data-dialogue-open="true"] .touch-directions'),
+  'Open mobile dialogue must hide the disabled direction pad');
+assert(css.includes('[data-dialogue-open="true"] .mobile-tool-strip'),
+  'Open mobile dialogue must hide disabled quick tools');
+assert(css.includes('[data-dialogue-open="true"] .mobile-quest-guide'),
+  'Open mobile dialogue must hide the destination chip');
+assert(css.includes('[data-dialogue-open="true"] .gear-button'),
+  'Open mobile dialogue must hide settings');
+assert(css.includes('[data-dialogue-open="true"] .mobile-inventory-toggle'),
+  'Open mobile dialogue must hide BAG');
+assert(css.includes('[data-dialogue-open="true"] .region-nameplate'),
+  'Open mobile dialogue must hide the location plaque');
+assert(css.includes('[data-dialogue-open="true"] .celebration-banner'),
+  'Open mobile dialogue must avoid duplicate completion banners');
+assert(css.includes('.farm-game[data-dialogue-open="true"] .mobile-tool-strip'),
+  'Desktop dialogue focus must hide the quick-tool dock');
+assert(css.includes('.farm-game[data-dialogue-open="true"] .dialogue-box.is-open'),
+  'Desktop and mobile dialogue must share one dark HUD material');
+assert(game.includes('if (gameplayInputEnabled && showHints && nearby'),
+  'Blocked dialogue and transition states must not publish Phaser E hints');
 assert(!css.includes('[data-inventory-layout="expanded"]'), 'Expanded two-column HUD CSS must be removed');
 assert(css.includes('.mobile-inventory-toggle'), 'Mobile drawer toggle styles are required');
 assert(css.includes('.mobile-inventory-scrim'), 'Mobile drawer scrim styles are required');

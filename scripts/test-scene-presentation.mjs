@@ -28,6 +28,8 @@ assert(game.includes('advanceInteriorTransition'), 'Interior swaps must advance 
 assert(game.includes('data-interior-transition='), 'Browser diagnostics must expose the active interior transition');
 assert(game.includes('getAmbientSpritePresentation'), 'The Phaser snapshot must use deterministic ambient presentation frames');
 assert(styles.includes('.interior-transition-overlay'), 'Interior transitions need a distinct pixel treatment');
+assert(styles.includes('.interior-transition-overlay.phase-out') && styles.includes('animation-duration: .28s'),
+  'Interior transition CSS must match the 280ms state swap');
 
 assert.deepEqual(getAmbientSpritePresentation('smoke', 0), { offsetX: 0, offsetY: 2, alpha: 0.38 });
 assert.deepEqual(getAmbientSpritePresentation('smoke', 1), { offsetX: 1, offsetY: 0, alpha: 0.68 });

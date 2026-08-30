@@ -4676,3 +4676,123 @@ main[data-app="mossbell-farm"] {
   .intro-start { min-width: 146px; padding: 9px 12px; font-size: 11px; }
   .intro-controls { display: none; }
 }
+
+/* Handheld dialogue focus: keep the world full-height and show only the next action. */
+.farm-game[data-control-layout="touch-landscape"] .game-viewport {
+  bottom: 0;
+}
+.farm-game[data-control-layout="touch-landscape"][data-dialogue-open="true"] .touch-directions,
+.farm-game[data-control-layout="touch-landscape"][data-dialogue-open="true"] .mobile-tool-strip,
+.farm-game[data-control-layout="touch-landscape"][data-dialogue-open="true"] .mobile-quest-guide,
+.farm-game[data-control-layout="touch-landscape"][data-dialogue-open="true"] .gear-button,
+.farm-game[data-control-layout="touch-landscape"][data-dialogue-open="true"] .mobile-inventory-toggle,
+.farm-game[data-control-layout="touch-landscape"][data-dialogue-open="true"] .region-nameplate,
+.farm-game[data-control-layout="touch-landscape"][data-dialogue-open="true"] .world-hint-layer,
+.farm-game[data-control-layout="touch-landscape"][data-dialogue-open="true"] .celebration-banner {
+  display: none;
+}
+.farm-game[data-control-layout="touch-landscape"][data-dialogue-open="true"] .touch-pad {
+  left: auto;
+  right: max(8px, env(safe-area-inset-right));
+  bottom: 8px;
+  width: 88px;
+  height: 52px;
+  align-items: stretch;
+}
+.farm-game[data-control-layout="touch-landscape"][data-dialogue-open="true"] .touch-pad .touch-action {
+  width: 88px;
+  height: 52px;
+  margin: 0;
+  gap: 2px;
+  color: #fff2c8;
+  background: #513821;
+  border: 3px solid #d6a85f;
+  box-shadow: 0 4px 0 #1d1209;
+}
+.farm-game[data-control-layout="touch-landscape"][data-dialogue-open="true"] .touch-action kbd {
+  font-size: 16px;
+}
+.farm-game[data-control-layout="touch-landscape"][data-dialogue-open="true"] .touch-action span {
+  font-size: 9px;
+}
+.farm-game[data-control-layout="touch-landscape"] .dialogue-box.is-open {
+  left: max(8px, env(safe-area-inset-left));
+  right: calc(max(8px, env(safe-area-inset-right)) + 98px);
+  bottom: 8px;
+  height: var(--dialogue-bar-height);
+  min-height: var(--dialogue-bar-height);
+  padding: 6px 9px 5px;
+  color: #fff2c8;
+  background: rgba(47, 31, 18, .95);
+  border: 3px solid #d6a85f;
+  box-shadow: 0 4px 0 rgba(29, 18, 9, .62), inset 0 0 0 2px rgba(112, 74, 43, .72);
+}
+.farm-game[data-control-layout="touch-landscape"] .dialogue-box.is-open::after,
+.farm-game[data-control-layout="touch-landscape"] .dialogue-box.is-open > span,
+.farm-game[data-control-layout="touch-landscape"] .dialogue-box.is-open em,
+.farm-game[data-control-layout="touch-landscape"] .dialogue-box.is-open .dialogue-portrait {
+  display: none;
+}
+.farm-game[data-control-layout="touch-landscape"] .dialogue-box.is-open.has-portrait {
+  padding-left: 9px;
+}
+.farm-game[data-control-layout="touch-landscape"] .dialogue-box.is-open strong {
+  margin: 0 0 3px;
+  color: #f1d594;
+  font-size: 11px;
+  line-height: 1;
+}
+.farm-game[data-control-layout="touch-landscape"] .dialogue-box.is-open p {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #fff2c8;
+  font-size: 11px;
+  line-height: 1.15;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.farm-game[data-control-layout="touch-landscape"] .dialogue-box.is-open .dialogue-page-count {
+  color: #d6a85f;
+}
+.farm-game[data-control-layout="touch-landscape"][data-interior-transition]:not([data-interior-transition="idle"]) .gear-button,
+.farm-game[data-control-layout="touch-landscape"][data-interior-transition]:not([data-interior-transition="idle"]) .mobile-inventory-toggle,
+.farm-game[data-control-layout="touch-landscape"][data-interior-transition]:not([data-interior-transition="idle"]) .region-nameplate,
+.farm-game[data-control-layout="touch-landscape"][data-interior-transition]:not([data-interior-transition="idle"]) .world-hint-layer,
+.farm-game[data-control-layout="touch-landscape"][data-interior-transition]:not([data-interior-transition="idle"]) .celebration-banner {
+  display: none;
+}
+.interior-transition-overlay.phase-out,
+.interior-transition-overlay.phase-in {
+  animation-duration: .28s;
+}
+
+/* Dialogue focus is one product rule across desktop and touch layouts. */
+.farm-game[data-dialogue-open="true"] .mobile-tool-strip,
+.farm-game[data-dialogue-open="true"] .mobile-quest-guide,
+.farm-game[data-dialogue-open="true"] .gear-button,
+.farm-game[data-dialogue-open="true"] .mobile-inventory-toggle,
+.farm-game[data-dialogue-open="true"] .region-nameplate,
+.farm-game[data-dialogue-open="true"] .world-hint-layer,
+.farm-game[data-dialogue-open="true"] .celebration-banner {
+  display: none;
+}
+.farm-game[data-dialogue-open="true"] .dialogue-box.is-open {
+  color: #fff2c8;
+  background: rgba(47, 31, 18, .95);
+  border-top-color: #d6a85f;
+  box-shadow: 0 -4px 0 rgba(29, 18, 9, .58), inset 0 0 0 3px rgba(112, 74, 43, .62);
+}
+.farm-game[data-dialogue-open="true"] .dialogue-box.is-open::after {
+  display: none;
+}
+.farm-game[data-dialogue-open="true"] .dialogue-box.is-open strong {
+  color: #f1d594;
+}
+.farm-game[data-dialogue-open="true"] .dialogue-box.is-open p {
+  color: #fff2c8;
+}
+.farm-game[data-dialogue-open="true"] .dialogue-box.is-open span,
+.farm-game[data-dialogue-open="true"] .dialogue-box.is-open em,
+.farm-game[data-dialogue-open="true"] .dialogue-box.is-open .dialogue-page-count {
+  color: #d6a85f;
+}

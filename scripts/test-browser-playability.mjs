@@ -82,7 +82,11 @@ async function move(page, mobile, direction) {
   await page.waitForTimeout(150);
 }
 async function assertTouchTargets(page, width, height) {
-  const boxes = await page.locator('.touch-directions button, .touch-action, .mobile-tool-strip button, .mobile-inventory-toggle, .gear-button, .mobile-quest-guide').evaluateAll(elements => elements.map(element => {
+  const boxes = await page.locator('.touch-directions button, .touch-action, .mobile-tool-strip button, .mobile-inventory-toggle, .gear-button, .mobile-quest-guide').evaluateAll(elements => elements.filter(element => {
+    const style = getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+  }).map(element => {
     const r = element.getBoundingClientRect();
     return { name: element.getAttribute('aria-label') ?? element.className, x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom, reachable: element.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) };
   }));
@@ -232,7 +236,10 @@ async function waitForInteriorTransition(page, direction, interiorId, capturePre
   const out = page.locator(`[data-ui-pass][data-interior-transition="${transition}"][data-interior-transition-phase="out"][data-game-input-enabled="false"]`);
   const incoming = page.locator(`[data-ui-pass][data-interior-transition="${transition}"][data-interior-transition-phase="in"][data-game-input-enabled="false"]`);
   await out.waitFor({ timeout: 1200 });
-  if (capturePrefix) await page.screenshot({ path: `${output}/${capturePrefix}-transition-out.png` });
+  if (capturePrefix) {
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: `${output}/${capturePrefix}-transition-out.png` });
+  }
   await incoming.waitFor({ timeout: 1200 });
   if (capturePrefix) await page.screenshot({ path: `${output}/${capturePrefix}-transition-in.png` });
   await page.locator('[data-ui-pass][data-interior-transition="idle"]').waitFor({ timeout: 1200 });
@@ -257,6 +264,7 @@ async function leaveRoom(page, mobile) {
   assert.equal(exitAttempts, 1, 'A stable exit must respond to one real interaction');
   console.log(`CHECKPOINT ${mobile ? 'mobile' : 'desktop'}-room-exit attempts=${exitAttempts}`);
   await ready(page);
+  await dismissDialogue(page, mobile);
 }
 async function rest(page, mobile) {
   await walk(page, mobile, 4, 7); await move(page, mobile, 'up'); await enterRoom(page, mobile, 'farmhouse');
@@ -316,6 +324,8 @@ async function firstQuest(mobile) {
     await walk(page, mobile, 5, 18); await move(page, mobile, 'left'); await enterRoom(page, mobile, 'barn');
     assert.equal((await read(page)).currentInterior, 'barn');
     assert.equal((await read(page)).questStage, 'return-to-board');
+    assert.equal(await page.locator('.gear-button').isVisible(), false, 'Dialogue focus must hide settings');
+    await dismissDialogue(page, mobile);
     if (mobile) await tap(page, '.gear-button'); else await page.locator('.gear-button').click();
     const paused = await read(page);
     await page.keyboard.press('ArrowUp'); await page.keyboard.press('e');
@@ -602,8 +612,13 @@ try {
     assert.equal(state.dialoguePage, '1');
     assert(Number(state.dialoguePageCount) > 1);
     assert.equal(state.gameInputEnabled, 'false');
-    assert(Number(state.dialogueBarHeight) <= 96);
+    assert.equal(Number(state.dialogueBarHeight), 64);
     assert(await mobile.page.locator('.touch-directions [data-direction="right"]').isDisabled());
+    assert.equal(await mobile.page.locator('.touch-directions').isVisible(), false);
+    assert.equal(await mobile.page.locator('.mobile-tool-strip').isVisible(), false);
+    assert.equal(await mobile.page.locator('.mobile-quest-guide').isVisible(), false);
+    assert.equal(await mobile.page.locator('.gear-button').isVisible(), false);
+    assert.equal(await mobile.page.locator('.mobile-inventory-toggle').isVisible(), false);
     assert.equal(await mobile.page.locator('.touch-action').isDisabled(), false);
     assert.equal(await mobile.page.locator('.item-pickup-toast').isVisible(), false, 'Dialogue must own the feedback lane while open');
   });
@@ -720,11 +735,14 @@ try {
         assert(dialogueTextFits, 'Open dialogue text is clipped');
         assert.equal(await small.page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         if (height > width) {
+          assert.equal(await small.page.locator('.gear-button').isVisible(), false, 'Dialogue focus must hide portrait settings');
+          await dismissDialogue(small.page, true);
           await tap(small.page, '.gear-button');
           await small.page.screenshot({ path: `${output}/touch-${width}x${height}-menu.png` });
           assert.equal(await small.page.locator('[data-orientation-hint]').count(), 0, 'Portrait rotation hint must not cover an open panel');
           await tap(small.page, '.settings-close');
         }
+        await dismissDialogue(small.page, true);
         await tap(small.page, '.mobile-inventory-toggle');
         await small.page.setViewportSize(width > height ? { width: 390, height: 844 } : { width: 844, height: 390 });
         await small.page.waitForTimeout(180);
