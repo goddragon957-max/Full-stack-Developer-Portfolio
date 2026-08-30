@@ -350,6 +350,66 @@
       "alpha": "binary",
       "transparentRgb": "zero",
       "sha256": "f9fc9acd6fbabfdd580e31434f7747542b67546b4b1af52afcdfa6bea696a55b"
+    },
+    {
+      "id": "farm-effect-till",
+      "path": "effects/till.png",
+      "source": "source/effects/till.png",
+      "sourceSha256": "3e8b4e83e37efe50e4ea53def5f7c8fc641e294bda41a277c5f8025178fd8358",
+      "canvas": {
+        "width": 32,
+        "height": 32
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "4a8515fd63179fb79d7ade27c061847bac3a753d5422accb2d96b69067c30fde"
+    },
+    {
+      "id": "farm-effect-plant",
+      "path": "effects/plant.png",
+      "source": "source/effects/plant.png",
+      "sourceSha256": "5930ab7157cda55f27cabd9a853a00f253cf7796d9b645b480d36f964c6c5288",
+      "canvas": {
+        "width": 32,
+        "height": 32
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "cccd8e24e933ea55902d5a56d2eaf25732cc6338869a6c8185186a7d40aae603"
+    },
+    {
+      "id": "farm-effect-water",
+      "path": "effects/water.png",
+      "source": "source/effects/water.png",
+      "sourceSha256": "93782677e3132947b8c237cbf9f2ae53aaf6988a3038bc0c1c311dbdcbf25e1b",
+      "canvas": {
+        "width": 32,
+        "height": 32
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "5af8eced4a0aed47520dbe7f67678775051f512a24dd4328bb6e7327c27b27ec"
+    },
+    {
+      "id": "farm-effect-harvest",
+      "path": "effects/harvest.png",
+      "source": "source/effects/harvest.png",
+      "sourceSha256": "3861e7c4e23c9fccc6aca1856de0e9d57f2fefa9ab47c3aa018cd2caec200355",
+      "canvas": {
+        "width": 32,
+        "height": 32
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "c0e6b6112665338b57139bccdc3f738e9d0d1efc2d0f2f5df5db22a1269c66c9"
     }
   ],
   "sources": [
@@ -492,6 +552,34 @@
       "derivedFrom": "art-remaster-v1/characters/player/actions/water-2.png",
       "generator": "OpenAI image source plus deterministic palette normalization",
       "sha256": "dbe2673dd279aa46b3d692c157ecf80c2b307400bc3252357506305f0fc50f12"
+    },
+    {
+      "id": "farm-effect-till",
+      "path": "source/effects/till.png",
+      "derivedFrom": "art-remaster-v1/effects/smoke.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "3e8b4e83e37efe50e4ea53def5f7c8fc641e294bda41a277c5f8025178fd8358"
+    },
+    {
+      "id": "farm-effect-plant",
+      "path": "source/effects/plant.png",
+      "derivedFrom": "art-remaster-v1/economy/seed-pouch.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "5930ab7157cda55f27cabd9a853a00f253cf7796d9b645b480d36f964c6c5288"
+    },
+    {
+      "id": "farm-effect-water",
+      "path": "source/effects/water.png",
+      "derivedFrom": "art-remaster-v1/effects/ripple-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "93782677e3132947b8c237cbf9f2ae53aaf6988a3038bc0c1c311dbdcbf25e1b"
+    },
+    {
+      "id": "farm-effect-harvest",
+      "path": "source/effects/harvest.png",
+      "derivedFrom": "art-remaster-v1/effects/harvest-sparkle.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "3861e7c4e23c9fccc6aca1856de0e9d57f2fefa9ab47c3aa018cd2caec200355"
     }
   ]
 }

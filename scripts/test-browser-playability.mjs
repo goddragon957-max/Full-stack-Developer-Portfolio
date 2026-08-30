@@ -274,12 +274,20 @@ async function firstQuest(mobile) {
 
     await walk(page, mobile, 22, 10); await move(page, mobile, 'down');
     await tool(page, mobile, 'hoe'); await action(page, mobile);
+    assert.equal((await read(page)).farmActionFeedback, 'till');
+    await page.screenshot({ path: `${output}/${mode}-farm-till.png` });
     const growAndHarvest = async () => {
       await tool(page, mobile, 'seeds'); await action(page, mobile);
+      assert.equal((await read(page)).farmActionFeedback, 'plant');
+      await page.screenshot({ path: `${output}/${mode}-farm-plant.png` });
       await tool(page, mobile, 'watering-can'); await action(page, mobile);
+      assert.equal((await read(page)).farmActionFeedback, 'water');
+      await page.screenshot({ path: `${output}/${mode}-farm-water.png` });
       await page.waitForFunction(() => Number(document.querySelector('[data-ui-pass]').dataset.farmReadyCount) > 0, null, { timeout: 10000 });
       await dismissDialogue(page, mobile);
       await action(page, mobile);
+      assert.equal((await read(page)).farmActionFeedback, 'harvest');
+      await page.screenshot({ path: `${output}/${mode}-farm-harvest.png` });
     };
     await growAndHarvest();
     await walk(page, mobile, 21, 10); await move(page, mobile, 'down');

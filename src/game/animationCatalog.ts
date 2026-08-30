@@ -115,6 +115,13 @@ export const EFFECT_SPRITES = {
   windowLight: `${ROOT}/effects/window-light.png`,
 } as const;
 
+export const FARM_ACTION_EFFECTS = {
+  till: '/assets/art-remaster-v2/runtime/effects/till.png',
+  plant: '/assets/art-remaster-v2/runtime/effects/plant.png',
+  water: '/assets/art-remaster-v2/runtime/effects/water.png',
+  harvest: '/assets/art-remaster-v2/runtime/effects/harvest.png',
+} as const;
+
 export function getNpcSprite(id: RemasterNpcId, direction: SpriteDirection, frame: number) {
   const frames = NPC_WALK_SPRITES[id][direction];
   return frames[Math.abs(frame) % frames.length];

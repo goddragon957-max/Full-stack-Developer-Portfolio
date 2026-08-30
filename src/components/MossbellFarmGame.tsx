@@ -242,6 +242,7 @@ import {
   ANIMAL_SPRITES,
   CROP_ITEM_SPRITES,
   EFFECT_SPRITES,
+  FARM_ACTION_EFFECTS,
   NPC_PORTRAITS,
   NPC_PHASE_FACING,
   PLAYER_ACTION_SPRITES,
@@ -636,6 +637,7 @@ type HarvestFeedback = {
   x: number;
   y: number;
 };
+type FarmActionFeedback = { id: number; kind: keyof typeof FARM_ACTION_EFFECTS; x: number; y: number };
 
 type FishingSession = {
   status: FishingStatus;
@@ -1305,6 +1307,7 @@ export function MossbellFarmGame() {
   const [villageElapsedMs, setVillageElapsedMs] = useState(0);
   const [celebration, setCelebration] = useState<CelebrationState | null>(null);
   const [harvestFeedback, setHarvestFeedback] = useState<HarvestFeedback | null>(null);
+  const [farmActionFeedback, setFarmActionFeedback] = useState<FarmActionFeedback | null>(null);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(() => loadAudioSettings());
   const [audioTrack, setAudioTrack] = useState<AudioTrackId | 'silent'>('silent');
   const [playerAction, setPlayerAction] = useState<{ kind: PlayerAction; frame: number } | null>(null);
@@ -1333,6 +1336,7 @@ export function MossbellFarmGame() {
   const villageClockStartedAtRef = useRef(Date.now());
   const celebrationTimerRef = useRef<number | null>(null);
   const harvestFeedbackTimerRef = useRef<number | null>(null);
+  const farmActionFeedbackTimerRef = useRef<number | null>(null);
   const lastHarvestAtRef = useRef(0);
   const harvestComboCountRef = useRef(0);
   const fishingStateRef = useRef(fishingState);
@@ -2161,6 +2165,17 @@ export function MossbellFarmGame() {
         alpha: sprite.kind === 'smoke' ? 0.72 : sprite.kind === 'water' ? 0.68 : 1,
       };
     });
+    if (farmActionFeedback) {
+      effects.push({
+        id: `farm-action-${farmActionFeedback.id}`,
+        asset: FARM_ACTION_EFFECTS[farmActionFeedback.kind],
+        x: farmActionFeedback.x * TILE,
+        y: farmActionFeedback.y * TILE,
+        width: TILE,
+        height: TILE,
+        depth: 905,
+      });
+    }
     if (visibleFishingTarget) {
       effects.push({
         id: `fishing-${visibleFishingTarget.id}-ripple`,
@@ -2338,6 +2353,7 @@ export function MossbellFarmGame() {
     currentAmbientSprites,
     currentEntities,
     currentRegion,
+    farmActionFeedback,
     farmBuildTarget,
     farmState.plots,
     fishingCastTarget,
@@ -2764,6 +2780,15 @@ export function MossbellFarmGame() {
       setHarvestFeedback(null);
       harvestFeedbackTimerRef.current = null;
     }, 1_450);
+  }, []);
+
+  const showFarmActionFeedback = useCallback((kind: FarmActionFeedback['kind'], x: number, y: number) => {
+    if (farmActionFeedbackTimerRef.current !== null) window.clearTimeout(farmActionFeedbackTimerRef.current);
+    setFarmActionFeedback({ id: Date.now(), kind, x, y });
+    farmActionFeedbackTimerRef.current = window.setTimeout(() => {
+      setFarmActionFeedback(null);
+      farmActionFeedbackTimerRef.current = null;
+    }, 520);
   }, []);
 
   const showLifeFeedback = useCallback((feedback: Omit<LifeFeedback, 'id'>) => {
@@ -3372,6 +3397,7 @@ export function MossbellFarmGame() {
     const result = createFarmPlotAt(farmStateRef.current, farmBuildTarget.x, farmBuildTarget.y, canTillFarmCell);
     if (result.changed) {
       playPlayerAction('hoe');
+      showFarmActionFeedback('till', farmBuildTarget.x, farmBuildTarget.y);
       farmStateRef.current = result.state;
       setFarmState(result.state);
     }
@@ -3389,7 +3415,7 @@ export function MossbellFarmGame() {
       tags: ['Farm Mode', 'Hoe', farmBuildTarget.id],
     });
     return true;
-  }, [canTillFarmCell, farmBuildTarget, playPlayerAction]);
+  }, [canTillFarmCell, farmBuildTarget, playPlayerAction, showFarmActionFeedback]);
 
   const interactWithNearbyFarmPlot = useCallback(() => {
     if (!nearbyFarmPlot) return false;
@@ -3447,6 +3473,16 @@ export function MossbellFarmGame() {
     }
     farmStateRef.current = result.state;
     setFarmState(result.state);
+    if (result.changed) {
+      const feedbackKind: FarmActionFeedback['kind'] = result.harvestedCrop
+        ? 'harvest'
+        : nearbyFarmPlot.stage === 'untilled' && currentFarm.selectedTool === 'hoe'
+          ? 'till'
+          : nearbyFarmPlot.stage === 'tilled' && currentFarm.selectedTool === 'seeds'
+            ? 'plant'
+            : 'water';
+      showFarmActionFeedback(feedbackKind, nearbyFarmPlot.x, nearbyFarmPlot.y);
+    }
     const dialogueLines = [result.message];
     let dialogueName = `Farm Plot ${nearbyFarmPlot.id.replace('plot-', '')}`;
 
@@ -3495,7 +3531,7 @@ export function MossbellFarmGame() {
       tags: result.harvestedCrop ? [result.harvestedCrop, result.harvestedQuality ?? 'normal', 'Harvest'] : [currentFarm.selectedTool, nearbyFarmPlot.stage],
     });
     return true;
-  }, [dispatchStoryEvent, harvestCount, nearbyFarmPlot, nextStoryActionId, playPlayerAction, questStage, showEconomyMessage, showHarvestFeedback, triggerCelebration]);
+  }, [dispatchStoryEvent, harvestCount, nearbyFarmPlot, nextStoryActionId, playPlayerAction, questStage, showEconomyMessage, showFarmActionFeedback, showHarvestFeedback, triggerCelebration]);
 
   const interactWithSpecialRegionGate = useCallback(() => {
     if (scene !== 'outside' || !nearby) return false;
@@ -4027,6 +4063,9 @@ export function MossbellFarmGame() {
     if (harvestFeedbackTimerRef.current !== null) {
       window.clearTimeout(harvestFeedbackTimerRef.current);
     }
+    if (farmActionFeedbackTimerRef.current !== null) {
+      window.clearTimeout(farmActionFeedbackTimerRef.current);
+    }
     if (lifeFeedbackTimerRef.current !== null) {
       window.clearTimeout(lifeFeedbackTimerRef.current);
     }
@@ -4452,6 +4491,7 @@ export function MossbellFarmGame() {
       data-farm-ready-count={readyFarmPlotCount}
       data-farm-harvest-total={totalFarmHarvest}
       data-farm-first-harvest={farmState.firstHarvested ? 'true' : 'false'}
+      data-farm-action-feedback={farmActionFeedback?.kind ?? 'none'}
       data-farm-growth="v2"
       data-farm-crop-count="6"
       data-crop-quality={harvestFeedback?.quality ?? 'none'}

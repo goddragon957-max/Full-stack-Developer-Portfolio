@@ -21,6 +21,8 @@ for direction in ("down", "left", "right", "up"):
 for action in ("hoe", "water"):
     for frame in range(3):
         EXPECTED[f"player/actions/{action}-{frame}.png"] = (64, 64)
+for effect in ("till", "plant", "water", "harvest"):
+    EXPECTED[f"effects/{effect}.png"] = (32, 32)
 
 assert MANIFEST["selectedReference"] == "reference/direction-a-restrained.png"
 runtime = {entry["path"]: entry for entry in MANIFEST["runtimeAssets"]}
@@ -36,6 +38,7 @@ assert "/assets/art-remaster-v2/runtime/first-route/quest-board.png" in componen
 assert "const entitySpriteHeight = entity.id === 'mailbox' ? 48 : entity.h * TILE;" in component
 assert "const V2_PLAYER_ROOT = '/assets/art-remaster-v2/runtime/player';" in catalog
 assert "['hoe', 'water'].includes(action)" in catalog
+assert "export const FARM_ACTION_EFFECTS" in catalog
 
 for relative, size in EXPECTED.items():
     path = ASSET_ROOT / "runtime" / relative

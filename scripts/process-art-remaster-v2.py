@@ -113,6 +113,30 @@ def main() -> None:
             "transparentRgb": "zero",
             "sha256": digest(output),
         })
+    farm_effect_inputs = {
+        "till": "effects/smoke.png",
+        "plant": "economy/seed-pouch.png",
+        "water": "effects/ripple-0.png",
+        "harvest": "effects/harvest-sparkle.png",
+    }
+    for effect_id, input_rel in farm_effect_inputs.items():
+        source_rel = f"source/effects/{effect_id}.png"
+        output_rel = f"effects/{effect_id}.png"
+        input_path = V1_ROOT / input_rel
+        source = ASSET_ROOT / source_rel
+        output = ASSET_ROOT / "runtime" / output_rel
+        source.parent.mkdir(parents=True, exist_ok=True)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(input_path, source)
+        apply_palette(source, palette).save(output, optimize=True)
+        source_sha = digest(source)
+        sources.append({"id": f"farm-effect-{effect_id}", "path": source_rel, "derivedFrom": f"art-remaster-v1/{input_rel}", "generator": "OpenAI image source plus deterministic palette normalization", "sha256": source_sha})
+        runtime_assets.append({
+            "id": f"farm-effect-{effect_id}", "path": output_rel, "source": source_rel,
+            "sourceSha256": source_sha, "canvas": {"width": 32, "height": 32},
+            "paletteReference": manifest["selectedReference"], "paletteColors": 48,
+            "alpha": "binary", "transparentRgb": "zero", "sha256": digest(output),
+        })
     manifest["stage"] = "first-route-runtime"
     manifest["sources"] = sources
     manifest["runtimeAssets"] = runtime_assets
