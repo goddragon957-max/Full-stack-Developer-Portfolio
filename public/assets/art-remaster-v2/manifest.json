@@ -1400,6 +1400,32 @@
       "alpha": "binary",
       "transparentRgb": "zero",
       "sha256": "bac8dc47586ed67706e5c5343bbe892b8239ab12cbca110c3d9aaa1a26f19042"
+    },
+    {
+      "id": "title-background",
+      "path": "title/title-background.png",
+      "source": "source/title/title-background.png",
+      "sourceSha256": "b4ab52ef4ed198d0462e8dbf7739148a8a9746078b3983e7125a9b167f2d7f6e",
+      "canvas": {
+        "width": 960,
+        "height": 540
+      },
+      "contentBox": {
+        "width": 960,
+        "height": 540
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 96,
+      "logicalCanvas": {
+        "width": 480,
+        "height": 270
+      },
+      "crop": "center-fit-16:9",
+      "resize": "nearest",
+      "dither": "none",
+      "alpha": "opaque-binary",
+      "transparentRgb": "zero",
+      "sha256": "ef5030a431a2d1e342cb1300c37fa59304fe6e2e9185ed64346c5b3e72fe6367"
     }
   ],
   "sources": [
@@ -2032,6 +2058,13 @@
       "derivedFrom": "art-remaster-v1/npcs/doyun/up-2.png",
       "generator": "OpenAI image source plus deterministic palette normalization",
       "sha256": "af1332734a1fa9c98dd10e9e537990896c4ee0283b8c1eafe133093eae66f619"
+    },
+    {
+      "id": "title-background",
+      "path": "source/title/title-background.png",
+      "generator": "OpenAI built-in image_gen",
+      "promptSummary": "HUD-free low-resolution cozy farm title background with center-safe desktop and mobile composition",
+      "sha256": "b4ab52ef4ed198d0462e8dbf7739148a8a9746078b3983e7125a9b167f2d7f6e"
     }
   ]
 }

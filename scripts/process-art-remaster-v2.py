@@ -6,7 +6,7 @@ import shutil
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_ROOT = ROOT / "public" / "assets" / "art-remaster-v2"
@@ -56,10 +56,27 @@ def apply_palette(source: Path, palette: Image.Image) -> Image.Image:
     return Image.fromarray(np.dstack((rgb, alpha)).astype(np.uint8), "RGBA")
 
 
+def process_title_background(source: Path, palette: Image.Image) -> Image.Image:
+    image = ImageOps.fit(
+        Image.open(source).convert("RGB"),
+        (1680, 945),
+        method=Image.Resampling.NEAREST,
+        centering=(0.5, 0.5),
+    )
+    image = image.resize((480, 270), Image.Resampling.NEAREST)
+    image = ImageEnhance.Brightness(image).enhance(1.03)
+    image = ImageEnhance.Contrast(image).enhance(1.05)
+    image = ImageEnhance.Color(image).enhance(1.05)
+    image = image.filter(ImageFilter.UnsharpMask(radius=0.7, percent=70, threshold=3))
+    image = image.quantize(palette=palette, dither=Image.Dither.NONE).convert("RGBA")
+    return image.resize((960, 540), Image.Resampling.NEAREST)
+
+
 def main() -> None:
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     reference = Image.open(ASSET_ROOT / manifest["selectedReference"]).convert("RGB")
     palette = reference.quantize(colors=48, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    title_palette = reference.quantize(colors=96, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
     sources = []
     runtime_assets = []
     for asset_id, source_rel, output_rel, canvas, content, prompt_summary in SPECS:
@@ -177,6 +194,37 @@ def main() -> None:
                 asset_id = f"npc-{npc}-{direction}-{frame}"
                 sources.append({"id": asset_id, "path": source_rel, "derivedFrom": f"art-remaster-v1/{input_rel}", "generator": "OpenAI image source plus deterministic palette normalization", "sha256": source_sha})
                 runtime_assets.append({"id": asset_id, "path": output_rel, "source": source_rel, "sourceSha256": source_sha, "canvas": {"width": 48, "height": 64}, "paletteReference": manifest["selectedReference"], "paletteColors": 48, "alpha": "binary", "transparentRgb": "zero", "sha256": digest(output)})
+    title_source_rel = "source/title/title-background.png"
+    title_output_rel = "title/title-background.png"
+    title_source = ASSET_ROOT / title_source_rel
+    title_output = ASSET_ROOT / "runtime" / title_output_rel
+    title_output.parent.mkdir(parents=True, exist_ok=True)
+    process_title_background(title_source, title_palette).save(title_output, optimize=True)
+    title_source_sha = digest(title_source)
+    sources.append({
+        "id": "title-background",
+        "path": title_source_rel,
+        "generator": "OpenAI built-in image_gen",
+        "promptSummary": "HUD-free low-resolution cozy farm title background with center-safe desktop and mobile composition",
+        "sha256": title_source_sha,
+    })
+    runtime_assets.append({
+        "id": "title-background",
+        "path": title_output_rel,
+        "source": title_source_rel,
+        "sourceSha256": title_source_sha,
+        "canvas": {"width": 960, "height": 540},
+        "contentBox": {"width": 960, "height": 540},
+        "paletteReference": manifest["selectedReference"],
+        "paletteColors": 96,
+        "logicalCanvas": {"width": 480, "height": 270},
+        "crop": "center-fit-16:9",
+        "resize": "nearest",
+        "dither": "none",
+        "alpha": "opaque-binary",
+        "transparentRgb": "zero",
+        "sha256": digest(title_output),
+    })
     manifest["stage"] = "first-route-runtime"
     manifest["sources"] = sources
     manifest["runtimeAssets"] = runtime_assets

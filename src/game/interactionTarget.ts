@@ -1,6 +1,6 @@
 type Facing = 'up' | 'down' | 'left' | 'right';
 type PlayerPosition = { x: number; y: number; facing: Facing };
-type InteractionBounds = { x: number; y: number; w: number; h: number; range: number };
+type InteractionBounds = { id?: string; x: number; y: number; w: number; h: number; range: number };
 
 function distanceToEntity(player: PlayerPosition, entity: InteractionBounds) {
   const nearestX = Math.min(Math.max(player.x, entity.x), entity.x + entity.w - 1);
@@ -17,11 +17,24 @@ function facingPriority(player: PlayerPosition, entity: InteractionBounds) {
   return forwardDistance >= 0 ? 0 : 1;
 }
 
-export function getNearestEntity<T extends InteractionBounds>(player: PlayerPosition, entities: readonly T[]): T | undefined {
+export function getNearestEntity<T extends InteractionBounds>(
+  player: PlayerPosition,
+  entities: readonly T[],
+  preferredId: string | null = null,
+): T | undefined {
   return entities
-    .map(entity => ({ entity, distance: distanceToEntity(player, entity) }))
+    .map(entity => ({
+      entity,
+      distance: distanceToEntity(player, entity),
+      facing: facingPriority(player, entity),
+    }))
     .filter(({ entity, distance }) => distance <= entity.range)
     // Large buildings must not hide a smaller prop the player is facing.
-    // Range is still enforced above; distance breaks ties within each direction.
-    .sort((a, b) => facingPriority(player, a.entity) - facingPriority(player, b.entity) || a.distance - b.distance)[0]?.entity;
+    // An explicit quest target wins only while it is both in range and ahead.
+    // Distance still breaks ties within every other priority group.
+    .sort((a, b) => {
+      const aPreferred = preferredId === a.entity.id && a.facing === 0 ? 0 : 1;
+      const bPreferred = preferredId === b.entity.id && b.facing === 0 ? 0 : 1;
+      return aPreferred - bPreferred || a.facing - b.facing || a.distance - b.distance;
+    })[0]?.entity;
 }

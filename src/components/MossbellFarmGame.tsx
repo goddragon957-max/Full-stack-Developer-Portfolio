@@ -1659,7 +1659,11 @@ export function MossbellFarmGame() {
     if (!isFarmVillageTillableTerrain(x, y) || isRanchAreaCell(x, y)) return false;
     return !isBlockedByEntity(x, y, scene, currentRegion, currentEntities, activeInterior, villageLifeState.fencePieces);
   }, [activeInterior, currentEntities, currentRegion, scene, villageLifeState.fencePieces]);
-  const nearby = useMemo(() => getNearestEntity(player, currentEntities), [player, currentEntities]);
+  const questGuide = getFirstQuestGuide(questStage, harvestCount, farmState.plots);
+  const nearby = useMemo(
+    () => getNearestEntity(player, currentEntities, questGuide.targetId),
+    [currentEntities, player, questGuide.targetId],
+  );
   const specialGateNearby = scene === 'outside' && Boolean(nearby && ['coastBoatDock', 'seaReturnBuoy', 'mineCavernGate', 'cavernReturnLift'].includes(nearby.id));
   const nearbyFarmPlot = useMemo(
     () => scene === 'outside' && currentRegion === 'farm-village' ? getFarmInteractionTarget(player, farmState.plots) : null,
@@ -1774,7 +1778,6 @@ export function MossbellFarmGame() {
     inventoryRailWidth,
     inventoryContentWidth,
   } = getGameChromeLayout(viewport, dialogueOpen);
-  const questGuide = getFirstQuestGuide(questStage, harvestCount, farmState.plots);
   const questObjective = questGuide.instruction;
   const questPlot = farmState.plots.find(plot => plot.id === questGuide.plotId);
   const questWaypoint = questPlot ? { ...questPlot, w: 1, h: 1 } : outsideEntities.find(entity => entity.id === questGuide.targetId);
@@ -5827,10 +5830,13 @@ export function MossbellFarmGame() {
       {!gameStarted && (
         <div className="intro-screen" data-intro-screen="pixel-title">
           <div className="intro-card">
+            <span className="intro-brand-mark" aria-hidden="true"><i /></span>
+            <span className="intro-kicker">WELCOME TO MOSSBELL</span>
             <h1 className="pixel-title" aria-label={INTRO_TITLE}>
               <span>{typedTitle}</span>
-              <i aria-hidden="true">▌</i>
+              {typedTitle !== INTRO_TITLE && <i aria-hidden="true">▌</i>}
             </h1>
+            <p className="intro-tagline">작은 농장을 돌보고, 마을의 하루를 살아보세요.</p>
             <div className="intro-actions">
               <button type="button" className="intro-start" onClick={newGame}>NEW GAME</button>
               <button type="button" className="intro-start is-continue" onClick={continueGame} disabled={!canContinue}>CONTINUE</button>

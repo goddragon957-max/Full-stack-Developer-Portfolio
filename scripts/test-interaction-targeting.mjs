@@ -18,7 +18,17 @@ assert.equal(getNearestEntity({ x: 2, y: 7, facing: 'up' }, [farmhouse, mailbox]
   'turning toward the house should still select the nearer building');
 assert.equal(getNearestEntity({ x: 12, y: 3, facing: 'left' }, [mailbox]), undefined, 'facing a distant target cannot extend its interaction range');
 assert.equal(getNearestEntity({ x: 2, y: 8, facing: 'down' }, [mailbox]), undefined, 'out-of-range targets cannot steal an interaction');
+const barn = { id: 'barn', x: 1, y: 16, w: 4, h: 4, range: 3 };
+const movingJun = { id: 'rancherJun', x: 5, y: 18, w: 1, h: 2, range: 1.8 };
+assert.equal(getNearestEntity({ x: 5, y: 18, facing: 'left' }, [movingJun, barn], 'barn')?.id, 'barn',
+  'the in-range quest building must beat a moving NPC that crosses the same interaction approach');
+assert.equal(getNearestEntity({ x: 5, y: 18, facing: 'right' }, [movingJun, barn], 'barn')?.id, 'rancherJun',
+  'a quest hint must not steal E when the player turns away from the target');
+assert.equal(getNearestEntity({ x: 12, y: 18, facing: 'left' }, [movingJun, barn], 'barn'), undefined,
+  'a preferred quest target cannot extend the normal interaction range');
 assert.match(source, /import \{ getNearestEntity \} from '\.\.\/game\/interactionTarget'/, 'the runtime must use the tested target selector');
+assert.match(source, /getNearestEntity\(player, currentEntities, questGuide\.targetId\)/,
+  'the runtime must pass the visible first-quest target into the shared selector');
 
 const guideSource = await readFile(new URL('../src/game/questGuide.ts', import.meta.url), 'utf8');
 const guideModule = ts.transpileModule(guideSource, { compilerOptions: { module: ts.ModuleKind.ES2022 } }).outputText;

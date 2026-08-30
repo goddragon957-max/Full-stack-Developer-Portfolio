@@ -4531,3 +4531,148 @@ main[data-app="mossbell-farm"] {
 }
 .orientation-hint svg { width: 22px; height: 22px; flex: none; }
 .is-intro .orientation-hint { top: 16px; }
+
+/* Title remaster: a dedicated game scene and compact pixel plaque, not a web modal. */
+.intro-screen {
+  padding: clamp(12px, 3vw, 36px);
+  background: #26351d url('/assets/art-remaster-v2/runtime/title/title-background.png') center / cover no-repeat;
+  backdrop-filter: none;
+  image-rendering: pixelated;
+}
+.intro-screen::before {
+  opacity: 1;
+  background: rgba(24, 19, 15, .34);
+  box-shadow: inset 0 0 0 6px rgba(38, 24, 14, .7);
+}
+.intro-card {
+  width: min(560px, calc(100vw - 32px));
+  padding: 24px 30px 26px;
+  color: #fff4c9;
+  background: rgba(59, 42, 28, .94);
+  border: 4px solid #d6a85f;
+  box-shadow:
+    0 0 0 4px #3a2617,
+    0 8px 0 #1d1209,
+    0 18px 32px rgba(0, 0, 0, .34),
+    inset 0 0 0 2px #704a2b;
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+}
+.intro-card::before,
+.intro-card::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  width: 7px;
+  height: 7px;
+  background: #d6a85f;
+  box-shadow: 0 0 0 2px #3a2617;
+}
+.intro-card::before { left: 10px; }
+.intro-card::after { right: 10px; }
+.intro-brand-mark {
+  position: relative;
+  display: block;
+  width: 30px;
+  height: 24px;
+  margin: -10px auto 5px;
+}
+.intro-brand-mark::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 6px;
+  width: 20px;
+  height: 14px;
+  background: #d6a85f;
+  border: 2px solid #3a2617;
+  clip-path: polygon(25% 0, 75% 0, 100% 72%, 100% 100%, 0 100%, 0 72%);
+}
+.intro-brand-mark::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  bottom: 0;
+  width: 6px;
+  height: 5px;
+  background: #f1d594;
+  border: 2px solid #3a2617;
+}
+.intro-brand-mark i {
+  position: absolute;
+  left: 13px;
+  top: 1px;
+  width: 4px;
+  height: 7px;
+  background: #8faa68;
+  box-shadow: 0 0 0 2px #3a2617;
+}
+.intro-kicker {
+  padding: 0;
+  color: #f1d594;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font: 950 9px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  letter-spacing: .16em;
+}
+.pixel-title {
+  min-height: 0;
+  margin: 14px 0 8px;
+  color: #fff2c8;
+  font: 950 clamp(38px, 6vw, 68px)/.94 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  letter-spacing: .025em;
+  text-shadow: 3px 0 #3a2617, 0 3px #3a2617, 3px 3px #3a2617, 6px 6px rgba(0, 0, 0, .24);
+  white-space: nowrap;
+}
+.pixel-title i { color: #d6a85f; }
+.intro-card .intro-tagline {
+  margin: 0 auto 16px;
+  color: #fff0bf;
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 800;
+}
+.intro-actions {
+  gap: 10px;
+  margin-top: 0;
+}
+.intro-start {
+  min-width: 164px;
+  padding: 11px 16px;
+  color: #2d2114;
+  background: #d6a85f;
+  border-width: 3px;
+  box-shadow: 0 5px 0 #1b1209;
+  font-size: 13px;
+}
+.intro-start.is-continue { background: #8faa68; }
+.intro-start:disabled { background: #887a60; }
+.intro-controls {
+  gap: 6px;
+  margin-top: 14px;
+  opacity: .82;
+}
+.intro-controls span {
+  padding: 4px 6px;
+  color: #e8d9aa;
+  background: rgba(29, 18, 9, .36);
+  border: 1px solid #704a2b;
+}
+.intro-controls kbd {
+  color: #fff2c8;
+  background: #513821;
+  border-color: #9f7640;
+}
+@media (max-height: 520px) {
+  .intro-screen { padding: 10px; background-position: center 43%; }
+  .intro-card {
+    width: min(520px, calc(100vw - 24px));
+    padding: 14px 18px 16px;
+  }
+  .intro-kicker { padding: 4px 7px; font-size: 7px; }
+  .intro-brand-mark { margin-top: -7px; margin-bottom: 2px; scale: .86; }
+  .pixel-title { margin: 8px 0 5px; font-size: clamp(30px, 7vw, 48px); }
+  .intro-card .intro-tagline { margin-bottom: 10px; font-size: 10px; }
+  .intro-start { min-width: 146px; padding: 9px 12px; font-size: 11px; }
+  .intro-controls { display: none; }
+}
