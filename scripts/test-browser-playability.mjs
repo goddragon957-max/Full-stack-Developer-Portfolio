@@ -506,6 +506,10 @@ try {
     assert(Math.abs(camera.zoom - Math.max(1, camera.width / 1024, camera.height / 704)) < .001);
     assert.equal(await desktop.page.locator('.touch-pad').isVisible(), false, 'Desktop must not expose touch controls merely because BAG uses a drawer');
     assert.equal(await desktop.page.locator('.mobile-inventory-toggle').isVisible(), true, 'Desktop must expose the compact BAG trigger');
+    assert.equal(await desktop.page.locator('.game-objective-chip').isVisible(), true);
+    const tools = await desktop.page.locator('.mobile-tool-strip').boundingBox();
+    const dialogue = await desktop.page.locator('.dialogue-box').boundingBox();
+    assert(tools.y + tools.height <= dialogue.y && dialogue.y - tools.y < 90, 'Desktop tools must dock immediately above dialogue');
   });
   await desktop.context.close();
 

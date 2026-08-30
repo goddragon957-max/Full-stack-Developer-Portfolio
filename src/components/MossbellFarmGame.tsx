@@ -4365,6 +4365,7 @@ export function MossbellFarmGame() {
       data-layout-mode="full-screen-world-with-overlay-drawer"
       data-topbar-visible="false"
       data-sidebar-visible="false"
+      data-hud-contract="world-first-compact"
       data-overlay-layer="dialogue-and-menu"
       data-dialogue-mode="bottom-bar"
       data-dialogue-height-mode="overlay-dynamic"
@@ -5690,8 +5691,10 @@ export function MossbellFarmGame() {
               </button>
             ))}
           </div>
-          <button type="button" className="mobile-quest-guide" disabled={!gameplayInputEnabled} aria-label={`지도에서 목적지 보기: ${questGuide.targetId ? questGuide.label : storyDestination.label}`} onClick={() => { setActiveMenuTab('map'); setMenuOpen(true); }}>
-            <MapPin aria-hidden="true" /><span><small>다음 목적지 · 지도</small><strong>{questGuide.targetId ? questGuide.label : storyDestination.label}</strong></span>
+          <button type="button" className="mobile-quest-guide game-objective-chip" disabled={!gameplayInputEnabled} aria-label={`지도에서 목적지 보기: ${questGuide.targetId ? questGuide.label : storyDestination.label}`} onClick={() => { setActiveMenuTab('map'); setMenuOpen(true); }}>
+            <MapPin aria-hidden="true" />
+            <span className="game-objective-copy"><small>다음 목적지 · 지도</small><strong>{questGuide.targetId ? questGuide.label : storyDestination.label}</strong></span>
+            <span className="game-status-meta" aria-hidden="true"><b>DAY {villageLifeState.day}</b><b>{villageTime.clock}</b><b>{economyState.gold}G</b></span>
           </button>
           <TouchControls disabled={!gameplayInputEnabled || (usePhaserOutdoor && !phaserReady)} actionLabel={actionLabel}
             onMove={direction => handleGameInputIntent({ type: 'move', direction })}

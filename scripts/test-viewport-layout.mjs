@@ -49,6 +49,9 @@ assert(game.includes('data-inventory-layout="single-column"'), 'Desktop HUD must
 assert(game.includes('data-inventory-mode="overlay-drawer"'), 'Every viewport must use the closed overlay drawer');
 assert(game.includes('data-layout-mode="full-screen-world-with-overlay-drawer"'), 'Runtime must expose the world-first layout');
 assert(game.includes('data-sidebar-visible="false"'), 'No persistent sidebar may remain');
+assert(game.includes('data-hud-contract="world-first-compact"'), 'Runtime must expose the restrained HUD contract');
+assert(game.includes('className="game-status-meta"'), 'Objective HUD must expose day, time and GOLD without opening BAG');
+assert(css.includes('.farm-game[data-control-layout="desktop"] .mobile-tool-strip'), 'Desktop tools must dock above dialogue instead of floating over the world');
 assert(game.includes('data-mobile-inventory-open={mobileInventoryOpen ? \'true\' : \'false\'}'), 'Mobile inventory state must be browser-testable');
 assert(game.includes('className="mobile-inventory-toggle"'), 'Mobile must provide an explicit inventory drawer button');
 assert(game.includes("window.matchMedia('(pointer: coarse)').matches"), 'Wide handheld devices must not be classified from width alone');
