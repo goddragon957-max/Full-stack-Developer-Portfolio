@@ -7,6 +7,7 @@ import { PhaserGameHost } from './game/PhaserGameHost';
 import { TouchControls } from './game/TouchControls';
 import { getNearestEntity } from '../game/interactionTarget';
 import { getFirstQuestGuide, getFarmActionLabel } from '../game/questGuide';
+import { advanceDialoguePage, getDialoguePage } from '../game/dialoguePaging';
 import type {
   PhaserCameraViewState,
   PhaserInputIntent,
@@ -504,9 +505,9 @@ const MOBILE_CAMERA_BREAKPOINT = 620;
 const TABLET_CAMERA_BREAKPOINT = 980;
 const DESKTOP_COLLAPSED_DIALOGUE_HEIGHT = 54;
 const MOBILE_COLLAPSED_DIALOGUE_HEIGHT = 52;
-const OPEN_DIALOGUE_HEIGHT = 128;
-const SHORT_OPEN_DIALOGUE_HEIGHT = 120;
-const COMPACT_LANDSCAPE_DIALOGUE_HEIGHT = 100;
+const OPEN_DIALOGUE_HEIGHT = 96;
+const SHORT_OPEN_DIALOGUE_HEIGHT = 96;
+const COMPACT_LANDSCAPE_DIALOGUE_HEIGHT = 88;
 const DESKTOP_WORLD_ZOOM = 0.74;
 const TABLET_WORLD_ZOOM = 0.78;
 const MOBILE_WORLD_ZOOM = 0.78;
@@ -925,12 +926,12 @@ const outsideEntities: Entity[] = [
   {
     id: 'board',
     scene: 'outside',
-    name: 'Community Board',
+    name: '마을 게시판',
     kind: 'prop',
     ...VILLAGE_PROP_LAYOUT.board,
     range: 3,
     sprite: '/assets/art-remaster-v2/runtime/first-route/quest-board.png',
-    label: 'QUEST BOARD',
+    label: '게시판',
     prompt: '오늘의 마을 심부름이 붙어 있다.',
     journalTitle: '마을 게시판',
     dialogue: ['씨앗 가게에 들르고, 밭에서 작물 세 개를 수확한 뒤 헛간을 확인해 달라는 쪽지다.'],
@@ -939,12 +940,12 @@ const outsideEntities: Entity[] = [
   {
     id: 'mailbox',
     scene: 'outside',
-    name: 'Mailbox',
+    name: '농가 우편함',
     kind: 'prop',
     ...VILLAGE_PROP_LAYOUT.mailbox,
     range: 2,
     sprite: '/assets/art-remaster-v2/runtime/first-route/mailbox.png',
-    label: 'MAIL',
+    label: '우편함',
     prompt: '빨간 우편함 안에서 편지가 바스락거린다.',
     journalTitle: '농가 우편함',
     dialogue: ['편지에는 오늘 날씨와 마을 축제 준비 소식이 적혀 있다.'],
@@ -1258,6 +1259,7 @@ export function MossbellFarmGame() {
     ? { ...INTERIOR_INFO[activeInterior].entry, walking: false, step: 0 }
     : { ...openWorldState.positions[openWorldState.currentRegion], walking: false, step: 0 });
   const [dialogue, setDialogue] = useState<Entity | null>(null);
+  const [dialoguePage, setDialoguePage] = useState(0);
   const [journal, setJournal] = useState<string[]>(restoredGameProgress.journal);
   const [harvestCount, setHarvestCount] = useState(restoredGameProgress.harvestCount);
   const [questStage, setQuestStage] = useState<QuestStage>(restoredGameProgress.questStage);
@@ -1370,9 +1372,23 @@ export function MossbellFarmGame() {
   const playerActionTimerRefs = useRef<number[]>([]);
   const storyActionSequenceRef = useRef(0);
   const storyCutsceneTimerRef = useRef<number | null>(null);
-  const gameplayInputEnabled = gameStarted && !menuOpen && !commerceView && !storyCutscene && !regionTransition && !mobileInventoryOpen;
+  const gameplayInputEnabled = gameStarted && !menuOpen && !commerceView && !storyCutscene && !regionTransition && !mobileInventoryOpen && !dialogue;
   const gameplayInputEnabledRef = useRef(gameplayInputEnabled);
   gameplayInputEnabledRef.current = gameplayInputEnabled;
+  const advanceDialogue = useCallback(() => {
+    if (!dialogue) return;
+    const next = advanceDialoguePage(dialogue.dialogue, dialoguePage);
+    if (next.complete) {
+      setDialogue(null);
+      setDialoguePage(0);
+    } else {
+      setDialoguePage(next.page);
+    }
+  }, [dialogue, dialoguePage]);
+
+  useEffect(() => {
+    setDialoguePage(0);
+  }, [dialogue]);
 
   useEffect(() => {
     if (gameplayInputEnabled) return;
@@ -2837,6 +2853,8 @@ export function MossbellFarmGame() {
         const waiting = fishingSessionRef.current;
         if (waiting.status !== 'waiting' || waiting.spot?.id !== spot.id) return;
         updateFishingSession({ ...waiting, status: 'bite' });
+        setDialogue(null);
+        setDialoguePage(0);
         setFishingFeedback({ id: Date.now(), tone: 'bite', title: 'HIT!', detail: '지금 E를 누르세요!', fish: null });
         fishingBiteTimerRef.current = null;
         fishingEscapeTimerRef.current = window.setTimeout(() => {
@@ -3718,7 +3736,7 @@ export function MossbellFarmGame() {
     if (target.id === 'mailbox') {
       const storyResult = dispatchStoryEvent({ type: 'mailbox-read', actionId: nextStoryActionId('mailbox-letter') });
       const storyLines = storyResult.changed
-        ? ['우편함 깊숙한 곳에서 빛바랜 편지를 발견했습니다. ITEM ACQUIRED', '편지 끝에는 “종이 멈춘 날, 네 계절도 흩어졌다”라고 적혀 있습니다. 루미에게 보여 주세요.']
+        ? ['우편함 깊숙한 곳에서 빛바랜 편지 한 장을 발견했습니다.', '편지 끝에는 “종이 멈춘 날, 네 계절도 흩어졌다”라고 적혀 있습니다. 루미에게 보여 주세요.']
         : storyResult.state.progress.letterRead
           ? ['빛바랜 편지는 JOURNAL의 MAIN STORY에 보관되어 있습니다.']
           : [];
@@ -4148,6 +4166,16 @@ export function MossbellFarmGame() {
         return;
       }
 
+      if (dialogue) {
+        if (event.code === 'KeyE' || event.code === 'Space' || event.code === 'Enter') {
+          event.preventDefault();
+          if (!event.repeat) advanceDialogue();
+        } else if (keyMap[event.code]) {
+          event.preventDefault();
+        }
+        return;
+      }
+
       if (!gameplayInputEnabledRef.current) return;
       if (usePhaserOutdoor) return;
 
@@ -4224,7 +4252,7 @@ export function MossbellFarmGame() {
       window.removeEventListener('pagehide', clearDirections);
       stopMoveLoop();
     };
-  }, [canContinue, closeMobileInventory, closeStoryCutscene, continueGame, newGame, storyCutscene, usePhaserOutdoor]);
+  }, [advanceDialogue, canContinue, closeMobileInventory, closeStoryCutscene, continueGame, dialogue, newGame, storyCutscene, usePhaserOutdoor]);
 
   const farmBuildPrompt = farmBuildTarget
     ? `FARM MODE · 빈 땅 (${farmBuildTarget.x}, ${farmBuildTarget.y}) · E로 밭 만들기`
@@ -4369,6 +4397,8 @@ export function MossbellFarmGame() {
       data-overlay-layer="dialogue-and-menu"
       data-dialogue-mode="bottom-bar"
       data-dialogue-height-mode="overlay-dynamic"
+      data-dialogue-page={dialogue ? dialoguePage + 1 : 0}
+      data-dialogue-page-count={dialogue?.dialogue.length ?? 0}
       data-game-phase={gameStarted ? 'playing' : 'intro'}
       data-game-input-enabled={gameplayInputEnabled ? 'true' : 'false'}
       data-art-remaster="v1"
@@ -5334,7 +5364,7 @@ export function MossbellFarmGame() {
             </section>
           )}
 
-          {acquiredItem && (
+          {acquiredItem && !dialogueOpen && (
             <div
               className="item-pickup-toast"
               role="status"
@@ -5677,11 +5707,12 @@ export function MossbellFarmGame() {
           >
             {dialoguePortrait && <img className="dialogue-portrait" src={dialoguePortrait} alt="" aria-hidden="true" data-dialogue-portrait={dialoguePortraitNpc} />}
             <span>{dialogue
-              ? (interactionFocus === 'fishing' ? (visibleFishingTarget ? `Near: ${visibleFishingTarget.habitat.toUpperCase()} Water` : 'Near: 물가 찾는 중') : interactionFocus === 'ranch-fence' ? (ranchFenceTarget ? `RANCH BUILD · ${ranchFenceTarget.x}, ${ranchFenceTarget.y}` : 'RANCH BUILD · Find Ground') : interactionFocus === 'animal' && nearbyAnimal ? `Near: ${ANIMAL_INFO[nearbyAnimal.id].name}` : interactionFocus === 'farm-build' ? 'FARM MODE · Empty Ground' : interactionFocus === 'farm' && nearbyFarmPlot ? `Near: Farm Plot ${nearbyFarmPlot.id.replace('plot-', '')}` : interactionFocus === 'hunting' && (nearbyHuntingEncounter || nearbyHuntingTrack) ? `Near: ${HUNTING_WILDLIFE_INFO[(nearbyHuntingEncounter ?? nearbyHuntingTrack)!.wildlifeId].label}` : interactionFocus === 'forage' && nearbyForageNode ? `Near: ${FORAGE_ITEM_INFO[nearbyForageNode.item].label}` : interactionFocus === 'entity' && nearby ? `Near: ${nearby.name}` : dialogue.name)
-              : `QUEST · ${questLabels[questStage]}`}</span>
+              ? (interactionFocus === 'fishing' ? (visibleFishingTarget ? `${visibleFishingTarget.habitat.toUpperCase()} 물가` : '물가 찾는 중') : interactionFocus === 'ranch-fence' ? (ranchFenceTarget ? `울타리 · ${ranchFenceTarget.x}, ${ranchFenceTarget.y}` : '울타리를 놓을 땅') : interactionFocus === 'animal' && nearbyAnimal ? `${ANIMAL_INFO[nearbyAnimal.id].name} 가까이` : interactionFocus === 'farm-build' ? '새 밭을 만들 빈 땅' : interactionFocus === 'farm' && nearbyFarmPlot ? `밭 ${nearbyFarmPlot.id.replace('plot-', '')}` : interactionFocus === 'hunting' && (nearbyHuntingEncounter || nearbyHuntingTrack) ? `${HUNTING_WILDLIFE_INFO[(nearbyHuntingEncounter ?? nearbyHuntingTrack)!.wildlifeId].label} 가까이` : interactionFocus === 'forage' && nearbyForageNode ? `${FORAGE_ITEM_INFO[nearbyForageNode.item].label} 가까이` : interactionFocus === 'entity' && nearby ? `${nearby.name} 가까이` : dialogue.name)
+              : `목표 · ${questLabels[questStage]}`}</span>
             <strong>{dialogue ? dialogue.name : prompt}</strong>
-            {dialogue && dialogue.dialogue.map((line) => <p key={line}>{line}</p>)}
-            <em>{interactionFocus === 'none' ? 'WASD / 방향키로 이동' : `[E] ${actionLabel}`}</em>
+            {dialogue && <p key={dialoguePage}>{getDialoguePage(dialogue.dialogue, dialoguePage)}</p>}
+            {dialogue && dialogue.dialogue.length > 1 && <small className="dialogue-page-count">{dialoguePage + 1}/{dialogue.dialogue.length}</small>}
+            <em>{dialogue ? `[E] ${dialoguePage + 1 < dialogue.dialogue.length ? '다음' : '닫기'}` : interactionFocus === 'none' ? 'WASD / 방향키로 이동' : `[E] ${actionLabel}`}</em>
           </div>
 
           <div className="mobile-tool-strip" role="toolbar" aria-label="빠른 도구 선택">
@@ -5696,10 +5727,10 @@ export function MossbellFarmGame() {
             <span className="game-objective-copy"><small>다음 목적지 · 지도</small><strong>{questGuide.targetId ? questGuide.label : storyDestination.label}</strong></span>
             <span className="game-status-meta" aria-hidden="true"><b>DAY {villageLifeState.day}</b><b>{villageTime.clock}</b><b>{economyState.gold}G</b></span>
           </button>
-          <TouchControls disabled={!gameplayInputEnabled || (usePhaserOutdoor && !phaserReady)} actionLabel={actionLabel}
+          <TouchControls disabled={!gameplayInputEnabled || (usePhaserOutdoor && !phaserReady)} actionDisabled={!dialogueOpen && (!gameplayInputEnabled || (usePhaserOutdoor && !phaserReady))} actionLabel={dialogue ? dialoguePage + 1 < dialogue.dialogue.length ? '다음' : '닫기' : actionLabel}
             onMove={direction => handleGameInputIntent({ type: 'move', direction })}
             onStop={() => handleGameInputIntent({ type: 'stop-moving' })}
-            onInteract={() => handleGameInputIntent({ type: 'interact' })} />
+            onInteract={() => dialogueOpen ? advanceDialogue() : handleGameInputIntent({ type: 'interact' })} />
         </div>
       </div>
 

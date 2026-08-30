@@ -102,8 +102,16 @@ async function action(page, mobile) {
   else await page.keyboard.press('e');
   await page.waitForTimeout(80);
 }
+async function dismissDialogue(page, mobile) {
+  for (let pageIndex = 0; pageIndex < 12; pageIndex++) {
+    if (Number((await read(page)).dialoguePageCount) === 0) return;
+    await action(page, mobile);
+  }
+  throw new Error('Dialogue did not close after its advertised page count');
+}
 async function tool(page, mobile, id) {
-  const selector = mobile ? `[data-quick-tool="${id}"]` : `[data-farm-tool="${id}"], [data-game-tool="${id}"]`;
+  await dismissDialogue(page, mobile);
+  const selector = `[data-quick-tool="${id}"]`;
   if (mobile) await tap(page, selector); else await page.locator(selector).click();
   await page.waitForTimeout(60);
 }
@@ -137,6 +145,7 @@ function route(state, x, y, avoided) {
   throw new Error(`No walking route to ${state.currentRegion}/${state.currentInterior} ${x},${y}`);
 }
 async function walk(page, mobile, x, y) {
+  await dismissDialogue(page, mobile);
   const avoided = new Set();
   for (let retry = 0; retry < 24; retry++) {
     const current = await read(page);
@@ -219,7 +228,19 @@ async function catchFish(page, mobile) {
   await page.locator('[data-fishing-state="idle"]').waitFor({ timeout: 3000 });
 }
 async function leaveRoom(page, mobile) {
-  await walk(page, mobile, 11, 14); await action(page, mobile); await ready(page);
+  await walk(page, mobile, 11, 14);
+  await page.locator('[data-nearby-object="exitDoor"][data-game-input-enabled="true"]').waitFor();
+  await page.waitForTimeout(60);
+  let exitAttempts = 0;
+  while ((await read(page)).currentScene === 'interior' && exitAttempts < 3) {
+    await action(page, mobile);
+    exitAttempts++;
+    await page.waitForTimeout(420);
+  }
+  assert.equal((await read(page)).currentScene, 'outside', `Exit ignored ${exitAttempts} real interaction inputs`);
+  assert.equal(exitAttempts, 1, 'A stable exit must respond to one real interaction');
+  console.log(`CHECKPOINT ${mobile ? 'mobile' : 'desktop'}-room-exit attempts=${exitAttempts}`);
+  await ready(page);
 }
 async function rest(page, mobile) {
   await walk(page, mobile, 4, 7); await move(page, mobile, 'up'); await action(page, mobile);
@@ -257,6 +278,7 @@ async function firstQuest(mobile) {
       await tool(page, mobile, 'seeds'); await action(page, mobile);
       await tool(page, mobile, 'watering-can'); await action(page, mobile);
       await page.waitForFunction(() => Number(document.querySelector('[data-ui-pass]').dataset.farmReadyCount) > 0, null, { timeout: 10000 });
+      await dismissDialogue(page, mobile);
       await action(page, mobile);
     };
     await growAndHarvest();
@@ -276,7 +298,7 @@ async function firstQuest(mobile) {
     assert.equal((await read(page)).playerY, paused.playerY, 'Interior menus must suspend keyboard movement');
     assert.equal((await read(page)).currentInterior, 'barn', 'Interior menus must suspend interaction');
     if (mobile) await tap(page, '.settings-close'); else await page.locator('.settings-close').click();
-    await action(page, mobile); await ready(page);
+    await dismissDialogue(page, mobile); await leaveRoom(page, mobile);
     await walk(page, mobile, 12, 12); await move(page, mobile, 'right'); await action(page, mobile);
     assert.equal((await read(page)).questStage, 'complete');
     await checkpoint(page, `${mode}-first-quest-complete`);
@@ -316,7 +338,7 @@ async function firstQuest(mobile) {
 
     await walk(page, mobile, 6, 15);
     assert.equal((await read(page)).nearbyObject, 'chicken-1');
-    await action(page, mobile); await action(page, mobile);
+    await action(page, mobile); await dismissDialogue(page, mobile); await action(page, mobile);
     await checkpoint(page, `${mode}-animal-fed-and-petted`);
     await rest(page, mobile);
     await walk(page, mobile, 6, 15); await action(page, mobile);
@@ -392,10 +414,10 @@ async function firstQuest(mobile) {
     }
     await use(page, mobile, '.settings-close');
     for (const tab of ['bag', 'farm', 'ranch', 'forage']) {
-      if (mobile) await use(page, mobile, '.mobile-inventory-toggle');
+      await use(page, mobile, '.mobile-inventory-toggle');
       await use(page, mobile, `.inventory-tabs [data-inventory-tab="${tab}"]`);
       assert.equal((await read(page)).inventoryTab, tab);
-      if (mobile) await use(page, mobile, '.mobile-inventory-close');
+      await use(page, mobile, '.mobile-inventory-close');
     }
     for (const path of ['assets/art-remaster-v2/runtime/first-route/mailbox.png', 'assets/art-remaster-v2/runtime/first-route/quest-board.png']) {
       const asset = await context.request.get(`${baseUrl}${path}`);
@@ -548,6 +570,16 @@ try {
   await mobile.page.screenshot({ path: `${output}/mobile-landscape-ready.png` });
   await tap(mobile.page, '.touch-action');
   await mobile.page.waitForTimeout(180);
+  await check('paged dialogue locks movement but keeps the action button available', async () => {
+    const state = await read(mobile.page);
+    assert.equal(state.dialoguePage, '1');
+    assert(Number(state.dialoguePageCount) > 1);
+    assert.equal(state.gameInputEnabled, 'false');
+    assert(Number(state.dialogueBarHeight) <= 96);
+    assert(await mobile.page.locator('.touch-directions [data-direction="right"]').isDisabled());
+    assert.equal(await mobile.page.locator('.touch-action').isDisabled(), false);
+    assert.equal(await mobile.page.locator('.item-pickup-toast').isVisible(), false, 'Dialogue must own the feedback lane while open');
+  });
   await check('mobile canvas camera matches the resized dialogue viewport', async () => {
     const size = await mobile.page.locator('[data-phaser-canvas]').evaluate(canvas => {
       const gl = canvas.getContext('webgl');
@@ -560,6 +592,7 @@ try {
     if (size.viewport) assert.deepEqual(size.viewport, [0, 0, size.width, size.height], JSON.stringify(size));
   });
   await mobile.page.screenshot({ path: `${output}/mobile-dialogue-resize.png` });
+  await dismissDialogue(mobile.page, true);
   await check('mobile world keeps a readable tile scale', async () => {
     const zoom = Number(await mobile.page.locator('[data-phaser-canvas]').getAttribute('data-phaser-camera-zoom'));
     assert(zoom * 32 >= 28, `A mobile tile is only ${(zoom * 32).toFixed(1)} CSS pixels wide`);
@@ -686,8 +719,8 @@ try {
     });
   }
   if (process.argv.includes('--full') || process.argv.includes('--soak')) {
-    if (process.argv.includes('--full')) await check('desktop first quest uses real purchases, expanded farming, three harvests, interiors and persistence', () => firstQuest(false));
-    await check(process.argv.includes('--soak') ? 'mobile landscape sustains ten minutes of real farming, fishing, shipping, and exploration' : 'mobile first quest completes with touch controls and quick tools', () => firstQuest(true));
+    if (process.argv.includes('--full') && !process.argv.includes('--mobile-only')) await check('desktop first quest uses real purchases, expanded farming, three harvests, interiors and persistence', () => firstQuest(false));
+    if (!process.argv.includes('--desktop-only')) await check(process.argv.includes('--soak') ? 'mobile landscape sustains ten minutes of real farming, fishing, shipping, and exploration' : 'mobile first quest completes with touch controls and quick tools', () => firstQuest(true));
   }
   await check('no console errors, warnings, or non-cancellation network failures', async () => assert.deepEqual(errors, []));
 } finally {

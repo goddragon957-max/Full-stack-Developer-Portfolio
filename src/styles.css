@@ -1334,7 +1334,7 @@ main[data-app="mossbell-farm"] {
     inset 0 0 0 4px rgba(255, 222, 132, .4);
 }
 .dialogue-box::after {
-  content: 'DIALOGUE';
+  content: '대화';
   position: absolute;
   right: clamp(12px, 3vw, 32px);
   top: 8px;
@@ -1362,14 +1362,14 @@ main[data-app="mossbell-farm"] {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
 }
 .dialogue-box.has-portrait {
-  padding-left: 126px;
+  padding-left: 96px;
 }
 .dialogue-portrait {
   position: absolute;
   left: 18px;
   bottom: 8px;
-  width: 96px;
-  height: 96px;
+  width: 72px;
+  height: 72px;
   object-fit: contain;
   image-rendering: pixelated;
   user-select: none;
@@ -2306,6 +2306,7 @@ main[data-app="mossbell-farm"] {
   object-fit: fill;
   image-rendering: pixelated;
 }
+.dialogue-page-count { position: absolute; right: 12px; bottom: 9px; color: #8b642d; font-size: 9px; font-weight: 900; }
 .mini-map-shade {
   z-index: 2;
   display: block;

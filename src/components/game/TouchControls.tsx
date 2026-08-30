@@ -3,6 +3,7 @@ import { MOVE_INTERVAL_MS, type MovementDirection } from '../../game/movementInp
 
 type Props = {
   disabled: boolean;
+  actionDisabled?: boolean;
   actionLabel: string;
   onMove: (direction: MovementDirection) => void;
   onStop: () => void;
@@ -16,7 +17,7 @@ const directions = [
   { direction: 'down', symbol: '↓', label: '아래로 이동' },
 ] as const;
 
-export function TouchControls({ disabled, actionLabel, onMove, onStop, onInteract }: Props) {
+export function TouchControls({ disabled, actionDisabled = disabled, actionLabel, onMove, onStop, onInteract }: Props) {
   const timer = useRef<number | null>(null);
   const pointer = useRef<number | null>(null);
   const callbacks = useRef({ onMove, onStop });
@@ -72,7 +73,7 @@ export function TouchControls({ disabled, actionLabel, onMove, onStop, onInterac
           </button>
         ))}
       </div>
-      <button type="button" className="touch-action" data-action="interact" disabled={disabled} aria-label={`E · ${actionLabel}`} onClick={onInteract}>
+      <button type="button" className="touch-action" data-action="interact" disabled={actionDisabled} aria-label={`E · ${actionLabel}`} onClick={onInteract}>
         <kbd>E</kbd><span>{actionLabel}</span>
       </button>
     </nav>

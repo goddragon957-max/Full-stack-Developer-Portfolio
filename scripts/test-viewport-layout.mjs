@@ -32,7 +32,8 @@ assert(game.includes('data-scroll-policy="viewport-contained"'), 'Fullscreen gam
 assert(game.includes('function getDialogueBarHeight(viewport: ViewportSize, dialogueOpen: boolean)'), 'Dialogue height must switch between compact and open overlay states');
 assert(game.includes('const DESKTOP_COLLAPSED_DIALOGUE_HEIGHT = 54;'), 'Desktop status bar must stay compact while dialogue is closed');
 assert(game.includes('const MOBILE_COLLAPSED_DIALOGUE_HEIGHT = 52;'), 'Mobile status bar must stay compact while dialogue is closed');
-assert(game.includes('const OPEN_DIALOGUE_HEIGHT = 128;'), 'Open dialogue must remain readable without shrinking the game canvas');
+assert(game.includes('const OPEN_DIALOGUE_HEIGHT = 96;'), 'Paged dialogue must use a compact readable ribbon');
+assert(game.includes('const COMPACT_LANDSCAPE_DIALOGUE_HEIGHT = 88;'), 'Short landscape must reserve more world space');
 assert(game.includes("data-dialogue-height-mode=\"overlay-dynamic\""), 'Runtime diagnostics must identify the overlay dialogue contract');
 assert(game.includes('data-camera-mode="follow-player"'), 'Every gameplay viewport must use the readable follow camera');
 assert(!game.includes('fixed-overview'), 'Game-first layout must not restore the whole-map fixed overview');
