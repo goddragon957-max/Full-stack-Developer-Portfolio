@@ -929,7 +929,7 @@ const outsideEntities: Entity[] = [
     kind: 'prop',
     ...VILLAGE_PROP_LAYOUT.board,
     range: 3,
-    sprite: '/assets/art-remaster-v1/props/quest-board-v2.png',
+    sprite: '/assets/art-remaster-v2/runtime/first-route/quest-board.png',
     label: 'QUEST BOARD',
     prompt: '오늘의 마을 심부름이 붙어 있다.',
     journalTitle: '마을 게시판',
@@ -943,7 +943,7 @@ const outsideEntities: Entity[] = [
     kind: 'prop',
     ...VILLAGE_PROP_LAYOUT.mailbox,
     range: 2,
-    sprite: '/assets/art-remaster-v1/props/mailbox.png',
+    sprite: '/assets/art-remaster-v2/runtime/first-route/mailbox.png',
     label: 'MAIL',
     prompt: '빨간 우편함 안에서 편지가 바스락거린다.',
     journalTitle: '농가 우편함',
@@ -2042,13 +2042,14 @@ export function MossbellFarmGame() {
       if (isLifeNpc) {
         return [{ id: `entity-${entity.id}`, asset, x: entity.x * TILE - 8, y: entity.y * TILE, width: 48, height: 64, depth: getEntityDepth(entity) }];
       }
+      const entitySpriteHeight = entity.id === 'mailbox' ? 48 : entity.h * TILE;
       return [{
         id: `entity-${entity.id}`,
         asset,
         x: entity.x * TILE,
-        y: entity.y * TILE,
+        y: entity.y * TILE + entity.h * TILE - entitySpriteHeight,
         width: entity.w * TILE,
-        height: entity.h * TILE,
+        height: entitySpriteHeight,
         depth: getEntityDepth(entity),
       }];
     });

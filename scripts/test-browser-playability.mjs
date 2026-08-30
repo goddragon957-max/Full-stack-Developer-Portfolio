@@ -397,8 +397,10 @@ async function firstQuest(mobile) {
       assert.equal((await read(page)).inventoryTab, tab);
       if (mobile) await use(page, mobile, '.mobile-inventory-close');
     }
-    const asset = await context.request.get(`${baseUrl}assets/art-remaster-v1/props/quest-board-v2.png`);
-    assert.equal(asset.status(), 200);
+    for (const path of ['assets/art-remaster-v2/runtime/first-route/mailbox.png', 'assets/art-remaster-v2/runtime/first-route/quest-board.png']) {
+      const asset = await context.request.get(`${baseUrl}${path}`);
+      assert.equal(asset.status(), 200);
+    }
     await checkpoint(page, `${mode}-all-systems`);
     await page.screenshot({ path: `${output}/${mode}-final.png` });
     if (mobile && process.argv.includes('--soak')) {

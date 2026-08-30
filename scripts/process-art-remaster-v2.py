@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSET_ROOT = ROOT / "public" / "assets" / "art-remaster-v2"
+MANIFEST_PATH = ASSET_ROOT / "manifest.json"
+
+SPECS = [
+    ("mailbox", "source/first-route/mailbox.png", "first-route/mailbox.png", (32, 48), (24, 44),
+     "Single red rural mailbox, restrained Mossbell palette, transparent background"),
+    ("quest-board", "source/first-route/quest-board.png", "first-route/quest-board.png", (64, 64), (58, 60),
+     "Single wooden community board with bell, three notes and blue envelope, transparent background"),
+]
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def normalize(source: Path, canvas: tuple[int, int], content: tuple[int, int], palette: Image.Image) -> Image.Image:
+    image = Image.open(source).convert("RGBA")
+    alpha = image.getchannel("A").point(lambda value: 255 if value > 28 else 0)
+    bbox = alpha.getbbox()
+    if bbox is None:
+        raise ValueError(f"No visible sprite in {source}")
+    left, top, right, bottom = bbox
+    padding = max(2, round(max(right - left, bottom - top) * 0.018))
+    crop = image.crop((max(0, left - padding), max(0, top - padding), min(image.width, right + padding), min(image.height, bottom + padding)))
+    scale = min(content[0] / crop.width, content[1] / crop.height)
+    size = (max(1, round(crop.width * scale)), max(1, round(crop.height * scale)))
+    crop = crop.resize(size, Image.Resampling.NEAREST)
+    binary_alpha = np.asarray(crop.getchannel("A").point(lambda value: 0 if value < 152 else 255))
+    indexed = crop.convert("RGB").quantize(palette=palette, dither=Image.Dither.NONE)
+    rgb = np.asarray(indexed.convert("RGB")).copy()
+    rgb[binary_alpha == 0] = 0
+    rgba = np.dstack((rgb, binary_alpha)).astype(np.uint8)
+    sprite = Image.fromarray(rgba, "RGBA")
+    target = Image.new("RGBA", canvas, (0, 0, 0, 0))
+    target.alpha_composite(sprite, ((canvas[0] - sprite.width) // 2, canvas[1] - sprite.height))
+    return target
+
+
+def main() -> None:
+    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    reference = Image.open(ASSET_ROOT / manifest["selectedReference"]).convert("RGB")
+    palette = reference.quantize(colors=48, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    sources = []
+    runtime_assets = []
+    for asset_id, source_rel, output_rel, canvas, content, prompt_summary in SPECS:
+        source = ASSET_ROOT / source_rel
+        output = ASSET_ROOT / "runtime" / output_rel
+        output.parent.mkdir(parents=True, exist_ok=True)
+        normalized = normalize(source, canvas, content, palette)
+        normalized.save(output, optimize=True)
+        source_sha = digest(source)
+        output_sha = digest(output)
+        sources.append({"id": asset_id, "path": source_rel, "generator": "OpenAI built-in image_gen", "promptSummary": prompt_summary, "sha256": source_sha})
+        runtime_assets.append({
+            "id": asset_id,
+            "path": output_rel,
+            "source": source_rel,
+            "sourceSha256": source_sha,
+            "canvas": {"width": canvas[0], "height": canvas[1]},
+            "contentBox": {"width": content[0], "height": content[1]},
+            "paletteReference": manifest["selectedReference"],
+            "paletteColors": 48,
+            "alpha": "binary",
+            "transparentRgb": "zero",
+            "sha256": output_sha,
+        })
+    manifest["stage"] = "first-route-runtime"
+    manifest["sources"] = sources
+    manifest["runtimeAssets"] = runtime_assets
+    MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

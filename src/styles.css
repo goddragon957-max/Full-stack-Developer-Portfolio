@@ -626,6 +626,15 @@ main[data-app="mossbell-farm"] {
   border-radius: 50%;
   font: 950 11px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
 }
+.entity-mailbox .generated-sprite {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 32px;
+  height: 48px;
+  max-width: none;
+  max-height: none;
+}
 .hunting-track {
   position: absolute;
   width: 32px;
