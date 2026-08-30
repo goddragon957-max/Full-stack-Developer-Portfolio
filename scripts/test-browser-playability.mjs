@@ -227,15 +227,31 @@ async function catchFish(page, mobile) {
   assert.equal(Number((await read(page)).fishingCatchTotal), before + 1);
   await page.locator('[data-fishing-state="idle"]').waitFor({ timeout: 3000 });
 }
+async function waitForInteriorTransition(page, direction, interiorId, capturePrefix = '') {
+  const transition = `${direction}:${interiorId}`;
+  const out = page.locator(`[data-ui-pass][data-interior-transition="${transition}"][data-interior-transition-phase="out"][data-game-input-enabled="false"]`);
+  const incoming = page.locator(`[data-ui-pass][data-interior-transition="${transition}"][data-interior-transition-phase="in"][data-game-input-enabled="false"]`);
+  await out.waitFor({ timeout: 1200 });
+  if (capturePrefix) await page.screenshot({ path: `${output}/${capturePrefix}-transition-out.png` });
+  await incoming.waitFor({ timeout: 1200 });
+  if (capturePrefix) await page.screenshot({ path: `${output}/${capturePrefix}-transition-in.png` });
+  await page.locator('[data-ui-pass][data-interior-transition="idle"]').waitFor({ timeout: 1200 });
+}
+async function enterRoom(page, mobile, interiorId, capturePrefix = '') {
+  await action(page, mobile);
+  await waitForInteriorTransition(page, 'enter', interiorId, capturePrefix);
+  assert.equal((await read(page)).currentInterior, interiorId);
+}
 async function leaveRoom(page, mobile) {
   await walk(page, mobile, 11, 14);
   await page.locator('[data-nearby-object="exitDoor"][data-game-input-enabled="true"]').waitFor();
   await page.waitForTimeout(60);
   let exitAttempts = 0;
   while ((await read(page)).currentScene === 'interior' && exitAttempts < 3) {
+    const interiorId = (await read(page)).currentInterior;
     await action(page, mobile);
     exitAttempts++;
-    await page.waitForTimeout(420);
+    await waitForInteriorTransition(page, 'leave', interiorId, exitAttempts === 1 ? `${mobile ? 'mobile' : 'desktop'}-${interiorId}-exit` : '');
   }
   assert.equal((await read(page)).currentScene, 'outside', `Exit ignored ${exitAttempts} real interaction inputs`);
   assert.equal(exitAttempts, 1, 'A stable exit must respond to one real interaction');
@@ -243,7 +259,7 @@ async function leaveRoom(page, mobile) {
   await ready(page);
 }
 async function rest(page, mobile) {
-  await walk(page, mobile, 4, 7); await move(page, mobile, 'up'); await action(page, mobile);
+  await walk(page, mobile, 4, 7); await move(page, mobile, 'up'); await enterRoom(page, mobile, 'farmhouse');
   assert.equal((await read(page)).currentInterior, 'farmhouse');
   await walk(page, mobile, 8, 8); await action(page, mobile);
   assert.match((await read(page)).villageClock, /^08:/);
@@ -261,7 +277,7 @@ async function firstQuest(mobile) {
     await ready(page);
     await action(page, mobile);
     assert.equal((await read(page)).questStage, 'visit-seed-shop');
-    await walk(page, mobile, 8, 7); await move(page, mobile, 'up'); await action(page, mobile);
+    await walk(page, mobile, 8, 7); await move(page, mobile, 'up'); await enterRoom(page, mobile, 'shop', `${mode}-shop-entry`);
     assert.equal((await read(page)).currentInterior, 'shop');
     await walk(page, mobile, 7, 8); await action(page, mobile);
     const buy = '[data-shop-seed="potato"] .buy-button';
@@ -297,7 +313,7 @@ async function firstQuest(mobile) {
     assert.equal((await read(page)).harvestCount, '3');
     await checkpoint(page, `${mode}-three-harvests`);
 
-    await walk(page, mobile, 5, 18); await move(page, mobile, 'left'); await action(page, mobile);
+    await walk(page, mobile, 5, 18); await move(page, mobile, 'left'); await enterRoom(page, mobile, 'barn');
     assert.equal((await read(page)).currentInterior, 'barn');
     assert.equal((await read(page)).questStage, 'return-to-board');
     if (mobile) await tap(page, '.gear-button'); else await page.locator('.gear-button').click();
@@ -330,7 +346,7 @@ async function firstQuest(mobile) {
     await use(page, mobile, row.locator('button').last());
     const goldBeforeRest = Number(await page.locator('.inventory-gold').getAttribute('data-gold'));
     if (mobile) await tap(page, '.commerce-close'); else await page.locator('.commerce-close').click();
-    await walk(page, mobile, 4, 7); await move(page, mobile, 'up'); await action(page, mobile);
+    await walk(page, mobile, 4, 7); await move(page, mobile, 'up'); await enterRoom(page, mobile, 'farmhouse');
     assert.equal((await read(page)).currentInterior, 'farmhouse');
     await walk(page, mobile, 8, 8);
     assert.equal((await read(page)).nearbyObject, 'farmhouseBed');
@@ -400,7 +416,7 @@ async function firstQuest(mobile) {
     for (const [building, approachX] of [['hana-cottage', 18], ['jun-cottage', 5]]) {
       if (building === 'hana-cottage') { await walk(page, mobile, approachX, 7); await move(page, mobile, 'up'); }
       else { await walk(page, mobile, approachX, 12); await move(page, mobile, 'left'); }
-      await action(page, mobile);
+      await enterRoom(page, mobile, building);
       assert.equal((await read(page)).currentInterior, building);
       await page.reload({ waitUntil: 'networkidle' }); await use(page, mobile, '.intro-start.is-continue');
       assert.equal((await read(page)).currentInterior, building);
@@ -423,7 +439,10 @@ async function firstQuest(mobile) {
     await use(page, mobile, '.settings-close');
     for (const tab of ['bag', 'farm', 'ranch', 'forage']) {
       await use(page, mobile, '.mobile-inventory-toggle');
+      await page.locator('[data-ui-pass][data-mobile-inventory-open="true"]').waitFor();
+      await page.waitForTimeout(220);
       await use(page, mobile, `.inventory-tabs [data-inventory-tab="${tab}"]`);
+      await page.locator(`[data-ui-pass][data-inventory-tab="${tab}"]`).waitFor();
       assert.equal((await read(page)).inventoryTab, tab);
       await use(page, mobile, '.mobile-inventory-close');
     }
@@ -438,7 +457,7 @@ async function firstQuest(mobile) {
       // idle waits or granting inventory, dates, movement, or quest progress.
       while (Date.now() - startedAt < 10 * 60 * 1000) {
         await tool(page, mobile, 'watering-can');
-        await walk(page, mobile, 8, 7); await move(page, mobile, 'up'); await action(page, mobile);
+        await walk(page, mobile, 8, 7); await move(page, mobile, 'up'); await enterRoom(page, mobile, 'shop');
         assert.equal((await read(page)).currentInterior, 'shop');
         await walk(page, mobile, 7, 8); await action(page, mobile);
         const goldBeforeBuy = Number(await page.locator('.inventory-gold').getAttribute('data-gold'));

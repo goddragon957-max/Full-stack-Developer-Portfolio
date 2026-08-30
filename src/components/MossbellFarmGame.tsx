@@ -180,6 +180,14 @@ import {
   type InteriorInteractionId,
 } from '../game/interiorWorld';
 import {
+  advanceInteriorTransition,
+  createInteriorTransition,
+  getAmbientSpritePresentation,
+  INTERIOR_TRANSITION_SWAP_MS,
+  type AmbientSpriteKind,
+  type InteriorTransitionState,
+} from '../game/scenePresentation';
+import {
   FORAGE_ITEM_IDS,
   FORAGE_ITEM_INFO,
   FORAGE_NODES,
@@ -552,7 +560,7 @@ const fireworkRays = Array.from({ length: 12 }, (_, index) => index);
 
 type AmbientSprite = {
   id: string;
-  kind: 'water' | 'smoke' | 'crystal' | 'window' | 'flora';
+  kind: AmbientSpriteKind;
   x: number;
   y: number;
 };
@@ -1302,6 +1310,7 @@ export function MossbellFarmGame() {
   const [ranchBuildPiece, setRanchBuildPiece] = useState<RanchFencePieceKind>('fence');
   const [forageFeedback, setForageFeedback] = useState<ForageFeedback | null>(null);
   const [regionTransition, setRegionTransition] = useState<RegionTransitionState | null>(null);
+  const [interiorTransition, setInteriorTransition] = useState<InteriorTransitionState | null>(null);
   const [fastTravelReady, setFastTravelReady] = useState(false);
   const [timeMode, setTimeMode] = useState<TimeMode>(() => loadTimeMode());
   const [villageElapsedMs, setVillageElapsedMs] = useState(0);
@@ -1370,13 +1379,15 @@ export function MossbellFarmGame() {
   const forageFeedbackTimerRef = useRef<number | null>(null);
   const regionTransitionTimerRef = useRef<number | null>(null);
   const regionTransitionPendingRef = useRef(false);
+  const interiorTransitionTimerRef = useRef<number | null>(null);
+  const interiorTransitionPendingRef = useRef(false);
   const lastOutdoorRef = useRef(restoredInteriorSave.lastOutdoor);
   const audioControllerRef = useRef<RegionAudioController | null>(null);
   const desiredAudioTrackRef = useRef<AudioTrackId>('village-day');
   const playerActionTimerRefs = useRef<number[]>([]);
   const storyActionSequenceRef = useRef(0);
   const storyCutsceneTimerRef = useRef<number | null>(null);
-  const gameplayInputEnabled = gameStarted && !menuOpen && !commerceView && !storyCutscene && !regionTransition && !mobileInventoryOpen && !dialogue;
+  const gameplayInputEnabled = gameStarted && !menuOpen && !commerceView && !storyCutscene && !regionTransition && !interiorTransition && !mobileInventoryOpen && !dialogue;
   const gameplayInputEnabledRef = useRef(gameplayInputEnabled);
   gameplayInputEnabledRef.current = gameplayInputEnabled;
   const advanceDialogue = useCallback(() => {
@@ -2144,7 +2155,7 @@ export function MossbellFarmGame() {
         } : undefined,
       };
     });
-    const effects: PhaserSpriteSnapshot[] = currentAmbientSprites.map((sprite) => {
+    const effects: PhaserSpriteSnapshot[] = currentAmbientSprites.map((sprite, index) => {
       const asset = sprite.kind === 'water'
         ? EFFECT_SPRITES.ripple[fishingRippleFrame]
         : sprite.kind === 'smoke'
@@ -2154,15 +2165,16 @@ export function MossbellFarmGame() {
             : sprite.kind === 'window'
               ? EFFECT_SPRITES.windowLight
               : '/assets/art-remaster-v1/props/wildflowers.png';
+      const presentation = getAmbientSpritePresentation(sprite.kind, npcMotionTick, index);
       return {
         id: `ambient-${sprite.id}`,
         asset,
-        x: sprite.x * TILE,
-        y: sprite.y * TILE,
+        x: sprite.x * TILE + presentation.offsetX,
+        y: sprite.y * TILE + presentation.offsetY,
         width: sprite.kind === 'smoke' ? 28 : TILE,
         height: sprite.kind === 'smoke' ? 36 : TILE,
         depth: 2,
-        alpha: sprite.kind === 'smoke' ? 0.72 : sprite.kind === 'water' ? 0.68 : 1,
+        alpha: presentation.alpha,
       };
     });
     if (farmActionFeedback) {
@@ -3160,7 +3172,8 @@ export function MossbellFarmGame() {
   }, []);
 
   const enterBuilding = useCallback((interiorId: InteriorId) => {
-    if (currentRegion === SEA_ROUTE_REGION_ID || currentRegion === MINE_CAVERN_REGION_ID) return;
+    if (currentRegion === SEA_ROUTE_REGION_ID || currentRegion === MINE_CAVERN_REGION_ID || interiorTransitionPendingRef.current) return;
+    interiorTransitionPendingRef.current = true;
     cancelFishingRef.current('scene');
     cancelPlayerAction();
     pressedDirectionsRef.current = [];
@@ -3170,24 +3183,35 @@ export function MossbellFarmGame() {
       region: getSurfaceStoryRegion(currentRegion),
       position: getSafeRegionPosition(currentRegion, { x: player.x, y: player.y, facing: player.facing }),
     };
-    setActiveInterior(interiorId);
-    setScene('interior');
-    setPlayer((current) => ({ ...current, ...info.entry, walking: false, step: current.step + 1 }));
-    if (interiorId === 'shop' && questStage === 'visit-seed-shop') {
-      setQuestStage('harvest-village-crops');
-      unlock(roomEntry, ['씨앗 가게에 도착했다.', '다음 단계: 밭에서 잘 익은 작물 3개를 수확하자.']);
-      return;
-    }
-    if (interiorId === 'barn' && questStage === 'inspect-barn') {
-      setQuestStage('return-to-board');
-      unlock(roomEntry, ['헛간의 우리와 사료통을 확인했다.', '마지막 단계: 마을 게시판에 완료 보고를 남기자.']);
-      return;
-    }
-    unlock(roomEntry, [`${info.label} 안으로 들어왔다.`, ...roomEntry.dialogue]);
+    const transition = createInteriorTransition(Date.now(), interiorId, 'enter');
+    setInteriorTransition(transition);
+    if (interiorTransitionTimerRef.current !== null) window.clearTimeout(interiorTransitionTimerRef.current);
+    interiorTransitionTimerRef.current = window.setTimeout(() => {
+      setActiveInterior(interiorId);
+      setScene('interior');
+      setPlayer((current) => ({ ...current, ...info.entry, walking: false, step: current.step + 1 }));
+      if (interiorId === 'shop' && questStage === 'visit-seed-shop') {
+        setQuestStage('harvest-village-crops');
+        unlock(roomEntry, ['씨앗 가게에 도착했다.', '다음 단계: 밭에서 잘 익은 작물 3개를 수확하자.']);
+      } else if (interiorId === 'barn' && questStage === 'inspect-barn') {
+        setQuestStage('return-to-board');
+        unlock(roomEntry, ['헛간의 우리와 사료통을 확인했다.', '마지막 단계: 마을 게시판에 완료 보고를 남기자.']);
+      } else {
+        unlock(roomEntry, [`${info.label} 안으로 들어왔다.`, ...roomEntry.dialogue]);
+      }
+      const incoming = advanceInteriorTransition(transition);
+      setInteriorTransition(incoming);
+      interiorTransitionTimerRef.current = window.setTimeout(() => {
+        setInteriorTransition(incoming ? advanceInteriorTransition(incoming) : null);
+        interiorTransitionPendingRef.current = false;
+        interiorTransitionTimerRef.current = null;
+      }, INTERIOR_TRANSITION_SWAP_MS);
+    }, INTERIOR_TRANSITION_SWAP_MS);
   }, [cancelPlayerAction, currentRegion, player.facing, player.x, player.y, questStage, unlock]);
 
   const leaveBuilding = useCallback(() => {
-    if (!activeInterior) return;
+    if (!activeInterior || interiorTransitionPendingRef.current) return;
+    interiorTransitionPendingRef.current = true;
     cancelFishingRef.current('scene');
     cancelPlayerAction();
     pressedDirectionsRef.current = [];
@@ -3203,18 +3227,30 @@ export function MossbellFarmGame() {
         [returnRegion]: outsideReturn,
       },
     };
-    openWorldStateRef.current = nextWorldState;
-    lastOutdoorRef.current = { region: returnRegion, position: outsideReturn };
-    setOpenWorldState(nextWorldState);
-    setActiveInterior(null);
-    setScene('outside');
-    setPlayer((playerState) => ({ ...playerState, ...outsideReturn, walking: false, step: playerState.step + 1 }));
-    setDialogue({
-      ...outsideEntities[0],
-      name: info.label,
-      prompt: `${info.label}에서 마을로 나왔다.`,
-      dialogue: ['다시 농장 마을의 바람과 새소리가 들린다.'],
-    });
+    const transition = createInteriorTransition(Date.now(), activeInterior, 'leave');
+    setInteriorTransition(transition);
+    if (interiorTransitionTimerRef.current !== null) window.clearTimeout(interiorTransitionTimerRef.current);
+    interiorTransitionTimerRef.current = window.setTimeout(() => {
+      openWorldStateRef.current = nextWorldState;
+      lastOutdoorRef.current = { region: returnRegion, position: outsideReturn };
+      setOpenWorldState(nextWorldState);
+      setActiveInterior(null);
+      setScene('outside');
+      setPlayer((playerState) => ({ ...playerState, ...outsideReturn, walking: false, step: playerState.step + 1 }));
+      setDialogue({
+        ...outsideEntities[0],
+        name: info.label,
+        prompt: `${info.label}에서 마을로 나왔다.`,
+        dialogue: ['다시 농장 마을의 바람과 새소리가 들린다.'],
+      });
+      const incoming = advanceInteriorTransition(transition);
+      setInteriorTransition(incoming);
+      interiorTransitionTimerRef.current = window.setTimeout(() => {
+        setInteriorTransition(incoming ? advanceInteriorTransition(incoming) : null);
+        interiorTransitionPendingRef.current = false;
+        interiorTransitionTimerRef.current = null;
+      }, INTERIOR_TRANSITION_SWAP_MS);
+    }, INTERIOR_TRANSITION_SWAP_MS);
   }, [activeInterior, cancelPlayerAction]);
 
   const interactWithNearbyAnimal = useCallback(() => {
@@ -4075,6 +4111,9 @@ export function MossbellFarmGame() {
     if (regionTransitionTimerRef.current !== null) {
       window.clearTimeout(regionTransitionTimerRef.current);
     }
+    if (interiorTransitionTimerRef.current !== null) {
+      window.clearTimeout(interiorTransitionTimerRef.current);
+    }
     if (earningsFeedbackTimerRef.current !== null) {
       window.clearTimeout(earningsFeedbackTimerRef.current);
     }
@@ -4541,6 +4580,9 @@ export function MossbellFarmGame() {
       data-open-world-storage-key={OPEN_WORLD_STORAGE_KEY}
       data-region-transition={regionTransition ? `${regionTransition.from}->${regionTransition.to}` : 'idle'}
       data-region-transition-phase={regionTransition?.phase ?? 'idle'}
+      data-interior-transition={interiorTransition ? `${interiorTransition.direction}:${interiorTransition.interiorId}` : 'idle'}
+      data-interior-transition-phase={interiorTransition?.phase ?? 'idle'}
+      data-ambient-motion="pixel-cycle-v1"
       data-region-discovered={openWorldState.discovered.join(',')}
       data-fast-travel={fastTravelReady ? 'ready' : 'locked'}
       data-near-fast-travel={isNearFastTravelPost(currentRegion, player) ? 'true' : 'false'}
@@ -4883,6 +4925,14 @@ export function MossbellFarmGame() {
           {regionTransition && (
             <div className={`region-transition-overlay phase-${regionTransition.phase}`} aria-hidden="true" data-region-transition-overlay={`${regionTransition.from}-${regionTransition.to}`}>
               <span>{REGION_INFO[regionTransition.to].shortLabel}</span>
+            </div>
+          )}
+          {interiorTransition && (
+            <div className={`region-transition-overlay interior-transition-overlay phase-${interiorTransition.phase}`} aria-hidden="true" data-interior-transition-overlay={`${interiorTransition.direction}-${interiorTransition.interiorId}`}>
+              <span>
+                <small>{interiorTransition.direction === 'enter' ? 'ENTERING' : 'RETURNING'}</small>
+                <strong>{interiorTransition.direction === 'enter' ? INTERIOR_INFO[interiorTransition.interiorId].label : 'FARM VILLAGE'}</strong>
+              </span>
             </div>
           )}
           {scene === 'outside' && (

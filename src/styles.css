@@ -818,6 +818,52 @@ main[data-app="mossbell-farm"] {
   border: 3px solid #f3c56d;
   font: 950 11px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
 }
+.interior-transition-overlay {
+  background: rgba(24, 19, 15, .78);
+}
+.interior-transition-overlay span {
+  min-width: 154px;
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px 11px;
+  color: #fff7d8;
+  text-align: center;
+  background: #3b2a1c;
+  border-color: #d6a85f;
+  box-shadow: inset 0 0 0 2px #704a2b, 5px 5px 0 rgba(0, 0, 0, .32);
+}
+.interior-transition-overlay small {
+  color: #d6a85f;
+  font-size: 7px;
+  letter-spacing: .16em;
+}
+.interior-transition-overlay strong {
+  font-size: 12px;
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .farm-game[data-control-layout="touch-landscape"] .interior-transition-overlay {
+    inset: 0;
+  }
+  .farm-game[data-control-layout="touch-landscape"] .interior-transition-overlay span {
+    min-width: 134px;
+    gap: 5px;
+    padding: 8px 11px 9px;
+    translate: 0 -10px;
+  }
+  .farm-game[data-control-layout="touch-landscape"] .interior-transition-overlay small {
+    font-size: 6px;
+  }
+  .farm-game[data-control-layout="touch-landscape"] .interior-transition-overlay strong {
+    font-size: 10px;
+  }
+  .farm-game[data-control-layout="touch-landscape"][data-interior-transition]:not([data-interior-transition="idle"]) .bottom-dialogue-bar,
+  .farm-game[data-control-layout="touch-landscape"][data-interior-transition]:not([data-interior-transition="idle"]) .item-pickup-toast,
+  .farm-game[data-control-layout="touch-landscape"][data-interior-transition]:not([data-interior-transition="idle"]) .mobile-tool-strip,
+  .farm-game[data-control-layout="touch-landscape"][data-interior-transition]:not([data-interior-transition="idle"]) .mobile-quest-guide,
+  .farm-game[data-control-layout="touch-landscape"][data-interior-transition]:not([data-interior-transition="idle"]) .touch-pad {
+    visibility: hidden;
+  }
+}
 @keyframes region-pixel-fade-out { from { opacity: 0; } to { opacity: 1; } }
 @keyframes region-pixel-fade-in { from { opacity: 1; } to { opacity: 0; } }
 .fishing-feedback {
