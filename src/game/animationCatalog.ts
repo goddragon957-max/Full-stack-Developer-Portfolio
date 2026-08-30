@@ -7,6 +7,7 @@ export type NpcPortraitExpression = 'neutral' | 'happy' | 'concerned';
 
 const ROOT = '/assets/art-remaster-v1';
 const V2_PLAYER_ROOT = '/assets/art-remaster-v2/runtime/player';
+const V2_NPC_ROOT = '/assets/art-remaster-v2/runtime/npcs';
 const directions: SpriteDirection[] = ['down', 'left', 'right', 'up'];
 
 function directionalFrames(root: string) {
@@ -26,11 +27,11 @@ export const PLAYER_ACTION_SPRITES = Object.fromEntries(
 ) as Record<PlayerAction, string[]>;
 
 export const NPC_WALK_SPRITES: Record<RemasterNpcId, Record<SpriteDirection, string[]>> = {
-  lumi: directionalFrames(`${ROOT}/npcs/lumi`),
-  hana: directionalFrames(`${ROOT}/npcs/hana`),
-  jun: directionalFrames(`${ROOT}/npcs/jun`),
-  sera: directionalFrames(`${ROOT}/npcs/sera`),
-  doyun: directionalFrames(`${ROOT}/npcs/doyun`),
+  lumi: directionalFrames(`${V2_NPC_ROOT}/lumi`),
+  hana: directionalFrames(`${V2_NPC_ROOT}/hana`),
+  jun: directionalFrames(`${V2_NPC_ROOT}/jun`),
+  sera: directionalFrames(`${V2_NPC_ROOT}/sera`),
+  doyun: directionalFrames(`${V2_NPC_ROOT}/doyun`),
 };
 
 export const NPC_PORTRAITS = Object.fromEntries(

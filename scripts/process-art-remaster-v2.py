@@ -137,6 +137,46 @@ def main() -> None:
             "paletteReference": manifest["selectedReference"], "paletteColors": 48,
             "alpha": "binary", "transparentRgb": "zero", "sha256": digest(output),
         })
+    building_inputs = {
+        "farmhouse": "props/buildings/farmhouse.png",
+        "shop": "props/buildings/shop.png",
+        "barn": "props/buildings/barn.png",
+        "hana-cottage": "props/buildings/hana-cottage.png",
+        "jun-cottage": "props/buildings/jun-cottage.png",
+        "market-stall": "props/market-stall.png",
+    }
+    for building_id, input_rel in building_inputs.items():
+        source_rel = f"source/buildings/{building_id}.png"
+        output_rel = f"buildings/{building_id}.png"
+        input_path = V1_ROOT / input_rel
+        source = ASSET_ROOT / source_rel
+        output = ASSET_ROOT / "runtime" / output_rel
+        source.parent.mkdir(parents=True, exist_ok=True)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(input_path, source)
+        apply_palette(source, palette).save(output, optimize=True)
+        source_sha = digest(source)
+        with Image.open(output) as built:
+            canvas = {"width": built.width, "height": built.height}
+        sources.append({"id": f"building-{building_id}", "path": source_rel, "derivedFrom": f"art-remaster-v1/{input_rel}", "generator": "OpenAI image source plus deterministic palette normalization", "sha256": source_sha})
+        runtime_assets.append({"id": f"building-{building_id}", "path": output_rel, "source": source_rel, "sourceSha256": source_sha, "canvas": canvas, "paletteReference": manifest["selectedReference"], "paletteColors": 48, "alpha": "binary", "transparentRgb": "zero", "sha256": digest(output)})
+    for npc in ("lumi", "hana", "jun", "sera", "doyun"):
+        for direction in ("down", "left", "right", "up"):
+            for frame in range(3):
+                input_rel = f"npcs/{npc}/{direction}-{frame}.png"
+                source_rel = f"source/npcs/{npc}/{direction}-{frame}.png"
+                output_rel = f"npcs/{npc}/{direction}-{frame}.png"
+                input_path = V1_ROOT / input_rel
+                source = ASSET_ROOT / source_rel
+                output = ASSET_ROOT / "runtime" / output_rel
+                source.parent.mkdir(parents=True, exist_ok=True)
+                output.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(input_path, source)
+                apply_palette(source, palette).save(output, optimize=True)
+                source_sha = digest(source)
+                asset_id = f"npc-{npc}-{direction}-{frame}"
+                sources.append({"id": asset_id, "path": source_rel, "derivedFrom": f"art-remaster-v1/{input_rel}", "generator": "OpenAI image source plus deterministic palette normalization", "sha256": source_sha})
+                runtime_assets.append({"id": asset_id, "path": output_rel, "source": source_rel, "sourceSha256": source_sha, "canvas": {"width": 48, "height": 64}, "paletteReference": manifest["selectedReference"], "paletteColors": 48, "alpha": "binary", "transparentRgb": "zero", "sha256": digest(output)})
     manifest["stage"] = "first-route-runtime"
     manifest["sources"] = sources
     manifest["runtimeAssets"] = runtime_assets

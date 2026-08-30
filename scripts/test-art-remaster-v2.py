@@ -23,6 +23,15 @@ for action in ("hoe", "water"):
         EXPECTED[f"player/actions/{action}-{frame}.png"] = (64, 64)
 for effect in ("till", "plant", "water", "harvest"):
     EXPECTED[f"effects/{effect}.png"] = (32, 32)
+EXPECTED.update({
+    "buildings/farmhouse.png": (128, 128), "buildings/shop.png": (160, 128),
+    "buildings/barn.png": (128, 128), "buildings/hana-cottage.png": (128, 128),
+    "buildings/jun-cottage.png": (128, 128), "buildings/market-stall.png": (128, 96),
+})
+for npc in ("lumi", "hana", "jun", "sera", "doyun"):
+    for direction in ("down", "left", "right", "up"):
+        for frame in range(3):
+            EXPECTED[f"npcs/{npc}/{direction}-{frame}.png"] = (48, 64)
 
 assert MANIFEST["selectedReference"] == "reference/direction-a-restrained.png"
 runtime = {entry["path"]: entry for entry in MANIFEST["runtimeAssets"]}
@@ -39,6 +48,7 @@ assert "const entitySpriteHeight = entity.id === 'mailbox' ? 48 : entity.h * TIL
 assert "const V2_PLAYER_ROOT = '/assets/art-remaster-v2/runtime/player';" in catalog
 assert "['hoe', 'water'].includes(action)" in catalog
 assert "export const FARM_ACTION_EFFECTS" in catalog
+assert "const V2_NPC_ROOT = '/assets/art-remaster-v2/runtime/npcs';" in catalog
 
 for relative, size in EXPECTED.items():
     path = ASSET_ROOT / "runtime" / relative

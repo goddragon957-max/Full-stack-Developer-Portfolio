@@ -410,6 +410,996 @@
       "alpha": "binary",
       "transparentRgb": "zero",
       "sha256": "c0e6b6112665338b57139bccdc3f738e9d0d1efc2d0f2f5df5db22a1269c66c9"
+    },
+    {
+      "id": "building-farmhouse",
+      "path": "buildings/farmhouse.png",
+      "source": "source/buildings/farmhouse.png",
+      "sourceSha256": "ed3d5269e1894e9c97af1fdb27425910447d7203d838457d816b176953ee78a2",
+      "canvas": {
+        "width": 128,
+        "height": 128
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "c9b9eff8caae8cea13c77440b8ccd2ef0b8edb8a64be01d2c3ab679e24c8b034"
+    },
+    {
+      "id": "building-shop",
+      "path": "buildings/shop.png",
+      "source": "source/buildings/shop.png",
+      "sourceSha256": "441bffff580ef8e14be70f52ee0f1ab91fa4508676809ea2ac14ebd99091544b",
+      "canvas": {
+        "width": 160,
+        "height": 128
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "b5c783465c11ad7a74dc671ab2df5eb038130ca49dc2a378cafe02a0e33e80ba"
+    },
+    {
+      "id": "building-barn",
+      "path": "buildings/barn.png",
+      "source": "source/buildings/barn.png",
+      "sourceSha256": "950ebe8f136e9177780bbd38fb30d734b0673168cb803ebb00fa7ea9c46c6bca",
+      "canvas": {
+        "width": 128,
+        "height": 128
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "94b05b4dee4e988879b56d86cb1942aaeea343e63850a4e209b853f51ff7427e"
+    },
+    {
+      "id": "building-hana-cottage",
+      "path": "buildings/hana-cottage.png",
+      "source": "source/buildings/hana-cottage.png",
+      "sourceSha256": "559bf2be835fbc8d59d803f1785628e91c1f8f901dbabfee2f62aae11b8f1766",
+      "canvas": {
+        "width": 128,
+        "height": 128
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "bf539c5abcacd12d55941e1682cafdba336eb63c36b34a0ca68edee146b4c47c"
+    },
+    {
+      "id": "building-jun-cottage",
+      "path": "buildings/jun-cottage.png",
+      "source": "source/buildings/jun-cottage.png",
+      "sourceSha256": "ebd478e26d95560973aa385b89da1069636454fde6153cdec858fd663e00f0a7",
+      "canvas": {
+        "width": 128,
+        "height": 128
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "995ba09655331733a24b54d647b2ee811b905b4a6ce12ade5ea67555907cae82"
+    },
+    {
+      "id": "building-market-stall",
+      "path": "buildings/market-stall.png",
+      "source": "source/buildings/market-stall.png",
+      "sourceSha256": "3da576e5be3db6a348110dea8a57370384a34a4a2ee5b87b6367f39296cb5767",
+      "canvas": {
+        "width": 128,
+        "height": 96
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "af6d44e7bc0739c2751590c8700dae6c7e05a739ff6c8313e48f20c190a312e7"
+    },
+    {
+      "id": "npc-lumi-down-0",
+      "path": "npcs/lumi/down-0.png",
+      "source": "source/npcs/lumi/down-0.png",
+      "sourceSha256": "54e9a015d0cbbd397f23b4131841a90635a84d88de4911cc66c529b4c98c1080",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "c2416fe77d44f81c199c9cb32e4c06d0405a0d1f3d6811042caf5aa6049a0053"
+    },
+    {
+      "id": "npc-lumi-down-1",
+      "path": "npcs/lumi/down-1.png",
+      "source": "source/npcs/lumi/down-1.png",
+      "sourceSha256": "7343e09f140e46700eb150c8aa00f3feab3db2edebcb3e1d00a07c8463bedaad",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "0d3f1c5175efc6ade91c96521f76687e7a6eaaece1bca4f336395d8a4ff99072"
+    },
+    {
+      "id": "npc-lumi-down-2",
+      "path": "npcs/lumi/down-2.png",
+      "source": "source/npcs/lumi/down-2.png",
+      "sourceSha256": "c095c3ef4415509c847d58ec32fb7b065c1ddde5891795c4285ddb3cf54cddab",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "90ac34eb642f8ec02b2b4240fb8b89a82dbd0145548a3962e385ce7017aa3c97"
+    },
+    {
+      "id": "npc-lumi-left-0",
+      "path": "npcs/lumi/left-0.png",
+      "source": "source/npcs/lumi/left-0.png",
+      "sourceSha256": "9db29cef25f8e6bcd04bfbad475046eb4cd6c9b36a8040b645ceb819f14e76ab",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "e85c258a5a36f147de7582bf9f2b3ee5acb3ec1d3fa747ed7d97830070e87347"
+    },
+    {
+      "id": "npc-lumi-left-1",
+      "path": "npcs/lumi/left-1.png",
+      "source": "source/npcs/lumi/left-1.png",
+      "sourceSha256": "a2d65e1abf7a665b9b089685143498901f121164955bf998937227880994ada6",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "4b0831ef076f4799e5b3eede18975459c079c82e984cd2c922ffb513f6029810"
+    },
+    {
+      "id": "npc-lumi-left-2",
+      "path": "npcs/lumi/left-2.png",
+      "source": "source/npcs/lumi/left-2.png",
+      "sourceSha256": "a225410614daf7e4e47c97d927308ab9e30608a2491e979bc2c1ff1f2c2adcb5",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "0c63b785a6d8c33de2cb17c15106b3b980a2dcb3143fe1b566c407189b2b80ae"
+    },
+    {
+      "id": "npc-lumi-right-0",
+      "path": "npcs/lumi/right-0.png",
+      "source": "source/npcs/lumi/right-0.png",
+      "sourceSha256": "9bf67ca4e21d666e150954c86f45a872776e98e979a4677b9ff650cd43c5e947",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "3eb290cba03ae4bfb3cc2d72965a135f3646db26c10099a1a0519633fccb8921"
+    },
+    {
+      "id": "npc-lumi-right-1",
+      "path": "npcs/lumi/right-1.png",
+      "source": "source/npcs/lumi/right-1.png",
+      "sourceSha256": "c28115ca7d5673456e583800753e70e9c4ab3a2a6210bcc9217fe49d77c6a72e",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "f365fda47ed088c404918283f6c9c392c7669b1d1d6a170be7d47913ee88a358"
+    },
+    {
+      "id": "npc-lumi-right-2",
+      "path": "npcs/lumi/right-2.png",
+      "source": "source/npcs/lumi/right-2.png",
+      "sourceSha256": "c95230ecc98b9904bd35faf2525a010cbf6b53fe248aa63c0550df067958106b",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "e8a6f2ce9bd9a5adc26fcc4b038a92fe02dc89762d4a9d213eaae5387a87084e"
+    },
+    {
+      "id": "npc-lumi-up-0",
+      "path": "npcs/lumi/up-0.png",
+      "source": "source/npcs/lumi/up-0.png",
+      "sourceSha256": "74be1b1236a0d79e30ea68bd98561a63111816abc5faed6d55fc82be1c887fc3",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "edaf2c9b4d58e9aac23110d57c4408006454fe9e74923209b8ca5215b7c71cde"
+    },
+    {
+      "id": "npc-lumi-up-1",
+      "path": "npcs/lumi/up-1.png",
+      "source": "source/npcs/lumi/up-1.png",
+      "sourceSha256": "92201242c72e9bac4675729fae584a7875b2aec24baa49f253da8bf3c9b1540b",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "65eb1b6fad21fb9934a5d992e81d8b8ed772aa0f4a11e3aa05eb9542f11bb240"
+    },
+    {
+      "id": "npc-lumi-up-2",
+      "path": "npcs/lumi/up-2.png",
+      "source": "source/npcs/lumi/up-2.png",
+      "sourceSha256": "5a5f56d93ec787c34d4397fc5d77877cd8323f51db692e70d1fd044d79046aed",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "52bc7e60f737532864324e4a3bf82bd5d4c410ec4730f50e86fffcad8de21428"
+    },
+    {
+      "id": "npc-hana-down-0",
+      "path": "npcs/hana/down-0.png",
+      "source": "source/npcs/hana/down-0.png",
+      "sourceSha256": "0a66d5f196c62ff5a01f3b5c1b88537b788e39facdaa011efc9805f4036d2d95",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "4221da0be618369d90223ea02f297571c4a5f30e86d200d3429fd4deced41824"
+    },
+    {
+      "id": "npc-hana-down-1",
+      "path": "npcs/hana/down-1.png",
+      "source": "source/npcs/hana/down-1.png",
+      "sourceSha256": "2ceded964d3a584158cfb5f5d7f842b8db567a76a89117d052cde0d97b3d629b",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "586ff05b6fcd00d9078e830e2d1d89dff9e0a6ec850ae42633fe16eb3efbae0c"
+    },
+    {
+      "id": "npc-hana-down-2",
+      "path": "npcs/hana/down-2.png",
+      "source": "source/npcs/hana/down-2.png",
+      "sourceSha256": "2e867cd54790196e3889be343f4e2b151c35ff0ae8dc04b83d8ad226d6311fa5",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "fe0faa2c41d4657c9c03d744475ccf7a24d216aee199d76c96347d34114b0aaa"
+    },
+    {
+      "id": "npc-hana-left-0",
+      "path": "npcs/hana/left-0.png",
+      "source": "source/npcs/hana/left-0.png",
+      "sourceSha256": "d8298c15a518a60c2d536b20b8105ee3f8b243b15d30c8698b6d746251d1fbee",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "5d176f6b9659c7a552c7be2d2d54b1a21e89acba41f785fd60d11f7302f40e68"
+    },
+    {
+      "id": "npc-hana-left-1",
+      "path": "npcs/hana/left-1.png",
+      "source": "source/npcs/hana/left-1.png",
+      "sourceSha256": "a566b1e5aff03dd48daaa420d8cd3773e8486ea3f81f10f016c2d5231859f0b0",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "d8a44a2d418113178749dd40276060b576b70f17dcfed4feaf126da65f22551c"
+    },
+    {
+      "id": "npc-hana-left-2",
+      "path": "npcs/hana/left-2.png",
+      "source": "source/npcs/hana/left-2.png",
+      "sourceSha256": "319df76e86a4965442664a27e3be5f568bf56b2843df01b3b8a3e8936dea9b88",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "6974e139bf844d05b1106617c53692ee1c819064b4fa1e7ea0b6f2aa1b530802"
+    },
+    {
+      "id": "npc-hana-right-0",
+      "path": "npcs/hana/right-0.png",
+      "source": "source/npcs/hana/right-0.png",
+      "sourceSha256": "f3156c2c0d26c8e80d844ebe0f233dec7927750068303cc2660cc65c274bc55c",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "e49e5f5b6b76cf9450f27209dcaa1a51aaa9d375a3523a9cea83413dad4a1446"
+    },
+    {
+      "id": "npc-hana-right-1",
+      "path": "npcs/hana/right-1.png",
+      "source": "source/npcs/hana/right-1.png",
+      "sourceSha256": "b75dd53ca4045a0afcf5df69d4c427065c5f0c88386602e1c18972ccec2021ee",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "0f3ac9b174783730d27911157464a693ae2d371a39eaa09456310b63145c9896"
+    },
+    {
+      "id": "npc-hana-right-2",
+      "path": "npcs/hana/right-2.png",
+      "source": "source/npcs/hana/right-2.png",
+      "sourceSha256": "b6b14a70351b1f05059483b44f6d0dabc3c66f7a209374f47f7b158b887e3caf",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "5679d0c9e063cca9acb31e4d14b8508de03df33b31de814ebdfda234bf9059a4"
+    },
+    {
+      "id": "npc-hana-up-0",
+      "path": "npcs/hana/up-0.png",
+      "source": "source/npcs/hana/up-0.png",
+      "sourceSha256": "322a0a20ef74f44aa8dbe5490f928451533bae52870c79c47308e194b47568f3",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "31a6f9305d353c0a1e15d8613e32dd68e21f9d90a4975f8659efa13788486505"
+    },
+    {
+      "id": "npc-hana-up-1",
+      "path": "npcs/hana/up-1.png",
+      "source": "source/npcs/hana/up-1.png",
+      "sourceSha256": "3d50c9a1ba3dc23b1f04f76765fed07380be9095baee2617dc9a91080fc2a291",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "55e499689d5de73a1c8a55712692ac71599bed8bdca065199a79f26a4887d285"
+    },
+    {
+      "id": "npc-hana-up-2",
+      "path": "npcs/hana/up-2.png",
+      "source": "source/npcs/hana/up-2.png",
+      "sourceSha256": "8e1eb8e9933ef1b4b60f6f534a2460c468b58c02744af0290f54043aca846945",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "180a092184e4d28f466f07be27ea0a018f2ca098e973b8ee16c8b7b7a95f25ed"
+    },
+    {
+      "id": "npc-jun-down-0",
+      "path": "npcs/jun/down-0.png",
+      "source": "source/npcs/jun/down-0.png",
+      "sourceSha256": "c5d541d2d7a20ed8d9d747bb6d412310365e1390270803080952086f24a314b2",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "f548ba92b9f0a52a59c694ae2feea673e6e1f5bb940d5ded5193e3a26192adc5"
+    },
+    {
+      "id": "npc-jun-down-1",
+      "path": "npcs/jun/down-1.png",
+      "source": "source/npcs/jun/down-1.png",
+      "sourceSha256": "4abca1e798b4fed20de7bd4a6a83bd824dca514c080da8c4d77fd591f7b573e4",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "512a143e5237fb9182cf35f62e0ba04d8d39ba124b24617410b4ead001a6bc33"
+    },
+    {
+      "id": "npc-jun-down-2",
+      "path": "npcs/jun/down-2.png",
+      "source": "source/npcs/jun/down-2.png",
+      "sourceSha256": "6f3d912858f34468a1fe6d457adae05a7cf9a62d45c7a0ef2fab94fede027c16",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "c0cf4073260166261fe5caa9ab4395ccec670bd8a04aceab630db23c29caa372"
+    },
+    {
+      "id": "npc-jun-left-0",
+      "path": "npcs/jun/left-0.png",
+      "source": "source/npcs/jun/left-0.png",
+      "sourceSha256": "9e71d78e4b7e7986556d34064b4332a87868cfa59c5ec55f20b5c918224db111",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "cbf0ff6bfed26d802285a74ae5d32865222d21827129c6610088ac7c8d4b90d0"
+    },
+    {
+      "id": "npc-jun-left-1",
+      "path": "npcs/jun/left-1.png",
+      "source": "source/npcs/jun/left-1.png",
+      "sourceSha256": "0c2d1aa00fd00929a967ff4b5e75d24e004926dd76a18793e08e125423452ade",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "6d3ed124884f773f201c180265aeb721a7e5decbe00640310ac7c81a20c95f5a"
+    },
+    {
+      "id": "npc-jun-left-2",
+      "path": "npcs/jun/left-2.png",
+      "source": "source/npcs/jun/left-2.png",
+      "sourceSha256": "3b855535f6e51164621dd8641dbaa2da6a1ddf9750ac61efd0615b69e5ad8841",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "98004ab3080aaab1bed96c5ecd1ce307996dba1fc369b952a32779825e33cede"
+    },
+    {
+      "id": "npc-jun-right-0",
+      "path": "npcs/jun/right-0.png",
+      "source": "source/npcs/jun/right-0.png",
+      "sourceSha256": "8f3971c6f833fe8cf107a4233bd30f0d9d5e786e82d9e4a7985417f36a34ec73",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "b83a95f35f6764c5c7e67e4c4cb62ea8de994ff98ea9991e0450058b5f48cb88"
+    },
+    {
+      "id": "npc-jun-right-1",
+      "path": "npcs/jun/right-1.png",
+      "source": "source/npcs/jun/right-1.png",
+      "sourceSha256": "20ed0b1654f5ff73ec07ccbbfec7e1112005259779d9cac89385e567b2ed75aa",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "8f97c946f8ed7fe85ee0d617d13387f900182760656462de9f135e6ea343d7f8"
+    },
+    {
+      "id": "npc-jun-right-2",
+      "path": "npcs/jun/right-2.png",
+      "source": "source/npcs/jun/right-2.png",
+      "sourceSha256": "8eb5983cc103bc64e9b12286ee5a9f2b78b018b2846d2117341d11e08d944c5f",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "c7c6704457ada950b2c0e91da063b2d8211767718806cfbc602755d75ed522ed"
+    },
+    {
+      "id": "npc-jun-up-0",
+      "path": "npcs/jun/up-0.png",
+      "source": "source/npcs/jun/up-0.png",
+      "sourceSha256": "d98b52e3454d415ae3eb7d24b11b45f12b63c6233a62c6ff719c7b581c3fd8d3",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "f171aed5ad10ccd0692ee345321b5db8061ee2178a5a4e53dd417accc2985c92"
+    },
+    {
+      "id": "npc-jun-up-1",
+      "path": "npcs/jun/up-1.png",
+      "source": "source/npcs/jun/up-1.png",
+      "sourceSha256": "8b99f82c16fa1b312d5abf49824ab12f02d472063cda5b7cd1e62dcc764261dd",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "1e7c7d4bcc05c89ec3730ad1de44ab8893ebffe311026a168f79134263d4c6a6"
+    },
+    {
+      "id": "npc-jun-up-2",
+      "path": "npcs/jun/up-2.png",
+      "source": "source/npcs/jun/up-2.png",
+      "sourceSha256": "2a88b851e6a7056e5d2333f29df8f0413ba5eb5f93913230b52c7f1077b6cd21",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "6440df17e7fffa550e97f432aff3da349c9ea05e1fc7d13cf1e5736befc2fa60"
+    },
+    {
+      "id": "npc-sera-down-0",
+      "path": "npcs/sera/down-0.png",
+      "source": "source/npcs/sera/down-0.png",
+      "sourceSha256": "c7a7aa61b0655a9b37a87ff28224dfa629cfe3552bef7eb66140697905d124d1",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "f22d653d479a102b3c71a75c4b99cae436b008b20917e9b48c19ad90d81e9937"
+    },
+    {
+      "id": "npc-sera-down-1",
+      "path": "npcs/sera/down-1.png",
+      "source": "source/npcs/sera/down-1.png",
+      "sourceSha256": "b05deaae810117fc80425b29edad1bb2b8d23739273caa9e88e9bb87f05064c3",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "22ef475c947408b2273bbebcbe842b4e69d5ee6e5db340a422a3f849d381acd9"
+    },
+    {
+      "id": "npc-sera-down-2",
+      "path": "npcs/sera/down-2.png",
+      "source": "source/npcs/sera/down-2.png",
+      "sourceSha256": "96b96207e2e79cdcb4f090766ac07f546533b298f4de3f1cd45b1cbd5f2f5ce3",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "9ca2e74619e2dccc270d3c3870b295c2d98402c582e16cc6abc28d589b5c19f0"
+    },
+    {
+      "id": "npc-sera-left-0",
+      "path": "npcs/sera/left-0.png",
+      "source": "source/npcs/sera/left-0.png",
+      "sourceSha256": "e71911320b6a153232557fe20746db5023e74d3954aca2722d3493df28c719f3",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "cfffbc25abb309cbdb14eb2e01cdbf80e4c28201bdd0145d273093fe9c461864"
+    },
+    {
+      "id": "npc-sera-left-1",
+      "path": "npcs/sera/left-1.png",
+      "source": "source/npcs/sera/left-1.png",
+      "sourceSha256": "ca37061f621aaa91255bf9d4e3f1e01da8c698e32a19f62e525b43a35cc21240",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "d173fb48180ef103de0ae58b08f222f8273df93940d3e2f1784f10cfdecf4350"
+    },
+    {
+      "id": "npc-sera-left-2",
+      "path": "npcs/sera/left-2.png",
+      "source": "source/npcs/sera/left-2.png",
+      "sourceSha256": "85d2bdccc4f60d39ca95d238e948606b78b3786faa0cf37069ed08f68796d053",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "d0d30b689697d322fa99c567f79f2a0f42bcdb431365cbd584e8513c8ea5f06d"
+    },
+    {
+      "id": "npc-sera-right-0",
+      "path": "npcs/sera/right-0.png",
+      "source": "source/npcs/sera/right-0.png",
+      "sourceSha256": "83a11f8fe6eed4abadf69a5428c47eccc0f3c614417fc8228eb292d74924190d",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "5869a03b21b1fd5b8c20263831d9ad412059aab499689e202e48e434d74de100"
+    },
+    {
+      "id": "npc-sera-right-1",
+      "path": "npcs/sera/right-1.png",
+      "source": "source/npcs/sera/right-1.png",
+      "sourceSha256": "7cd14d30b3e21d5fc510d389cc7502d85948259d4228801261926f2b4a8ed881",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "8cbf1fb64338672a4fc1d16e0d197b4183a0ff50e2880a7d919125e3ac0028bb"
+    },
+    {
+      "id": "npc-sera-right-2",
+      "path": "npcs/sera/right-2.png",
+      "source": "source/npcs/sera/right-2.png",
+      "sourceSha256": "946ce2462aed349e2c0cb8c14307f53d7cb21b33b8e5facb311a5a0463fd4a0b",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "61c1b5b3608deb55398cf03fdbfca12cef6a47e6cf89e633a1a4d0cf0e6dad0c"
+    },
+    {
+      "id": "npc-sera-up-0",
+      "path": "npcs/sera/up-0.png",
+      "source": "source/npcs/sera/up-0.png",
+      "sourceSha256": "79efd219f0425902e9ec5010c212b53742412184a209b71df7764d25ec05c75f",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "61547b9c83aad6c145488ac3fa7f8383ce21a0fc71224ed6093b2624eab36119"
+    },
+    {
+      "id": "npc-sera-up-1",
+      "path": "npcs/sera/up-1.png",
+      "source": "source/npcs/sera/up-1.png",
+      "sourceSha256": "e6d7bf96267d876ab83d0e391315afec467df9aa7dbd9d27e04ad432a009ae90",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "bba06c5f2315ffde9984c322255ceb2f5e514d9dd98f17ea54d97b98fcd20a92"
+    },
+    {
+      "id": "npc-sera-up-2",
+      "path": "npcs/sera/up-2.png",
+      "source": "source/npcs/sera/up-2.png",
+      "sourceSha256": "a43319d91e2494e5ffce348c544f090c93c0c35962930d30ba03e6d79d598e51",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "6b096ea7dcfbeaa652929ec927a29f863405bbd1a49ca5c8daf755ec194f8aa9"
+    },
+    {
+      "id": "npc-doyun-down-0",
+      "path": "npcs/doyun/down-0.png",
+      "source": "source/npcs/doyun/down-0.png",
+      "sourceSha256": "daa0f183f762cad094097831c80927aa6991a7c3ffe3208beab9f4a4440ce42e",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "b601a5234587a4a2f361c1f5f80c8d02e31eda9afe96280c04a4604f64de0223"
+    },
+    {
+      "id": "npc-doyun-down-1",
+      "path": "npcs/doyun/down-1.png",
+      "source": "source/npcs/doyun/down-1.png",
+      "sourceSha256": "b15ce46cf7d7b29de2e841b97a0aab965ff18c81a70f7677287aef613ee0577e",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "6e299657e30856de1fb65f736a01f200e5f4518c5f3aeabfc5d9ec817fe1c48f"
+    },
+    {
+      "id": "npc-doyun-down-2",
+      "path": "npcs/doyun/down-2.png",
+      "source": "source/npcs/doyun/down-2.png",
+      "sourceSha256": "af7e81db6d37b78cbdd0ecc3b6d15d9c6fa63bdbdc24df02edacf1118c74add9",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "e34ebf1de4e20a9c8be05f64646ce978498f3596860ea67b0ef16d5a518b1ca1"
+    },
+    {
+      "id": "npc-doyun-left-0",
+      "path": "npcs/doyun/left-0.png",
+      "source": "source/npcs/doyun/left-0.png",
+      "sourceSha256": "5fc16aa136984f2f4ff890515fc095573c3428140c1a2c7f9a27a1007e99f083",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "5928494e4e202b9dfa2ad6220ff2230dbbcb6d19d6cb7ad494b74f0e0a82f9c3"
+    },
+    {
+      "id": "npc-doyun-left-1",
+      "path": "npcs/doyun/left-1.png",
+      "source": "source/npcs/doyun/left-1.png",
+      "sourceSha256": "ccefd8db21987217bac93922a88c10172cd4eff3c92acd6bc820908dc0a1fb01",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "aa420bf08bdbfa7b7f9cbbeda113924e6de326dd0a097ada3ff8eef1c3b59c37"
+    },
+    {
+      "id": "npc-doyun-left-2",
+      "path": "npcs/doyun/left-2.png",
+      "source": "source/npcs/doyun/left-2.png",
+      "sourceSha256": "ffe28aa804750d4e636ac9eb7026082ad9e6836cd12a4780e40ac27d3b8309ac",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "3e0a26d16269ee6de15729092ec84a9a8a1049ec0296b6b2463846f18f4a712a"
+    },
+    {
+      "id": "npc-doyun-right-0",
+      "path": "npcs/doyun/right-0.png",
+      "source": "source/npcs/doyun/right-0.png",
+      "sourceSha256": "7ca6ba073aa17d4a10c38232ff4074182ec99f134ad3d8a70a43ed3a43175d8b",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "0d78ed6fa1b761a74cb6f944caff74530ca5a2a6bd47504d8b6737531640d94e"
+    },
+    {
+      "id": "npc-doyun-right-1",
+      "path": "npcs/doyun/right-1.png",
+      "source": "source/npcs/doyun/right-1.png",
+      "sourceSha256": "869dd1be61dd8275d1267c929eca6e9b05448ad9b454a21bfae3c50594943789",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "e4e5c9330639a5e8dd4b231dae626e72227d77ffeb2c995ca730c25d3ca4e5e9"
+    },
+    {
+      "id": "npc-doyun-right-2",
+      "path": "npcs/doyun/right-2.png",
+      "source": "source/npcs/doyun/right-2.png",
+      "sourceSha256": "9fecf66b26f7bee92c53d417738b2e039bfb0a5d3557c4af2a8da535e59ea6d9",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "72168434817fbfbc976b9e01f8fccd973e3485c8e8d797653cb4a5f1d2d8562b"
+    },
+    {
+      "id": "npc-doyun-up-0",
+      "path": "npcs/doyun/up-0.png",
+      "source": "source/npcs/doyun/up-0.png",
+      "sourceSha256": "7bf27f4ed660575adec2fb61f7f473ec3241747ce72c473f94cb4854eac25061",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "06ee9c2fbff49a543636eb0e17b5537d094ec5511a18622da4c3c7d783f66bad"
+    },
+    {
+      "id": "npc-doyun-up-1",
+      "path": "npcs/doyun/up-1.png",
+      "source": "source/npcs/doyun/up-1.png",
+      "sourceSha256": "6a05699b7d61b645a4ae00326c4f63720026cfab1a9b398e04b5c0ab25bdd9af",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "830df8c71e211d6a6218cbb3971ae76d9c4e5b29d187ce70668fc8a6120a6a5b"
+    },
+    {
+      "id": "npc-doyun-up-2",
+      "path": "npcs/doyun/up-2.png",
+      "source": "source/npcs/doyun/up-2.png",
+      "sourceSha256": "af1332734a1fa9c98dd10e9e537990896c4ee0283b8c1eafe133093eae66f619",
+      "canvas": {
+        "width": 48,
+        "height": 64
+      },
+      "paletteReference": "reference/direction-a-restrained.png",
+      "paletteColors": 48,
+      "alpha": "binary",
+      "transparentRgb": "zero",
+      "sha256": "bac8dc47586ed67706e5c5343bbe892b8239ab12cbca110c3d9aaa1a26f19042"
     }
   ],
   "sources": [
@@ -580,6 +1570,468 @@
       "derivedFrom": "art-remaster-v1/effects/harvest-sparkle.png",
       "generator": "OpenAI image source plus deterministic palette normalization",
       "sha256": "3861e7c4e23c9fccc6aca1856de0e9d57f2fefa9ab47c3aa018cd2caec200355"
+    },
+    {
+      "id": "building-farmhouse",
+      "path": "source/buildings/farmhouse.png",
+      "derivedFrom": "art-remaster-v1/props/buildings/farmhouse.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "ed3d5269e1894e9c97af1fdb27425910447d7203d838457d816b176953ee78a2"
+    },
+    {
+      "id": "building-shop",
+      "path": "source/buildings/shop.png",
+      "derivedFrom": "art-remaster-v1/props/buildings/shop.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "441bffff580ef8e14be70f52ee0f1ab91fa4508676809ea2ac14ebd99091544b"
+    },
+    {
+      "id": "building-barn",
+      "path": "source/buildings/barn.png",
+      "derivedFrom": "art-remaster-v1/props/buildings/barn.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "950ebe8f136e9177780bbd38fb30d734b0673168cb803ebb00fa7ea9c46c6bca"
+    },
+    {
+      "id": "building-hana-cottage",
+      "path": "source/buildings/hana-cottage.png",
+      "derivedFrom": "art-remaster-v1/props/buildings/hana-cottage.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "559bf2be835fbc8d59d803f1785628e91c1f8f901dbabfee2f62aae11b8f1766"
+    },
+    {
+      "id": "building-jun-cottage",
+      "path": "source/buildings/jun-cottage.png",
+      "derivedFrom": "art-remaster-v1/props/buildings/jun-cottage.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "ebd478e26d95560973aa385b89da1069636454fde6153cdec858fd663e00f0a7"
+    },
+    {
+      "id": "building-market-stall",
+      "path": "source/buildings/market-stall.png",
+      "derivedFrom": "art-remaster-v1/props/market-stall.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "3da576e5be3db6a348110dea8a57370384a34a4a2ee5b87b6367f39296cb5767"
+    },
+    {
+      "id": "npc-lumi-down-0",
+      "path": "source/npcs/lumi/down-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/lumi/down-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "54e9a015d0cbbd397f23b4131841a90635a84d88de4911cc66c529b4c98c1080"
+    },
+    {
+      "id": "npc-lumi-down-1",
+      "path": "source/npcs/lumi/down-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/lumi/down-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "7343e09f140e46700eb150c8aa00f3feab3db2edebcb3e1d00a07c8463bedaad"
+    },
+    {
+      "id": "npc-lumi-down-2",
+      "path": "source/npcs/lumi/down-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/lumi/down-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "c095c3ef4415509c847d58ec32fb7b065c1ddde5891795c4285ddb3cf54cddab"
+    },
+    {
+      "id": "npc-lumi-left-0",
+      "path": "source/npcs/lumi/left-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/lumi/left-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "9db29cef25f8e6bcd04bfbad475046eb4cd6c9b36a8040b645ceb819f14e76ab"
+    },
+    {
+      "id": "npc-lumi-left-1",
+      "path": "source/npcs/lumi/left-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/lumi/left-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "a2d65e1abf7a665b9b089685143498901f121164955bf998937227880994ada6"
+    },
+    {
+      "id": "npc-lumi-left-2",
+      "path": "source/npcs/lumi/left-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/lumi/left-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "a225410614daf7e4e47c97d927308ab9e30608a2491e979bc2c1ff1f2c2adcb5"
+    },
+    {
+      "id": "npc-lumi-right-0",
+      "path": "source/npcs/lumi/right-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/lumi/right-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "9bf67ca4e21d666e150954c86f45a872776e98e979a4677b9ff650cd43c5e947"
+    },
+    {
+      "id": "npc-lumi-right-1",
+      "path": "source/npcs/lumi/right-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/lumi/right-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "c28115ca7d5673456e583800753e70e9c4ab3a2a6210bcc9217fe49d77c6a72e"
+    },
+    {
+      "id": "npc-lumi-right-2",
+      "path": "source/npcs/lumi/right-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/lumi/right-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "c95230ecc98b9904bd35faf2525a010cbf6b53fe248aa63c0550df067958106b"
+    },
+    {
+      "id": "npc-lumi-up-0",
+      "path": "source/npcs/lumi/up-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/lumi/up-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "74be1b1236a0d79e30ea68bd98561a63111816abc5faed6d55fc82be1c887fc3"
+    },
+    {
+      "id": "npc-lumi-up-1",
+      "path": "source/npcs/lumi/up-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/lumi/up-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "92201242c72e9bac4675729fae584a7875b2aec24baa49f253da8bf3c9b1540b"
+    },
+    {
+      "id": "npc-lumi-up-2",
+      "path": "source/npcs/lumi/up-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/lumi/up-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "5a5f56d93ec787c34d4397fc5d77877cd8323f51db692e70d1fd044d79046aed"
+    },
+    {
+      "id": "npc-hana-down-0",
+      "path": "source/npcs/hana/down-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/hana/down-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "0a66d5f196c62ff5a01f3b5c1b88537b788e39facdaa011efc9805f4036d2d95"
+    },
+    {
+      "id": "npc-hana-down-1",
+      "path": "source/npcs/hana/down-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/hana/down-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "2ceded964d3a584158cfb5f5d7f842b8db567a76a89117d052cde0d97b3d629b"
+    },
+    {
+      "id": "npc-hana-down-2",
+      "path": "source/npcs/hana/down-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/hana/down-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "2e867cd54790196e3889be343f4e2b151c35ff0ae8dc04b83d8ad226d6311fa5"
+    },
+    {
+      "id": "npc-hana-left-0",
+      "path": "source/npcs/hana/left-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/hana/left-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "d8298c15a518a60c2d536b20b8105ee3f8b243b15d30c8698b6d746251d1fbee"
+    },
+    {
+      "id": "npc-hana-left-1",
+      "path": "source/npcs/hana/left-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/hana/left-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "a566b1e5aff03dd48daaa420d8cd3773e8486ea3f81f10f016c2d5231859f0b0"
+    },
+    {
+      "id": "npc-hana-left-2",
+      "path": "source/npcs/hana/left-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/hana/left-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "319df76e86a4965442664a27e3be5f568bf56b2843df01b3b8a3e8936dea9b88"
+    },
+    {
+      "id": "npc-hana-right-0",
+      "path": "source/npcs/hana/right-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/hana/right-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "f3156c2c0d26c8e80d844ebe0f233dec7927750068303cc2660cc65c274bc55c"
+    },
+    {
+      "id": "npc-hana-right-1",
+      "path": "source/npcs/hana/right-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/hana/right-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "b75dd53ca4045a0afcf5df69d4c427065c5f0c88386602e1c18972ccec2021ee"
+    },
+    {
+      "id": "npc-hana-right-2",
+      "path": "source/npcs/hana/right-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/hana/right-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "b6b14a70351b1f05059483b44f6d0dabc3c66f7a209374f47f7b158b887e3caf"
+    },
+    {
+      "id": "npc-hana-up-0",
+      "path": "source/npcs/hana/up-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/hana/up-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "322a0a20ef74f44aa8dbe5490f928451533bae52870c79c47308e194b47568f3"
+    },
+    {
+      "id": "npc-hana-up-1",
+      "path": "source/npcs/hana/up-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/hana/up-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "3d50c9a1ba3dc23b1f04f76765fed07380be9095baee2617dc9a91080fc2a291"
+    },
+    {
+      "id": "npc-hana-up-2",
+      "path": "source/npcs/hana/up-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/hana/up-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "8e1eb8e9933ef1b4b60f6f534a2460c468b58c02744af0290f54043aca846945"
+    },
+    {
+      "id": "npc-jun-down-0",
+      "path": "source/npcs/jun/down-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/jun/down-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "c5d541d2d7a20ed8d9d747bb6d412310365e1390270803080952086f24a314b2"
+    },
+    {
+      "id": "npc-jun-down-1",
+      "path": "source/npcs/jun/down-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/jun/down-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "4abca1e798b4fed20de7bd4a6a83bd824dca514c080da8c4d77fd591f7b573e4"
+    },
+    {
+      "id": "npc-jun-down-2",
+      "path": "source/npcs/jun/down-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/jun/down-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "6f3d912858f34468a1fe6d457adae05a7cf9a62d45c7a0ef2fab94fede027c16"
+    },
+    {
+      "id": "npc-jun-left-0",
+      "path": "source/npcs/jun/left-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/jun/left-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "9e71d78e4b7e7986556d34064b4332a87868cfa59c5ec55f20b5c918224db111"
+    },
+    {
+      "id": "npc-jun-left-1",
+      "path": "source/npcs/jun/left-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/jun/left-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "0c2d1aa00fd00929a967ff4b5e75d24e004926dd76a18793e08e125423452ade"
+    },
+    {
+      "id": "npc-jun-left-2",
+      "path": "source/npcs/jun/left-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/jun/left-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "3b855535f6e51164621dd8641dbaa2da6a1ddf9750ac61efd0615b69e5ad8841"
+    },
+    {
+      "id": "npc-jun-right-0",
+      "path": "source/npcs/jun/right-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/jun/right-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "8f3971c6f833fe8cf107a4233bd30f0d9d5e786e82d9e4a7985417f36a34ec73"
+    },
+    {
+      "id": "npc-jun-right-1",
+      "path": "source/npcs/jun/right-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/jun/right-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "20ed0b1654f5ff73ec07ccbbfec7e1112005259779d9cac89385e567b2ed75aa"
+    },
+    {
+      "id": "npc-jun-right-2",
+      "path": "source/npcs/jun/right-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/jun/right-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "8eb5983cc103bc64e9b12286ee5a9f2b78b018b2846d2117341d11e08d944c5f"
+    },
+    {
+      "id": "npc-jun-up-0",
+      "path": "source/npcs/jun/up-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/jun/up-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "d98b52e3454d415ae3eb7d24b11b45f12b63c6233a62c6ff719c7b581c3fd8d3"
+    },
+    {
+      "id": "npc-jun-up-1",
+      "path": "source/npcs/jun/up-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/jun/up-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "8b99f82c16fa1b312d5abf49824ab12f02d472063cda5b7cd1e62dcc764261dd"
+    },
+    {
+      "id": "npc-jun-up-2",
+      "path": "source/npcs/jun/up-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/jun/up-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "2a88b851e6a7056e5d2333f29df8f0413ba5eb5f93913230b52c7f1077b6cd21"
+    },
+    {
+      "id": "npc-sera-down-0",
+      "path": "source/npcs/sera/down-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/sera/down-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "c7a7aa61b0655a9b37a87ff28224dfa629cfe3552bef7eb66140697905d124d1"
+    },
+    {
+      "id": "npc-sera-down-1",
+      "path": "source/npcs/sera/down-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/sera/down-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "b05deaae810117fc80425b29edad1bb2b8d23739273caa9e88e9bb87f05064c3"
+    },
+    {
+      "id": "npc-sera-down-2",
+      "path": "source/npcs/sera/down-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/sera/down-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "96b96207e2e79cdcb4f090766ac07f546533b298f4de3f1cd45b1cbd5f2f5ce3"
+    },
+    {
+      "id": "npc-sera-left-0",
+      "path": "source/npcs/sera/left-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/sera/left-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "e71911320b6a153232557fe20746db5023e74d3954aca2722d3493df28c719f3"
+    },
+    {
+      "id": "npc-sera-left-1",
+      "path": "source/npcs/sera/left-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/sera/left-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "ca37061f621aaa91255bf9d4e3f1e01da8c698e32a19f62e525b43a35cc21240"
+    },
+    {
+      "id": "npc-sera-left-2",
+      "path": "source/npcs/sera/left-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/sera/left-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "85d2bdccc4f60d39ca95d238e948606b78b3786faa0cf37069ed08f68796d053"
+    },
+    {
+      "id": "npc-sera-right-0",
+      "path": "source/npcs/sera/right-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/sera/right-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "83a11f8fe6eed4abadf69a5428c47eccc0f3c614417fc8228eb292d74924190d"
+    },
+    {
+      "id": "npc-sera-right-1",
+      "path": "source/npcs/sera/right-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/sera/right-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "7cd14d30b3e21d5fc510d389cc7502d85948259d4228801261926f2b4a8ed881"
+    },
+    {
+      "id": "npc-sera-right-2",
+      "path": "source/npcs/sera/right-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/sera/right-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "946ce2462aed349e2c0cb8c14307f53d7cb21b33b8e5facb311a5a0463fd4a0b"
+    },
+    {
+      "id": "npc-sera-up-0",
+      "path": "source/npcs/sera/up-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/sera/up-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "79efd219f0425902e9ec5010c212b53742412184a209b71df7764d25ec05c75f"
+    },
+    {
+      "id": "npc-sera-up-1",
+      "path": "source/npcs/sera/up-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/sera/up-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "e6d7bf96267d876ab83d0e391315afec467df9aa7dbd9d27e04ad432a009ae90"
+    },
+    {
+      "id": "npc-sera-up-2",
+      "path": "source/npcs/sera/up-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/sera/up-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "a43319d91e2494e5ffce348c544f090c93c0c35962930d30ba03e6d79d598e51"
+    },
+    {
+      "id": "npc-doyun-down-0",
+      "path": "source/npcs/doyun/down-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/doyun/down-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "daa0f183f762cad094097831c80927aa6991a7c3ffe3208beab9f4a4440ce42e"
+    },
+    {
+      "id": "npc-doyun-down-1",
+      "path": "source/npcs/doyun/down-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/doyun/down-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "b15ce46cf7d7b29de2e841b97a0aab965ff18c81a70f7677287aef613ee0577e"
+    },
+    {
+      "id": "npc-doyun-down-2",
+      "path": "source/npcs/doyun/down-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/doyun/down-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "af7e81db6d37b78cbdd0ecc3b6d15d9c6fa63bdbdc24df02edacf1118c74add9"
+    },
+    {
+      "id": "npc-doyun-left-0",
+      "path": "source/npcs/doyun/left-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/doyun/left-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "5fc16aa136984f2f4ff890515fc095573c3428140c1a2c7f9a27a1007e99f083"
+    },
+    {
+      "id": "npc-doyun-left-1",
+      "path": "source/npcs/doyun/left-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/doyun/left-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "ccefd8db21987217bac93922a88c10172cd4eff3c92acd6bc820908dc0a1fb01"
+    },
+    {
+      "id": "npc-doyun-left-2",
+      "path": "source/npcs/doyun/left-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/doyun/left-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "ffe28aa804750d4e636ac9eb7026082ad9e6836cd12a4780e40ac27d3b8309ac"
+    },
+    {
+      "id": "npc-doyun-right-0",
+      "path": "source/npcs/doyun/right-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/doyun/right-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "7ca6ba073aa17d4a10c38232ff4074182ec99f134ad3d8a70a43ed3a43175d8b"
+    },
+    {
+      "id": "npc-doyun-right-1",
+      "path": "source/npcs/doyun/right-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/doyun/right-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "869dd1be61dd8275d1267c929eca6e9b05448ad9b454a21bfae3c50594943789"
+    },
+    {
+      "id": "npc-doyun-right-2",
+      "path": "source/npcs/doyun/right-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/doyun/right-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "9fecf66b26f7bee92c53d417738b2e039bfb0a5d3557c4af2a8da535e59ea6d9"
+    },
+    {
+      "id": "npc-doyun-up-0",
+      "path": "source/npcs/doyun/up-0.png",
+      "derivedFrom": "art-remaster-v1/npcs/doyun/up-0.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "7bf27f4ed660575adec2fb61f7f473ec3241747ce72c473f94cb4854eac25061"
+    },
+    {
+      "id": "npc-doyun-up-1",
+      "path": "source/npcs/doyun/up-1.png",
+      "derivedFrom": "art-remaster-v1/npcs/doyun/up-1.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "6a05699b7d61b645a4ae00326c4f63720026cfab1a9b398e04b5c0ab25bdd9af"
+    },
+    {
+      "id": "npc-doyun-up-2",
+      "path": "source/npcs/doyun/up-2.png",
+      "derivedFrom": "art-remaster-v1/npcs/doyun/up-2.png",
+      "generator": "OpenAI image source plus deterministic palette normalization",
+      "sha256": "af1332734a1fa9c98dd10e9e537990896c4ee0283b8c1eafe133093eae66f619"
     }
   ]
 }
