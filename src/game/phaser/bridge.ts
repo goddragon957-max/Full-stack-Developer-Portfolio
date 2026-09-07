@@ -47,7 +47,10 @@ export type PhaserSpriteSnapshot = {
   // Optional walk-cycle frames. When present and the sprite is moving, Phaser
   // advances through them by distance travelled so the gait stays smooth between
   // the discrete one-tile snapshots instead of flipping a single frame per tile.
+  // Three walk frames use 0-1-2-1; four frames play in their authored order.
   frames?: string[];
+  // Optional render-only duration for a waypoint step (e.g. a slow NPC patrol).
+  moveDurationMs?: number;
 };
 
 export type PhaserPlotSnapshot = {

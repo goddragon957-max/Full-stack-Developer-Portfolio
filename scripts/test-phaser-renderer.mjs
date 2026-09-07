@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import * as movementInput from '../src/game/movementInput.ts';
+import { NPC_WALK_SPRITES, PLAYER_WALK_SPRITES, getNpcSprite } from '../src/game/animationCatalog.ts';
+import { getNpcPatrolPose, NPC_PATROL_TICK_MS } from '../src/game/npcMotion.ts';
 
 const failures = [];
 
@@ -179,6 +181,7 @@ const sceneModule = {};
 const sceneImages = [];
 const phaserStub = {
   Scene: class {},
+  Math: { Distance: { Between: (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1) } },
   Geom: { Intersects: { RectangleToRectangle: (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y } },
   Textures: { FilterMode: { NEAREST: 'nearest' } },
 };
@@ -242,6 +245,106 @@ assert(playerImage.x > 100 && playerImage.x < 560, 'An offscreen player must kee
 assert(npcImage.x === 100, 'Offscreen non-player sprites must retain their culling optimization');
 for (let frame = 0; frame < 180; frame += 1) motionScene.updateSpriteMotion(16);
 assert(playerImage.x === 560 && playerImage.y === 100, 'A player left behind by camera scroll must reach the target and settle');
+
+// Execute the real reconciliation and follower with Hana's ordered keyposes.
+const hanaFrames = [0, 1, 2, 3].map(frame => `/assets/hana-walk-v1/right-${frame}.png`);
+assert(JSON.stringify(NPC_WALK_SPRITES.hana.right) === JSON.stringify(hanaFrames), 'Hana must expose four ordered right-facing keyposes');
+assert(JSON.stringify(NPC_WALK_SPRITES.hana.left) === JSON.stringify(hanaFrames.map(asset => asset.replace('right', 'left'))), 'Hana must expose four ordered left-facing keyposes');
+for (const direction of ['up', 'down']) {
+  assert(NPC_WALK_SPRITES.hana[direction].length === 3 && NPC_WALK_SPRITES.hana[direction].every(asset => asset.includes('art-remaster-v2/')), `Hana ${direction} must retain the v2 frames`);
+}
+for (const direction of ['right', 'left', 'up', 'down']) {
+  assert(getNpcSprite('hana', direction, 1, false) === `/assets/art-remaster-v2/runtime/npcs/hana/${direction}-1.png`, `Stopped Hana must use the existing ${direction} idle asset`);
+}
+assert(getNpcSprite('hana', 'right', 3, true) === hanaFrames[3], 'Moving Hana must select the distinct second passing pose');
+const hanaRoute = { start: { x: 25, y: 12 }, end: { x: 26, y: 12 }, idleFacing: 'down' };
+const hanaPoses = Array.from({ length: 16 }, (_, tick) => getNpcPatrolPose(hanaRoute, tick, [0, 1, 2, 3]));
+assert(hanaPoses.slice(4, 8).map(pose => pose.frame).join() === '0,1,2,3' && hanaPoses.slice(12).map(pose => pose.frame).join() === '0,1,2,3', 'DOM Hana must select all four poses in order on both patrol legs');
+for (const [tick, pose] of hanaPoses.entries()) {
+  const original = getNpcPatrolPose(hanaRoute, tick);
+  assert(pose.x === original.x && pose.y === original.y && pose.moving === original.moving && pose.facing === original.facing, `Hana tick ${tick} must preserve the route and schedule`);
+  if (!pose.moving) assert(pose.frame === 1, 'Hana holds must settle to the existing idle frame');
+}
+assert(Array.from({ length: 4 }, (_, tick) => getNpcPatrolPose(hanaRoute, tick + 4).frame).join() === '0,1,2,1', 'Default NPC patrols must retain the three-frame ping-pong cycle');
+
+function makeWalkScene() {
+  const scene = new sceneModule.WorldScene({});
+  scene.cameras = { main: { worldView: { x: 0, y: 0, width: 1024, height: 704 } } };
+  scene.textures = { exists: () => true };
+  scene.add = { image(x, y, key) {
+    return {
+      x, y, displayWidth: 48, displayHeight: 64,
+      texture: { key, setFilter() {} },
+      setTexture(key) { this.texture.key = key; return this; },
+      setPosition(x, y) { Object.assign(this, { x, y }); return this; },
+      setDisplaySize(displayWidth, displayHeight) { Object.assign(this, { displayWidth, displayHeight }); return this; },
+      getBounds() { return { x: this.x, y: this.y, width: 48, height: 64 }; },
+      setName() { return this; }, setOrigin() { return this; },
+      setDepth() { return this; }, setAlpha() { return this; }, setVisible() { return this; },
+    };
+  } };
+  return scene;
+}
+const hanaScene = makeWalkScene();
+const hanaSprite = { id: 'entity-farmerHana', asset: getNpcSprite('hana', 'right', 1, false), x: 100, y: 100, width: 48, height: 64, depth: 100, moveDurationMs: NPC_PATROL_TICK_MS };
+hanaScene.reconcileSprites([hanaSprite]);
+const hanaImage = hanaScene.spriteObjects.get(hanaSprite.id);
+const seenHanaFrames = [];
+for (let waypoint = 1; waypoint <= 4; waypoint++) {
+  const moving = { ...hanaSprite, x: 100 + waypoint * 8, asset: hanaFrames[waypoint - 1], frames: hanaFrames };
+  hanaScene.reconcileSprites([moving]);
+  for (let sample = 1; sample <= 8; sample++) {
+    hanaScene.updateSpriteMotion(NPC_PATROL_TICK_MS / 8);
+    assert(Math.abs(hanaImage.x - (100 + (waypoint - 1) * 8 + sample)) < 1e-8, 'Hana must cover each quarter tile smoothly over the full existing interval');
+    if (hanaImage.texture.key !== seenHanaFrames.at(-1)) seenHanaFrames.push(hanaImage.texture.key);
+    if (sample === 4) {
+      const beforeSnapshot = hanaImage.texture.key;
+      hanaScene.reconcileSprites([moving]);
+      assert(hanaImage.texture.key === beforeSnapshot, 'An unrelated React snapshot must not restart Hana gait or interpolation');
+    }
+  }
+  hanaScene.updateSpriteMotion(0);
+}
+assert(seenHanaFrames.join() === [0, 1, 2, 3, 0, 1, 2].map(frame => hanaFrames[frame]).join(), 'Hana must show a complete sequential four-pose loop, including the second passing pose');
+hanaScene.reconcileSprites([{ ...hanaSprite, x: 132 }]);
+hanaScene.updateSpriteMotion(16);
+assert(hanaImage.texture.key === hanaSprite.asset && hanaScene.strideDistance.get(hanaSprite.id) === 0, 'Completed Hana motion must settle to v2 idle and reset stride');
+hanaScene.reconcileSprites([{ ...hanaSprite, x: 140, asset: hanaFrames[0], frames: hanaFrames }]);
+hanaScene.updateSpriteMotion(210);
+hanaScene.reconcileSprites([{ ...hanaSprite, x: 140 }]);
+hanaScene.updateSpriteMotion(35);
+assert(hanaImage.texture.key === hanaSprite.asset, 'Stopping mid-interpolation must immediately remove Hana passing poses');
+hanaScene.updateSpriteMotion(35);
+assert(hanaImage.x === 140 && hanaImage.texture.key === hanaSprite.asset, 'Hana must finish a pending target and remain idle');
+const leftFrames = hanaFrames.map(asset => asset.replace('right', 'left'));
+hanaScene.reconcileSprites([{ ...hanaSprite, x: 132, asset: leftFrames[0], frames: leftFrames }]);
+hanaScene.updateSpriteMotion(35);
+assert(hanaImage.x === 139 && hanaImage.texture.key === leftFrames[0], 'Returning Hana must start with the left contact pose');
+
+const returnFrames = [hanaImage.texture.key];
+for (let sample = 0; sample < 7; sample++) {
+  hanaScene.updateSpriteMotion(35);
+  if (hanaImage.texture.key !== returnFrames.at(-1)) returnFrames.push(hanaImage.texture.key);
+}
+for (let waypoint = 2; waypoint <= 4; waypoint++) {
+  hanaScene.reconcileSprites([{ ...hanaSprite, x: 140 - waypoint * 8, asset: leftFrames[waypoint - 1], frames: leftFrames }]);
+  for (let sample = 0; sample < 8; sample++) {
+    hanaScene.updateSpriteMotion(35);
+    if (hanaImage.texture.key !== returnFrames.at(-1)) returnFrames.push(hanaImage.texture.key);
+  }
+}
+assert(returnFrames.join() === [0, 1, 2, 3, 0, 1, 2].map(frame => leftFrames[frame]).join(), 'Left-facing Hana must also loop all four poses in order by distance');
+
+const oldGaitScene = makeWalkScene();
+for (const [id, frames] of [['player', PLAYER_WALK_SPRITES.right], ['entity-rancherJun', NPC_WALK_SPRITES.jun.right]]) {
+  const image = oldGaitScene.add.image(0, 0, frames[0]);
+  const seen = [image.texture.key];
+  for (let phase = 0; phase < 4; phase++) {
+    oldGaitScene.advanceWalkFrame(id, image, frames, 5);
+    seen.push(image.texture.key);
+  }
+  assert(seen.join() === [0, 1, 2, 1, 0].map(frame => frames[frame]).join(), `${id} must retain its existing 0-1-2-1 walk cycle`);
+}
 
 // Image events may arrive after React unmount has destroyed the texture manager.
 const lateTextureScene = new sceneModule.WorldScene({});

@@ -1,5 +1,15 @@
 # Mossbell Farm Verification
 
+## 2026-09-07 Hana Keyposes
+
+- Hana's horizontal patrol now uses four hand-keyed contact/passing poses in each direction, with original v2 idle on stop. Her existing route, tick timing and logical positions are preserved.
+- Eight 48x64 sprites plus provenance manifest: `public/assets/hana-walk-v1/` (18,762 bytes total). Details and rebuild command: `docs/hana-walk-keyposes.md`.
+- `npm test`, `npm run lint`, `npm run build`, sprite matte check and `git diff --check`: pass. Build retains the existing chunk-size advisory.
+- Focused browser inspection: desktop 1440x900 and touch landscape 844x390 displayed all eight new textures, interpolated between quarter-tile waypoints and restored the original idle. DOM fallback also displayed all eight frames and idle. Zero console errors or warnings.
+- Existing browser lifecycle suite: 20 checks pass, including rotation, held-input release, dialogue/menu input blocking and touch layouts down to 568x256 and 480x320.
+- Local evidence: `.omx/state/hana-keyposes/browser-results.json`, directional sample logs, before/after GIF, actual-game GIF and desktop/mobile screenshots. Asset-only visual verdict: 90/100.
+- Physical phones and Safari remain untested. This pass changes Hana's left/right walk only; it is not a remaster of every character.
+
 ## 2026-08-30 First-Five-Minute Vertical Slice
 
 Current implementation tip: `b6b2bd3` on `codex/mossbell-playable-pass`.

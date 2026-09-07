@@ -268,6 +268,9 @@ main[data-app="mossbell-farm"] {
   align-items: end;
   transition: left .42s steps(3, end), top .42s steps(3, end);
 }
+.entity-farmerHana {
+  transition: left .28s linear, top .28s linear;
+}
 .entity-life-npc .generated-sprite {
   width: 48px;
   height: 64px;

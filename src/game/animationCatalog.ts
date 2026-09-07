@@ -28,7 +28,11 @@ export const PLAYER_ACTION_SPRITES = Object.fromEntries(
 
 export const NPC_WALK_SPRITES: Record<RemasterNpcId, Record<SpriteDirection, string[]>> = {
   lumi: directionalFrames(`${V2_NPC_ROOT}/lumi`),
-  hana: directionalFrames(`${V2_NPC_ROOT}/hana`),
+  hana: {
+    ...directionalFrames(`${V2_NPC_ROOT}/hana`),
+    right: [0, 1, 2, 3].map((frame) => `/assets/hana-walk-v1/right-${frame}.png`),
+    left: [0, 1, 2, 3].map((frame) => `/assets/hana-walk-v1/left-${frame}.png`),
+  },
   jun: directionalFrames(`${V2_NPC_ROOT}/jun`),
   sera: directionalFrames(`${V2_NPC_ROOT}/sera`),
   doyun: directionalFrames(`${V2_NPC_ROOT}/doyun`),
@@ -123,7 +127,10 @@ export const FARM_ACTION_EFFECTS = {
   harvest: '/assets/art-remaster-v2/runtime/effects/harvest.png',
 } as const;
 
-export function getNpcSprite(id: RemasterNpcId, direction: SpriteDirection, frame: number) {
+export function getNpcSprite(id: RemasterNpcId, direction: SpriteDirection, frame: number, moving = false) {
+  // Hana's new passing poses are walk-only; interior/festival/hold callers keep
+  // the existing centered v2 idle even when the facing is horizontal.
+  if (id === 'hana' && !moving) return `${V2_NPC_ROOT}/hana/${direction}-1.png`;
   const frames = NPC_WALK_SPRITES[id][direction];
   return frames[Math.abs(frame) % frames.length];
 }

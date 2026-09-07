@@ -61,6 +61,7 @@ type SpriteMotionTarget = {
   asset: string;
   walking: boolean;
   frames?: string[];
+  speedPxPerMs?: number;
 };
 
 const SPRITE_POSITION_EPSILON = 0.01;
@@ -379,7 +380,8 @@ export class WorldScene extends Phaser.Scene {
   private reconcileSprites(sprites: PhaserSpriteSnapshot[]) {
     const liveIds = new Set<string>();
     sprites.forEach((sprite) => {
-      const textureKey = getPhaserTextureKey(sprite.asset);
+      const orderedWalk = sprite.frames?.length === 4;
+      const textureKey = getPhaserTextureKey(orderedWalk ? sprite.frames![0] : sprite.asset);
       if (!this.textures.exists(textureKey)) return;
       liveIds.add(sprite.id);
 
@@ -391,7 +393,12 @@ export class WorldScene extends Phaser.Scene {
 
       const dimensionsChanged = Math.abs(image.displayWidth - sprite.width) > 0.01
         || Math.abs(image.displayHeight - sprite.height) > 0.01;
-      if (image.texture.key !== textureKey) image.setTexture(textureKey);
+      const previousTarget = this.spriteTargets.get(sprite.id);
+      const continuingOrderedWalk = orderedWalk && previousTarget?.walking
+        && previousTarget.frames?.[0] === sprite.frames?.[0];
+      if (orderedWalk && !continuingOrderedWalk) this.strideDistance.set(sprite.id, 0);
+      // React's time-based DOM pose must not interrupt a distance-based gait.
+      if (image.texture.key !== textureKey && !continuingOrderedWalk) image.setTexture(textureKey);
       image
         .setOrigin(sprite.originX ?? 0, sprite.originY ?? 0)
         .setDisplaySize(sprite.width, sprite.height)
@@ -408,7 +415,6 @@ export class WorldScene extends Phaser.Scene {
       // On the frame the player stops, React drops the walk frames but the sprite
       // still has its trailing tile to cover. Carry the frames over — but only
       // while the new asset is itself one of them, so an action pose still wins.
-      const previousTarget = this.spriteTargets.get(sprite.id);
       const previousFrames = previousTarget?.frames;
       // Keep the gait only while an already-started tile still has distance to
       // cover. Once it arrives, an idle/action snapshot must win immediately.
@@ -423,6 +429,12 @@ export class WorldScene extends Phaser.Scene {
         asset: sprite.asset,
         walking: Boolean(sprite.frames),
         frames,
+        // Unrelated snapshots must not restart an in-progress waypoint interval.
+        speedPxPerMs: sprite.moveDurationMs && sprite.moveDurationMs > 0
+          ? previousTarget?.x === sprite.x && previousTarget.y === sprite.y
+            ? previousTarget.speedPxPerMs
+            : distance / sprite.moveDurationMs
+          : undefined,
       });
     });
 
@@ -457,7 +469,7 @@ export class WorldScene extends Phaser.Scene {
       }
       // Constant walking speed; scale up smoothly when input jitter queues more
       // than one tile of pending distance so the sprite catches up without snapping.
-      const speed = BASE_SPRITE_SPEED_PX_PER_MS * Math.max(1, distance / PHASER_TILE_SIZE);
+      const speed = target.speedPxPerMs ?? BASE_SPRITE_SPEED_PX_PER_MS * Math.max(1, distance / PHASER_TILE_SIZE);
       const step = Math.min(distance, speed * Math.max(0, delta));
       const reachedTarget = distance - step < SPRITE_POSITION_EPSILON;
       if (reachedTarget) image.setPosition(target.x, target.y);
@@ -468,7 +480,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private settleSpriteMotion(id: string, image: Phaser.GameObjects.Image, target: SpriteMotionTarget) {
-    this.strideDistance.set(id, 0);
+    // Preserve an ordered gait across successive quarter-tile waypoints.
+    if (!target.walking || target.frames?.length !== 4) this.strideDistance.set(id, 0);
     if (target.walking) return;
     const assetKey = getPhaserTextureKey(target.asset);
     if (image.texture.key !== assetKey && this.textures.exists(assetKey)) {
@@ -481,7 +494,8 @@ export class WorldScene extends Phaser.Scene {
     if (!frames || frames.length < 2) return;
     const travelled = (this.strideDistance.get(id) ?? 0) + moved;
     this.strideDistance.set(id, travelled);
-    const cycleIndex = WALK_CYCLE[Math.floor(travelled / WALK_STRIDE_PX) % WALK_CYCLE.length];
+    const phase = Math.floor(travelled / WALK_STRIDE_PX);
+    const cycleIndex = frames.length === 4 ? phase % frames.length : WALK_CYCLE[phase % WALK_CYCLE.length];
     const frameKey = getPhaserTextureKey(frames[cycleIndex % frames.length]);
     if (image.texture.key !== frameKey && this.textures.exists(frameKey)) {
       image.setTexture(frameKey);

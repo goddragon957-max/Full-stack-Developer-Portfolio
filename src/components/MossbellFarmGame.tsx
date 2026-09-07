@@ -253,6 +253,7 @@ import {
   FARM_ACTION_EFFECTS,
   NPC_PORTRAITS,
   NPC_PHASE_FACING,
+  NPC_WALK_SPRITES,
   PLAYER_ACTION_SPRITES,
   PLAYER_WALK_SPRITES,
   RANCH_FENCE_SPRITES,
@@ -1442,9 +1443,11 @@ export function MossbellFarmGame() {
     const info = LIFE_NPC_INFO[id];
     const festivalIndex = id === 'farmer-hana' ? 1 : 2;
     const festivalPosition = FESTIVAL_NPC_POSITIONS[festivalIndex];
+    const route = VILLAGE_NPC_PATROLS[id][villageTime.phase];
     const position = activeFestival && currentRegion === 'farm-village'
       ? { ...festivalPosition, facing: 'down' as const, frame: NPC_IDLE_FRAME, moving: false }
-      : getNpcPatrolPose(VILLAGE_NPC_PATROLS[id][villageTime.phase], npcMotionTick);
+      : getNpcPatrolPose(route, npcMotionTick,
+        id === 'farmer-hana' && route.start.y === route.end.y ? [0, 1, 2, 3] : undefined);
     return {
       id: lifeNpcEntityIds[id],
       scene: 'outside',
@@ -1455,7 +1458,7 @@ export function MossbellFarmGame() {
       w: 1,
       h: 2,
       range: 1.8,
-      sprite: getNpcSprite(lifeNpcRemasterIds[id], position.facing, position.frame),
+      sprite: getNpcSprite(lifeNpcRemasterIds[id], position.facing, position.frame, position.moving),
       label: info.role,
       prompt: `${info.name}에게 오늘의 생활 이야기를 듣는다.`,
       journalTitle: info.journalTitle,
@@ -2074,7 +2077,15 @@ export function MossbellFarmGame() {
         return [{ id: `entity-${entity.id}`, asset, x: entity.x * TILE - 8, y: entity.y * TILE, width: 48, height: 64, depth: getEntityDepth(entity) }];
       }
       if (isLifeNpc) {
-        return [{ id: `entity-${entity.id}`, asset, x: entity.x * TILE - 8, y: entity.y * TILE, width: 48, height: 64, depth: getEntityDepth(entity) }];
+        const frames = entity.id === 'farmerHana' && entity.npcMotion === 'walking'
+          && (entity.npcFacing === 'left' || entity.npcFacing === 'right')
+          ? NPC_WALK_SPRITES.hana[entity.npcFacing] : undefined;
+        return [{
+          id: `entity-${entity.id}`, asset, x: entity.x * TILE - 8, y: entity.y * TILE,
+          width: 48, height: 64, depth: getEntityDepth(entity),
+          frames,
+          moveDurationMs: entity.id === 'farmerHana' ? NPC_PATROL_TICK_MS : undefined,
+        }];
       }
       const entitySpriteHeight = entity.id === 'mailbox' ? 48 : entity.h * TILE;
       return [{

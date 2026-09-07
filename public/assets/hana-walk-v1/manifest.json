@@ -1,0 +1,75 @@
+{
+  "method": "hand-keyed integer-pixel sleeve and boot edits from approved Hana v2 sprites",
+  "canvas": [
+    48,
+    64
+  ],
+  "groundY": 62,
+  "cycle": [
+    "contact-a",
+    "passing-a",
+    "contact-b",
+    "passing-b"
+  ],
+  "idle": "/assets/art-remaster-v2/runtime/npcs/hana/{direction}-1.png",
+  "sources": [
+    {
+      "path": "assets/art-remaster-v2/runtime/npcs/hana/right-0.png",
+      "sha256": "e49e5f5b6b76cf9450f27209dcaa1a51aaa9d375a3523a9cea83413dad4a1446"
+    },
+    {
+      "path": "assets/art-remaster-v2/runtime/npcs/hana/right-1.png",
+      "sha256": "0f3ac9b174783730d27911157464a693ae2d371a39eaa09456310b63145c9896"
+    },
+    {
+      "path": "assets/art-remaster-v2/runtime/npcs/hana/right-2.png",
+      "sha256": "5679d0c9e063cca9acb31e4d14b8508de03df33b31de814ebdfda234bf9059a4"
+    },
+    {
+      "path": "assets/art-remaster-v2/runtime/npcs/hana/left-0.png",
+      "sha256": "5d176f6b9659c7a552c7be2d2d54b1a21e89acba41f785fd60d11f7302f40e68"
+    },
+    {
+      "path": "assets/art-remaster-v2/runtime/npcs/hana/left-1.png",
+      "sha256": "d8a44a2d418113178749dd40276060b576b70f17dcfed4feaf126da65f22551c"
+    },
+    {
+      "path": "assets/art-remaster-v2/runtime/npcs/hana/left-2.png",
+      "sha256": "6974e139bf844d05b1106617c53692ee1c819064b4fa1e7ea0b6f2aa1b530802"
+    }
+  ],
+  "assets": [
+    {
+      "path": "right-0.png",
+      "sha256": "8aa32db5b80685826174c202641503a19426ba5c2e5023fbed2d880880fdce12"
+    },
+    {
+      "path": "right-1.png",
+      "sha256": "b0005a8330d0b91b80e2205cbb6ea9c9ea9fe762c885de19b9f768cd5d8a933f"
+    },
+    {
+      "path": "right-2.png",
+      "sha256": "3cc15955cf66a6db40041814afa3f9dd1c0a8f13cc2fac94722c84d73a3e69ff"
+    },
+    {
+      "path": "right-3.png",
+      "sha256": "9874be03749010d41f164bf6f62723aa97f08cd8eddc224775b25aa823cb5ec9"
+    },
+    {
+      "path": "left-0.png",
+      "sha256": "9e65098145239d005e972a68a0ba6cbc693072c4127d85c88bcc54c5a17483b6"
+    },
+    {
+      "path": "left-1.png",
+      "sha256": "c7e231bcee78117bea0ab768e485acec9ffba4823ef14b26a260f83f150bd049"
+    },
+    {
+      "path": "left-2.png",
+      "sha256": "7808789e069a3361615e7f9b7ad81643b98ff70c71900eaaab6e1319119b913e"
+    },
+    {
+      "path": "left-3.png",
+      "sha256": "4dead2d7006129532b6aae383893d80b2ab58d603be12ac65ba0d3458b1e65c9"
+    }
+  ]
+}

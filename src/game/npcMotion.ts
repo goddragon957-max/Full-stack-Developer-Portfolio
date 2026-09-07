@@ -44,7 +44,11 @@ function interpolate(from: NpcPatrolPoint, to: NpcPatrolPoint, progress: number)
   };
 }
 
-export function getNpcPatrolPose(route: NpcPatrolRoute, tick: number): NpcPatrolPose {
+export function getNpcPatrolPose(
+  route: NpcPatrolRoute,
+  tick: number,
+  walkCycle: readonly [number, number, number, number] = WALK_FRAMES,
+): NpcPatrolPose {
   const phase = normalizeTick(tick + (route.tickOffset ?? 0));
   if (phase < HOLD_TICKS) {
     return { ...route.start, facing: route.idleFacing, frame: NPC_IDLE_FRAME, moving: false };
@@ -56,7 +60,7 @@ export function getNpcPatrolPose(route: NpcPatrolRoute, tick: number): NpcPatrol
     return {
       ...point,
       facing: getTravelFacing(route.start, route.end),
-      frame: WALK_FRAMES[travelTick],
+      frame: walkCycle[travelTick],
       moving: true,
     };
   }
@@ -70,7 +74,7 @@ export function getNpcPatrolPose(route: NpcPatrolRoute, tick: number): NpcPatrol
   return {
     ...point,
     facing: getTravelFacing(route.end, route.start),
-    frame: WALK_FRAMES[travelTick],
+    frame: walkCycle[travelTick],
     moving: true,
   };
 }
