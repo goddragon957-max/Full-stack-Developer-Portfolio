@@ -3231,7 +3231,12 @@ export function MossbellFarmGame() {
     pressedDirectionsRef.current = [];
     const info = INTERIOR_INFO[activeInterior];
     const returnRegion: RegionId = 'farm-village';
-    const outsideReturn = getSafeRegionPosition(returnRegion, lastOutdoorRef.current.position);
+    // Older saves may remember the barn's former forest-side entrance.
+    const barn = VILLAGE_BUILDING_LAYOUT.barn;
+    const returnPosition = activeInterior === 'barn'
+      ? { x: barn.x + Math.floor(barn.w / 2), y: barn.y + barn.h, facing: 'down' as const }
+      : lastOutdoorRef.current.position;
+    const outsideReturn = getSafeRegionPosition(returnRegion, returnPosition);
     const current = openWorldStateRef.current;
     const nextWorldState: OpenWorldState = {
       ...current,
@@ -4442,6 +4447,7 @@ export function MossbellFarmGame() {
         // (never shorter, or the sprite lands early and stands still between
         // tiles) and matched to the Phaser follower's lag so both feel the same.
         '--player-step-duration': `${(MOVE_INTERVAL_MS * PLAYER_STEP_GLIDE_LAG).toFixed(0)}ms`,
+        '--npc-step-duration': `${NPC_PATROL_TICK_MS}ms`,
         '--inventory-content-width': `${inventoryContentWidth.toFixed(2)}px`,
         '--mobile-controls-height': `${getMobileControlsHeight(viewport)}px`,
       } as CSSProperties}

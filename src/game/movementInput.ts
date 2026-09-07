@@ -6,7 +6,7 @@ export type HeldMovementKey = {
 };
 
 // A shared cadence keeps DOM and Phaser movement visually and logically aligned.
-export const MOVE_INTERVAL_MS = 140;
+export const MOVE_INTERVAL_MS = 170;
 
 export function shouldUseNativeKeyboard(code: string, target: { tagName?: string; isContentEditable?: boolean } | null): boolean {
   const tag = target?.tagName?.toUpperCase();

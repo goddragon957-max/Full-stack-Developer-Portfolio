@@ -64,7 +64,7 @@ Mossbell Farm is a game-first cozy farming RPG. The first screen is the playable
 - `src/game/storySystem.ts`: action-gated chapters, seasonal seals, story destinations, dialogue, cutscenes, save migration, and ending rewards
 - `src/game/interactionTarget.ts`: facing-first selection within existing entity ranges
 - `src/game/questGuide.ts`: one state-derived first-quest instruction and destination for HUD, map, and world marker
-- `src/components/game/TouchControls.tsx`: pointer lifecycle and held movement using the existing 140ms cadence
+- `src/components/game/TouchControls.tsx`: pointer lifecycle and held movement using the shared 170ms cadence
 - `src/game/phaser/cameraController.ts`: desktop fit versus readable touch follow camera, without owning player movement
 
 ## Constraints

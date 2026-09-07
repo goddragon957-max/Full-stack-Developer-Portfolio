@@ -135,7 +135,7 @@ export const INTERIOR_INFO: Record<InteriorId, InteriorInfo> = {
     shortLabel: 'BARN',
     mapAsset: '/assets/art-remaster-v1/maps/barn-interior.png',
     entry: { x: 11, y: 13, facing: 'up' },
-    outsideReturn: { x: 8, y: 20, facing: 'left' },
+    outsideReturn: { x: 8, y: 13, facing: 'down' },
     interactions: [
       exitDoor(),
       { id: 'barnStalls', kind: 'inspect', name: 'Animal Stalls', label: 'STALLS', prompt: '밤이면 닭과 소가 편히 쉬는 깨끗한 우리다.', dialogue: ['짚이 새로 깔려 있고 물통도 가득 차 있다.'], x: 5, y: 2, w: 14, h: 5, range: 2.8, solid: true },

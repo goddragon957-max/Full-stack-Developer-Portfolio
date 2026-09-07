@@ -31,8 +31,7 @@ import {
 // Measured by simulating this follower against jittered snapshot arrivals
 // (60fps, one target per interval): at lag 1.0 the sprite is idle 2.8% of frames
 // with +-25ms of jitter and 5.9% at +-60ms; at 1.25 it is 0% across all of them.
-// The cost is small because the catch-up term already dominates the trail —
-// worst-case lag goes 20px -> 28px, i.e. ~177ms -> ~244ms behind the logical tile.
+// The catch-up term bounds the trail as the shared movement cadence changes.
 // Removing that trail entirely needs continuous pixel movement, not a bigger lag.
 const SPRITE_FOLLOW_LAG = 1.25;
 const BASE_SPRITE_SPEED_PX_PER_MS = PHASER_TILE_SIZE / (MOVE_INTERVAL_MS * SPRITE_FOLLOW_LAG);
@@ -41,7 +40,10 @@ const BASE_SPRITE_SPEED_PX_PER_MS = PHASER_TILE_SIZE / (MOVE_INTERVAL_MS * SPRIT
 const MAX_INTERPOLATED_DISTANCE = 40;
 // Walk-cycle animation: advance one frame per STRIDE_PX travelled, looping
 // 0-1-2-1 so the passing pose is hit on both the out and return strides.
-const WALK_STRIDE_PX = 5;
+const WALK_STRIDE_PX = 10;
+const NPC_WALK_STRIDE_PX = 5;
+// Four ordered NPC poses cover one complete 32px patrol leg.
+const ORDERED_NPC_WALK_STRIDE_PX = 8;
 const WALK_CYCLE = [0, 1, 2, 1];
 const DIRECTION_BY_CODE: Record<string, PhaserDirection | undefined> = {
   ArrowUp: 'up',
@@ -57,6 +59,7 @@ const DIRECTION_BY_CODE: Record<string, PhaserDirection | undefined> = {
 type SpriteMotionTarget = {
   x: number;
   y: number;
+  depth: number;
   smooth: boolean;
   asset: string;
   walking: boolean;
@@ -425,6 +428,7 @@ export class WorldScene extends Phaser.Scene {
       this.spriteTargets.set(sprite.id, {
         x: sprite.x,
         y: sprite.y,
+        depth: sprite.depth,
         smooth,
         asset: sprite.asset,
         walking: Boolean(sprite.frames),
@@ -436,6 +440,8 @@ export class WorldScene extends Phaser.Scene {
             : distance / sprite.moveDurationMs
           : undefined,
       });
+      // Keep occlusion at the visible feet, not the still-pending logical tile.
+      image.setDepth(sprite.depth + (image.y - sprite.y) * 10 / PHASER_TILE_SIZE);
     });
 
     this.spriteObjects.forEach((image, id) => {
@@ -474,12 +480,14 @@ export class WorldScene extends Phaser.Scene {
       const reachedTarget = distance - step < SPRITE_POSITION_EPSILON;
       if (reachedTarget) image.setPosition(target.x, target.y);
       else image.setPosition(image.x + (dx / distance) * step, image.y + (dy / distance) * step);
+      image.setDepth(target.depth + (image.y - target.y) * 10 / PHASER_TILE_SIZE);
       this.advanceWalkFrame(id, image, target.frames, step);
       if (reachedTarget && !target.walking) this.settleSpriteMotion(id, image, target);
     });
   }
 
   private settleSpriteMotion(id: string, image: Phaser.GameObjects.Image, target: SpriteMotionTarget) {
+    image.setDepth(target.depth);
     // Preserve an ordered gait across successive quarter-tile waypoints.
     if (!target.walking || target.frames?.length !== 4) this.strideDistance.set(id, 0);
     if (target.walking) return;
@@ -494,7 +502,9 @@ export class WorldScene extends Phaser.Scene {
     if (!frames || frames.length < 2) return;
     const travelled = (this.strideDistance.get(id) ?? 0) + moved;
     this.strideDistance.set(id, travelled);
-    const phase = Math.floor(travelled / WALK_STRIDE_PX);
+    const stride = id === 'player' ? WALK_STRIDE_PX
+      : frames.length === 4 ? ORDERED_NPC_WALK_STRIDE_PX : NPC_WALK_STRIDE_PX;
+    const phase = Math.floor(travelled / stride);
     const cycleIndex = frames.length === 4 ? phase % frames.length : WALK_CYCLE[phase % WALK_CYCLE.length];
     const frameKey = getPhaserTextureKey(frames[cycleIndex % frames.length]);
     if (image.texture.key !== frameKey && this.textures.exists(frameKey)) {

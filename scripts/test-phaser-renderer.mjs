@@ -226,19 +226,42 @@ for (const canvasHeight of [652, 576, 844]) {
 }
 
 const motionScene = new sceneModule.WorldScene({});
+const movementIntents = [];
+const inputScene = new sceneModule.WorldScene({ emitInputIntent: (intent) => movementIntents.push(intent) });
+inputScene.snapshot = { inputEnabled: true };
+inputScene.cameras = { main: {} };
+inputScene.time = { now: 1000 };
+inputScene.handleKeyDown({ code: 'ArrowRight', repeat: false, preventDefault() {} });
+assert(movementIntents.length === 1 && movementIntents[0].direction === 'right', 'The first key press must move immediately');
+inputScene.update(1140, 0);
+inputScene.update(1169, 0);
+assert(movementIntents.length === 1, 'A held player must wait the full calmer interval before repeating');
+inputScene.update(1170, 0);
+assert(movementIntents.length === 2 && movementIntents[1].direction === 'right', 'Held movement must repeat at 170ms');
+inputScene.time.now = 1171;
+inputScene.handleKeyDown({ code: 'ArrowDown', repeat: false, preventDefault() {} });
+assert(movementIntents.length === 3 && movementIntents[2].direction === 'down', 'Turning must still respond immediately between held steps');
+inputScene.time.now = 1172;
+inputScene.handleKeyUp({ code: 'ArrowDown' });
+assert(movementIntents.length === 4 && movementIntents[3].direction === 'right', 'Releasing a turn must immediately resume the held fallback');
+inputScene.handleKeyUp({ code: 'ArrowRight' });
+inputScene.update(2000, 0);
+assert(movementIntents.length === 5 && movementIntents[4].type === 'stop-moving', 'Final release must stop movement without a queued extra step');
+
 motionScene.cameras = { main: { worldView: { x: 500, y: 0, width: 390, height: 704 } } };
 function makeMotionImage() {
   return {
     x: 100, y: 100, texture: { key: 'idle' },
     getBounds() { return { x: this.x, y: this.y, width: 32, height: 32 }; },
     setPosition(x, y) { this.x = x; this.y = y; },
+    setDepth(depth) { this.depth = depth; },
   };
 }
 const playerImage = makeMotionImage();
 const npcImage = makeMotionImage();
 for (const [id, image] of [['player', playerImage], ['entity-npc', npcImage]]) {
   motionScene.spriteObjects.set(id, image);
-  motionScene.spriteTargets.set(id, { x: 560, y: 100, smooth: true, asset: 'idle', walking: false });
+  motionScene.spriteTargets.set(id, { x: 560, y: 100, depth: 100, smooth: true, asset: 'idle', walking: false });
 }
 motionScene.updateSpriteMotion(16);
 assert(playerImage.x > 100 && playerImage.x < 560, 'An offscreen player must keep interpolating toward the target without snapping');
@@ -280,11 +303,26 @@ function makeWalkScene() {
       setDisplaySize(displayWidth, displayHeight) { Object.assign(this, { displayWidth, displayHeight }); return this; },
       getBounds() { return { x: this.x, y: this.y, width: 48, height: 64 }; },
       setName() { return this; }, setOrigin() { return this; },
-      setDepth() { return this; }, setAlpha() { return this; }, setVisible() { return this; },
+      setDepth(depth) { this.depth = depth; return this; }, setAlpha() { return this; }, setVisible() { return this; },
     };
   } };
   return scene;
 }
+const depthScene = makeWalkScene();
+const depthSprite = { id:'player', asset:'idle', x:100, y:100, width:48, height:64, depth:100, moveDurationMs:280 };
+depthScene.reconcileSprites([depthSprite]);
+const depthImage = depthScene.spriteObjects.get('player');
+depthScene.reconcileSprites([{...depthSprite,y:132,depth:110}]);
+assert(depthImage.depth === 100, 'A future tile snapshot must not pull a still-behind character in front of a building');
+depthScene.updateSpriteMotion(140);
+assert(depthImage.y === 116 && depthImage.depth === 105, 'Depth must follow the rendered feet halfway across the tile');
+depthScene.updateSpriteMotion(140);
+assert(depthImage.y === 132 && depthImage.depth === 110, 'Arrival must match the logical foot depth');
+depthScene.reconcileSprites([depthSprite]);
+assert(depthImage.depth === 110, 'Northward movement must not jump behind a building before the sprite moves');
+depthScene.updateSpriteMotion(280);
+assert(depthImage.y === 100 && depthImage.depth === 100, 'Northward arrival must restore the correct depth');
+
 const hanaScene = makeWalkScene();
 const hanaSprite = { id: 'entity-farmerHana', asset: getNpcSprite('hana', 'right', 1, false), x: 100, y: 100, width: 48, height: 64, depth: 100, moveDurationMs: NPC_PATROL_TICK_MS };
 hanaScene.reconcileSprites([hanaSprite]);
@@ -305,46 +343,51 @@ for (let waypoint = 1; waypoint <= 4; waypoint++) {
   }
   hanaScene.updateSpriteMotion(0);
 }
-assert(seenHanaFrames.join() === [0, 1, 2, 3, 0, 1, 2].map(frame => hanaFrames[frame]).join(), 'Hana must show a complete sequential four-pose loop, including the second passing pose');
+assert(seenHanaFrames.join() === [0, 1, 2, 3, 0].map(frame => hanaFrames[frame]).join(), 'Hana must complete exactly one ordered four-pose loop per 32px patrol leg');
 hanaScene.reconcileSprites([{ ...hanaSprite, x: 132 }]);
 hanaScene.updateSpriteMotion(16);
 assert(hanaImage.texture.key === hanaSprite.asset && hanaScene.strideDistance.get(hanaSprite.id) === 0, 'Completed Hana motion must settle to v2 idle and reset stride');
 hanaScene.reconcileSprites([{ ...hanaSprite, x: 140, asset: hanaFrames[0], frames: hanaFrames }]);
-hanaScene.updateSpriteMotion(210);
+hanaScene.updateSpriteMotion(NPC_PATROL_TICK_MS * 3 / 4);
 hanaScene.reconcileSprites([{ ...hanaSprite, x: 140 }]);
-hanaScene.updateSpriteMotion(35);
+hanaScene.updateSpriteMotion(NPC_PATROL_TICK_MS / 8);
 assert(hanaImage.texture.key === hanaSprite.asset, 'Stopping mid-interpolation must immediately remove Hana passing poses');
-hanaScene.updateSpriteMotion(35);
+hanaScene.updateSpriteMotion(NPC_PATROL_TICK_MS / 8);
 assert(hanaImage.x === 140 && hanaImage.texture.key === hanaSprite.asset, 'Hana must finish a pending target and remain idle');
 const leftFrames = hanaFrames.map(asset => asset.replace('right', 'left'));
 hanaScene.reconcileSprites([{ ...hanaSprite, x: 132, asset: leftFrames[0], frames: leftFrames }]);
-hanaScene.updateSpriteMotion(35);
+hanaScene.updateSpriteMotion(NPC_PATROL_TICK_MS / 8);
 assert(hanaImage.x === 139 && hanaImage.texture.key === leftFrames[0], 'Returning Hana must start with the left contact pose');
 
 const returnFrames = [hanaImage.texture.key];
 for (let sample = 0; sample < 7; sample++) {
-  hanaScene.updateSpriteMotion(35);
+  hanaScene.updateSpriteMotion(NPC_PATROL_TICK_MS / 8);
   if (hanaImage.texture.key !== returnFrames.at(-1)) returnFrames.push(hanaImage.texture.key);
 }
 for (let waypoint = 2; waypoint <= 4; waypoint++) {
   hanaScene.reconcileSprites([{ ...hanaSprite, x: 140 - waypoint * 8, asset: leftFrames[waypoint - 1], frames: leftFrames }]);
   for (let sample = 0; sample < 8; sample++) {
-    hanaScene.updateSpriteMotion(35);
+    hanaScene.updateSpriteMotion(NPC_PATROL_TICK_MS / 8);
     if (hanaImage.texture.key !== returnFrames.at(-1)) returnFrames.push(hanaImage.texture.key);
   }
 }
-assert(returnFrames.join() === [0, 1, 2, 3, 0, 1, 2].map(frame => leftFrames[frame]).join(), 'Left-facing Hana must also loop all four poses in order by distance');
+assert(returnFrames.join() === [0, 1, 2, 3, 0].map(frame => leftFrames[frame]).join(), 'Left-facing Hana must also complete exactly one four-pose loop per 32px patrol leg');
 
-const oldGaitScene = makeWalkScene();
-for (const [id, frames] of [['player', PLAYER_WALK_SPRITES.right], ['entity-rancherJun', NPC_WALK_SPRITES.jun.right]]) {
-  const image = oldGaitScene.add.image(0, 0, frames[0]);
+const gaitScene = makeWalkScene();
+for (const [id, frames, stride] of [['player', PLAYER_WALK_SPRITES.right, 10], ['entity-rancherJun', NPC_WALK_SPRITES.jun.right, 5]]) {
+  const image = gaitScene.add.image(0, 0, frames[0]);
   const seen = [image.texture.key];
   for (let phase = 0; phase < 4; phase++) {
-    oldGaitScene.advanceWalkFrame(id, image, frames, 5);
+    gaitScene.advanceWalkFrame(id, image, frames, stride - 1);
+    assert(image.texture.key === seen.at(-1), `${id} must hold each pose until its full ${stride}px stride is covered`);
+    gaitScene.advanceWalkFrame(id, image, frames, 1);
     seen.push(image.texture.key);
   }
   assert(seen.join() === [0, 1, 2, 1, 0].map(frame => frames[frame]).join(), `${id} must retain its existing 0-1-2-1 walk cycle`);
 }
+
+assert(component.includes("'--npc-step-duration': `${NPC_PATROL_TICK_MS}ms`"), 'DOM NPC movement duration must come from the shared patrol cadence');
+assert(/\.entity-farmerHana\s*\{[^}]*left var\(--npc-step-duration, 280ms\) linear, top var\(--npc-step-duration, 280ms\) linear/.test(styles), 'Hana DOM interpolation must span the shared patrol interval');
 
 // Image events may arrive after React unmount has destroyed the texture manager.
 const lateTextureScene = new sceneModule.WorldScene({});

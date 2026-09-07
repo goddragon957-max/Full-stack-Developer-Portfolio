@@ -126,8 +126,8 @@ main[data-app="mossbell-farm"] {
   /* Camera scroll shares the player's glide duration; a shorter one parked the
      whole scene between tiles alongside the sprite. */
   transition:
-    left var(--player-step-duration, 175ms) linear,
-    top var(--player-step-duration, 175ms) linear;
+    left var(--player-step-duration, 213ms) linear,
+    top var(--player-step-duration, 213ms) linear;
 }
 .world-map-image {
   position: absolute;
@@ -266,10 +266,10 @@ main[data-app="mossbell-farm"] {
 }
 .entity-life-npc {
   align-items: end;
-  transition: left .42s steps(3, end), top .42s steps(3, end);
+  transition: left var(--npc-step-duration, 280ms) steps(3, end), top var(--npc-step-duration, 280ms) steps(3, end);
 }
 .entity-farmerHana {
-  transition: left .28s linear, top .28s linear;
+  transition: left var(--npc-step-duration, 280ms) linear, top var(--npc-step-duration, 280ms) linear;
 }
 .entity-life-npc .generated-sprite {
   width: 48px;
@@ -714,8 +714,8 @@ main[data-app="mossbell-farm"] {
   /* Camera scroll shares the player's glide duration; a shorter one parked the
      whole scene between tiles alongside the sprite. */
   transition:
-    left var(--player-step-duration, 175ms) linear,
-    top var(--player-step-duration, 175ms) linear;
+    left var(--player-step-duration, 213ms) linear,
+    top var(--player-step-duration, 213ms) linear;
   pointer-events: none;
 }
 .forage-action-hint {
@@ -989,8 +989,8 @@ main[data-app="mossbell-farm"] {
      root). A fixed 85ms glide against a 140ms step left the sprite parked for
      55ms between every tile. */
   transition:
-    left var(--player-step-duration, 175ms) linear,
-    top var(--player-step-duration, 175ms) linear;
+    left var(--player-step-duration, 213ms) linear,
+    top var(--player-step-duration, 213ms) linear;
 }
 .interior-actor {
   background: transparent;
@@ -1024,8 +1024,8 @@ main[data-app="mossbell-farm"] {
   translate: -24px -24px;
   object-position: center;
   transition:
-    left var(--player-step-duration, 175ms) linear,
-    top var(--player-step-duration, 175ms) linear;
+    left var(--player-step-duration, 213ms) linear,
+    top var(--player-step-duration, 213ms) linear;
 }
 .interior-world .player-sprite {
   width: 48px;

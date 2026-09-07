@@ -40,6 +40,7 @@ const cavern = gameModule('src/game/mineCavern.ts');
 const fishing = gameModule('src/game/fishingLoop.ts');
 const sea = gameModule('src/game/seaRoute.ts');
 const hunting = gameModule('src/game/huntingLoop.ts');
+const { MOVE_INTERVAL_MS } = gameModule('src/game/movementInput.ts');
 const directions = { up: [0, -1, 'w'], down: [0, 1, 's'], left: [-1, 0, 'a'], right: [1, 0, 'd'] };
 
 async function check(name, operation) {
@@ -79,7 +80,7 @@ async function move(page, mobile, direction) {
   activity.moves++;
   if (mobile) await tap(page, `.touch-pad [data-direction="${direction}"]`);
   else await page.keyboard.press(directions[direction][2]);
-  await page.waitForTimeout(150);
+  await page.waitForTimeout(MOVE_INTERVAL_MS + 30);
 }
 async function assertTouchTargets(page, width, height) {
   const boxes = await page.locator('.touch-directions button, .touch-action, .mobile-tool-strip button, .mobile-inventory-toggle, .gear-button, .mobile-quest-guide').evaluateAll(elements => elements.filter(element => {
@@ -321,7 +322,7 @@ async function firstQuest(mobile) {
     assert.equal((await read(page)).harvestCount, '3');
     await checkpoint(page, `${mode}-three-harvests`);
 
-    await walk(page, mobile, 5, 18); await move(page, mobile, 'left'); await enterRoom(page, mobile, 'barn');
+    await walk(page, mobile, 8, 13); await move(page, mobile, 'up'); await enterRoom(page, mobile, 'barn');
     assert.equal((await read(page)).currentInterior, 'barn');
     assert.equal((await read(page)).questStage, 'return-to-board');
     assert.equal(await page.locator('.gear-button').isVisible(), false, 'Dialogue focus must hide settings');
@@ -371,6 +372,17 @@ async function firstQuest(mobile) {
     await leaveRoom(page, mobile);
 
     await walk(page, mobile, 6, 15);
+    if (process.argv.includes('--village-only')) {
+      await walk(page, mobile, 3, 14); await move(page, mobile, 'up');
+      await enterRoom(page, mobile, 'jun-cottage');
+      await leaveRoom(page, mobile);
+      assert.equal((await read(page)).playerX, '3');
+      assert.equal((await read(page)).playerY, '14');
+      await checkpoint(page, `${mode}-village-layout-clear`);
+      await page.screenshot({path:`${output}/${mode}-village-layout-clear.png`});
+      completed = true;
+      return;
+    }
     assert.equal((await read(page)).nearbyObject, 'chicken-1');
     await action(page, mobile); await dismissDialogue(page, mobile); await action(page, mobile);
     await checkpoint(page, `${mode}-animal-fed-and-petted`);
@@ -646,13 +658,13 @@ try {
     assert(box);
     const cdp = await mobile.context.newCDPSession(mobile.page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
-    await mobile.page.waitForTimeout(610);
+    await mobile.page.waitForTimeout(MOVE_INTERVAL_MS * 3 + 50);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await mobile.page.waitForTimeout(240);
+    await mobile.page.waitForTimeout(MOVE_INTERVAL_MS + 30);
     const after = await read(mobile.page);
     assert(Number(after.playerX) - Number(before.playerX) >= 3, 'A held direction only performs one step');
     const stoppedX = after.playerX;
-    await mobile.page.waitForTimeout(300);
+    await mobile.page.waitForTimeout(MOVE_INTERVAL_MS + 90);
     assert.equal((await read(mobile.page)).playerX, stoppedX, 'Touch movement continued after release');
     await cdp.detach();
   });
@@ -660,7 +672,7 @@ try {
     const before = await read(mobile.page);
     await mobile.page.locator('.touch-directions [data-direction="right"]').focus();
     await mobile.page.keyboard.press('Space');
-    await mobile.page.waitForTimeout(240);
+    await mobile.page.waitForTimeout(MOVE_INTERVAL_MS + 30);
     const after = await read(mobile.page);
     assert.equal(after.currentScene, before.currentScene);
     assert.equal(Number(after.playerX), Number(before.playerX) + 1);
@@ -689,7 +701,7 @@ try {
       await mobile.page.setViewportSize({ width: 390, height: 844 });
       await mobile.page.waitForTimeout(180);
       const stopped = await read(mobile.page);
-      await mobile.page.waitForTimeout(320);
+      await mobile.page.waitForTimeout(MOVE_INTERVAL_MS + 110);
       const after = await read(mobile.page);
       assert.equal(after.playerX, stopped.playerX);
       assert.equal(after.playerY, stopped.playerY);

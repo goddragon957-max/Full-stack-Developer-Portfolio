@@ -45,4 +45,13 @@ assert(!isMoveStepDue(MOVE_INTERVAL_MS - 1, 0), 'The next tile must not be emitt
 assert(isMoveStepDue(MOVE_INTERVAL_MS, 0), 'A held key must emit the next tile exactly at the movement cadence.');
 assert(isMoveStepDue(MOVE_INTERVAL_MS * 2, MOVE_INTERVAL_MS), 'Held movement must continue at a stable one-tile cadence.');
 
+const heldStepTimes = [];
+let lastMoveAt = 0; // The initial key press has already moved immediately.
+for (let time = 1; time <= 1050; time++) {
+  if (!isMoveStepDue(time, lastMoveAt)) continue;
+  heldStepTimes.push(time);
+  lastMoveAt = time;
+}
+assert.deepEqual(heldStepTimes, [170, 340, 510, 680, 850, 1020], 'Held walking must use the responsive 170ms middle cadence after the immediate first step.');
+
 console.log('movement input test passed: stable held cadence, latest-key priority, no diagonal intent, and fallback release');

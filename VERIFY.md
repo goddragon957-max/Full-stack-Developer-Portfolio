@@ -1,5 +1,15 @@
 # Mossbell Farm Verification
 
+## 2026-09-07 Original Background and Overlap Fix
+
+- All public image assets and seasonal background routes match the approved pre-recolor version. Intro and pixel-art style are unchanged.
+- Barn relocated out of the painted forest, shop resized with its original aspect and door baseline, and shipping box moved off Jun's door. Keeper/Jun patrols clear props/fences/water; all 192 phase/tick poses are checked without overlap exceptions.
+- Phaser occlusion now follows rendered feet during interpolation. Player cadence is170ms (between140ms and rejected210ms), NPC cadence remains280ms.
+- `npm test`, lint/typecheck, build and diff checks pass; the existing Vite chunk-size advisory remains.
+- `node scripts/test-browser-playability.mjs --full --village-only`: **22 passed**, zero errors/warnings/request failures. Desktop1440x900:176 moves/68 interactions; touch844x390:175 moves/69 interactions. Covers first quest, three harvests, new barn entry/exit, Jun's cleared door, shipment/rest and save restoration, plus existing lifecycle/rotation controls.
+- Latest report: `2026-09-07T07:40:50.411Z`, `.omx/state/playability-v2/playtest-results.json`. Screenshot/log evidence: `.omx/state/village-layout-fix/`.
+- This scoped browser pass does not cover the later full-world tour, physical phones or Safari. Details: `docs/village-overlap-fix.md`.
+
 ## 2026-09-07 Hana Keyposes
 
 - Hana's horizontal patrol now uses four hand-keyed contact/passing poses in each direction, with original v2 idle on stop. Her existing route, tick timing and logical positions are preserved.

@@ -122,7 +122,8 @@ for (const [region, position, direction, expectedId] of visualGateChecks) {
 
 assert(world.REGION_TRANSITION_SWAP_MS >= 300 && world.REGION_TRANSITION_SWAP_MS <= 500, 'Region map swap must wait for a 300-500ms pixel fade');
 assert(typeof world.isFarmVillageTillableTerrain === 'function', 'Farm village needs a semantic tillable-terrain guard');
-assert(world.isFarmVillageTillableTerrain(6, 10), 'Open village grass outside the old field must be tillable');
+assert(world.isFarmVillageTillableTerrain(6, 18), 'Open village grass outside the old field must be tillable');
+assert(!world.isFarmVillageTillableTerrain(6, 10), 'The relocated barn footprint must not be tillable');
 assert(!world.isFarmVillageTillableTerrain(12, 8), 'The main village road must not be tillable');
 assert(!world.isFarmVillageTillableTerrain(3, 3), 'Building footprints must not be tillable');
 assert(!world.isFarmVillageTillableTerrain(31, 8), 'The closed east edge must not be tillable');
@@ -438,7 +439,8 @@ for (const animalId of villageLife.ANIMAL_IDS) {
 // To update: confirm the new blocked set is intended, then paste the hash the
 // failure prints.
 // 2026-08-28: 17 painted forest path cells, including the lower bridge, restored.
-const COLLISION_FINGERPRINT = '0a436472e91c4da970f7801e30dd3183660150283997180ac3888bce394c62b0';
+// Barn moved into clear pasture; shop narrowed without changing its door baseline.
+const COLLISION_FINGERPRINT = 'b6d5059a6b2e43ce7b695e8e95f578590673924e636107a214c9d26bf46454a0';
 const fingerprintLines = [];
 for (const region of world.REGION_IDS) {
   for (let y = 0; y < world.WORLD_HEIGHT; y += 1) {
