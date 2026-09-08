@@ -9,8 +9,7 @@ import {
   REGION_COLLISION_RECTS,
   REGION_EXITS,
   REGION_IDS,
-  WORLD_HEIGHT,
-  WORLD_WIDTH,
+  getRegionWorldSize,
   type RegionExit,
   type RegionId,
   type WorldPosition,
@@ -69,6 +68,7 @@ const REGION_INTERACTION_IDS: Record<RegionId, PhaserRegionInteractionId[]> = {
 };
 
 function createRegionDefinition(id: RegionId): PhaserWorldRegionDefinition {
+  const { width, height } = getRegionWorldSize(id);
   const openWorldNpcIds = (Object.keys(OPEN_WORLD_NPC_INFO) as OpenWorldNpcId[])
     .filter((npcId) => OPEN_WORLD_NPC_INFO[npcId].region === id);
   const npcIds = [...new Set([...REGION_NPC_IDS[id], ...openWorldNpcIds])];
@@ -78,8 +78,8 @@ function createRegionDefinition(id: RegionId): PhaserWorldRegionDefinition {
 
   return {
     id,
-    worldWidth: WORLD_WIDTH * PHASER_TILE_SIZE,
-    worldHeight: WORLD_HEIGHT * PHASER_TILE_SIZE,
+    worldWidth: width * PHASER_TILE_SIZE,
+    worldHeight: height * PHASER_TILE_SIZE,
     mapAssets,
     collisionRects: REGION_COLLISION_RECTS[id],
     exits: REGION_EXITS.filter((exit) => exit.from === id),

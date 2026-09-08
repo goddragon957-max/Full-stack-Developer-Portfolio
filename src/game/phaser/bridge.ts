@@ -97,6 +97,7 @@ export type PhaserWorldSnapshot = {
   codeVillage?: boolean;
   // Use grounded player movement independently of code-generated artwork.
   groundedMovement?: boolean;
+  minimumZoom?: number;
   region: RegionId;
   worldWidth: number;
   worldHeight: number;

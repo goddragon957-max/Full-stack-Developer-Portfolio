@@ -6,7 +6,8 @@ function assert(condition, message) {
 }
 
 function typeScriptUrl(file, imports = {}) {
-  const source = readFileSync(file, 'utf8');
+  const source = readFileSync(file, 'utf8')
+    .replace(/^import \{[^\n]+\} from '\.\/villageExpansion';\r?\n/gm, 'const EXPANDED_VILLAGE_ENABLED = false;\n');
   let compiled = ts.transpileModule(source, {
     compilerOptions: {
       module: ts.ModuleKind.ES2022,

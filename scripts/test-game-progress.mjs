@@ -8,6 +8,7 @@ import ts from 'typescript';
 const modules = new Map();
 function loadGameModule(path) {
   const filename = resolve(path);
+  if (filename.endsWith('villageExpansion.ts')) return { EXPANDED_VILLAGE_ENABLED: false };
   if (modules.has(filename)) return modules.get(filename).exports;
   const module = { exports: {} };
   modules.set(filename, module);

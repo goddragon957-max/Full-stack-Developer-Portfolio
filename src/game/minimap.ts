@@ -68,9 +68,9 @@ function isWithinBounds(
   return x >= 0 && x < width && y >= 0 && y < height;
 }
 
-function compareCellIds(first: MinimapCellId, second: MinimapCellId) {
-  const firstPoint = parseMinimapCellId(first);
-  const secondPoint = parseMinimapCellId(second);
+function compareCellIds(first: MinimapCellId, second: MinimapCellId, width: number, height: number) {
+  const firstPoint = parseMinimapCellId(first, width, height);
+  const secondPoint = parseMinimapCellId(second, width, height);
   if (!firstPoint || !secondPoint) return first.localeCompare(second);
   if (firstPoint.y !== secondPoint.y) return firstPoint.y - secondPoint.y;
   return firstPoint.x - secondPoint.x;
@@ -115,7 +115,7 @@ function normalizeCellIdCollection(
     }
   }
 
-  return normalized.sort(compareCellIds);
+  return normalized.sort((first, second) => compareCellIds(first, second, width, height));
 }
 
 export function toMinimapCellId(x: number, y: number): MinimapCellId {

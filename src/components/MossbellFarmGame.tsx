@@ -10,6 +10,8 @@ import { CODE_BARN_ASSET } from '../game/codeBarn';
 import { codeAssetFromSource, projectCodeVillageSnapshot, type ActorPose } from '../game/codeVillage/source';
 import { codeVillageDataUrl, codeFurnitureDataUrl } from '../game/codeVillage/registry';
 import { FRONTAGE_APRON, FRONTAGE_ASSET, projectFarmhouseFrontage } from '../game/farmhouseFrontage';
+import { EXPANDED_VILLAGE_ENABLED, EXPANDED_VILLAGE_PLAN, EXPANDED_BELL_ASSET, EXPANDED_SCENERY } from '../game/villageExpansion';
+import { projectExpandedVillage } from '../game/expandedVillagePresentation';
 import { getNearestEntity } from '../game/interactionTarget';
 import { getFirstQuestGuide, getFarmActionLabel } from '../game/questGuide';
 import { advanceDialoguePage, getDialoguePage } from '../game/dialoguePaging';
@@ -144,6 +146,7 @@ import {
   fastTravelTo,
   getSafeRegionPosition,
   getRegionExit,
+  getRegionWorldSize,
   isFarmVillageTillableTerrain,
   isNearFastTravelPost,
   isRegionBlocked,
@@ -974,7 +977,7 @@ const outsideEntities: Entity[] = [
     kind: 'prop',
     ...VILLAGE_PROP_LAYOUT.oldBell,
     range: 2.4,
-    sprite: STORY_ASSETS.oldBell,
+    sprite: EXPANDED_VILLAGE_ENABLED ? EXPANDED_BELL_ASSET : STORY_ASSETS.oldBell,
     label: 'OLD BELL',
     prompt: '오랫동안 울리지 않은 마을의 오래된 종이다.',
     journalTitle: '사계절의 종',
@@ -1125,12 +1128,12 @@ function getDialogueBarHeight(viewport: ViewportSize, dialogueOpen: boolean) {
   return viewport.height <= 620 ? SHORT_OPEN_DIALOGUE_HEIGHT : OPEN_DIALOGUE_HEIGHT;
 }
 
-function getSceneWorldWidth(scene: SceneId) {
-  return scene === 'outside' ? OUTSIDE_WORLD_W : INTERIOR_WORLD_WIDTH;
+function getSceneWorldWidth(scene: SceneId, region: RegionId = 'farm-village') {
+  return scene === 'outside' ? getRegionWorldSize(region).width : INTERIOR_WORLD_WIDTH;
 }
 
-function getSceneWorldHeight(scene: SceneId) {
-  return scene === 'outside' ? OUTSIDE_WORLD_H : INTERIOR_WORLD_HEIGHT;
+function getSceneWorldHeight(scene: SceneId, region: RegionId = 'farm-village') {
+  return scene === 'outside' ? getRegionWorldSize(region).height : INTERIOR_WORLD_HEIGHT;
 }
 
 function isBlockedByEntity(
@@ -1198,9 +1201,10 @@ function getDomWorldCameraStyle(
   scene: SceneId,
   inventoryRailWidth: number,
   dialogueBarHeight: number,
+  region: RegionId = 'farm-village',
 ): CSSProperties {
-  const worldPixelW = getSceneWorldWidth(scene) * TILE;
-  const worldPixelH = getSceneWorldHeight(scene) * TILE;
+  const worldPixelW = getSceneWorldWidth(scene, region) * TILE;
+  const worldPixelH = getSceneWorldHeight(scene, region) * TILE;
   const style = {
     width: worldPixelW,
     height: worldPixelH,
@@ -1208,7 +1212,8 @@ function getDomWorldCameraStyle(
 
   const availableWidth = Math.max(220, viewport.width - inventoryRailWidth);
   const availableHeight = Math.max(1, viewport.height - (usesTouchLayout(viewport) ? dialogueBarHeight + getMobileControlsHeight(viewport) : 0));
-  const scale = getWorldScale(viewport, availableWidth, availableHeight, worldPixelW, worldPixelH);
+  const scale = Math.max(getWorldScale(viewport, availableWidth, availableHeight, worldPixelW, worldPixelH),
+    EXPANDED_VILLAGE_ENABLED && scene==='outside' && region==='farm-village' ? Math.max(1,viewport.width/1024,viewport.height/704) : 0);
   const scaledWorldW = worldPixelW * scale;
   const scaledWorldH = worldPixelH * scale;
   const playerCenterX = (player.x + 0.5) * TILE * scale;
@@ -1424,6 +1429,8 @@ export function MossbellFarmGame() {
 
   const villageTime = getVillageTime(timeMode, villageElapsedMs);
   const currentRegion = openWorldState.currentRegion;
+  const outsideWorldSize = getRegionWorldSize(currentRegion);
+  const expandedActive = EXPANDED_VILLAGE_ENABLED && gameStarted && scene==='outside' && currentRegion==='farm-village';
   const codeVillageActive = useCodeVillage && gameStarted && (scene === 'interior' || currentRegion === 'farm-village');
   const frontageActive = useFrontage && gameStarted && scene === 'outside' && currentRegion === 'farm-village';
   const displayAsset = useCallback((asset:string,id='',pose:ActorPose={}) => {
@@ -1696,7 +1703,7 @@ export function MossbellFarmGame() {
   );
   const canPlaceRanchFenceCell = useCallback((x: number, y: number) => {
     if (scene !== 'outside' || currentRegion !== 'farm-village') return false;
-    if (x <= 0 || x >= OUTSIDE_WORLD_W - 1 || y <= 0 || y >= OUTSIDE_WORLD_H - 1) return false;
+    if (x <= 0 || x >= outsideWorldSize.width - 1 || y <= 0 || y >= outsideWorldSize.height - 1) return false;
     if (x === player.x && y === player.y) return false;
     if (isFishingWaterCell(x, y, currentRegion) || isRegionBlocked(currentRegion, x, y)) return false;
     if (currentEntities.some((entity) => (
@@ -1781,7 +1788,7 @@ export function MossbellFarmGame() {
   const readyFarmPlotCount = farmState.plots.filter((plot) => plot.stage === 'ready').length;
   const totalFarmHarvest = FARM_CROPS.reduce((total, crop) => total + farmState.inventory[crop], 0);
   const playerFrames = PLAYER_WALK_SPRITES[player.facing];
-  const playerFrameIndex = player.walking ? player.step % playerFrames.length : frontageActive ? 1 : 0;
+  const playerFrameIndex = player.walking ? player.step % playerFrames.length : frontageActive || expandedActive ? 1 : 0;
   const playerSprite = playerAction ? PLAYER_ACTION_SPRITES[playerAction.kind][playerAction.frame] : playerFrames[playerFrameIndex];
   const isSailing = scene === 'outside' && currentRegion === SEA_ROUTE_REGION_ID;
   const worldPlayerSprite = isSailing ? SEA_ROUTE_BOAT_ASSETS[player.facing] : playerSprite;
@@ -2059,15 +2066,16 @@ export function MossbellFarmGame() {
   const currentAmbientSprites = useMemo(
     () => REGION_AMBIENT_SPRITES[currentRegion].filter((sprite) => (
       sprite.kind !== 'water' && (sprite.kind !== 'window' || villageTime.isNight)
-    )),
-    [currentRegion, villageTime.isNight],
+    )).filter(sprite=>!expandedActive||sprite.id.includes('farm')||sprite.id.includes('shop'))
+      .map(sprite=>!expandedActive?sprite:{...sprite,x:sprite.x+(sprite.id.includes('shop')?38:6),y:sprite.y+(sprite.id.includes('shop')?9:3)}),
+    [currentRegion, villageTime.isNight, expandedActive],
   );
   const selectedGameTool = fenceHammerSelected ? 'fence-hammer' : pickaxeSelected ? 'pickaxe' : fishingRodSelected ? 'fishing-rod' : farmState.selectedTool;
-  const sceneWorldWidth = getSceneWorldWidth(scene);
-  const sceneWorldHeight = getSceneWorldHeight(scene);
+  const sceneWorldWidth = getSceneWorldWidth(scene, currentRegion);
+  const sceneWorldHeight = getSceneWorldHeight(scene, currentRegion);
   const domWorldCameraStyle = useMemo(
-    () => getDomWorldCameraStyle(player, viewport, scene, inventoryRailWidth, dialogueBarHeight),
-    [inventoryRailWidth, player, viewport, scene, dialogueBarHeight],
+    () => getDomWorldCameraStyle(player, viewport, scene, inventoryRailWidth, dialogueBarHeight, currentRegion),
+    [inventoryRailWidth, player, viewport, scene, dialogueBarHeight, currentRegion],
   );
   const phaserWorldCameraStyle = useMemo(() => {
     const zoom = phaserCameraView?.zoom ?? 1;
@@ -2389,6 +2397,7 @@ export function MossbellFarmGame() {
       },
       hints: gameplayInputEnabled ? hints : [],
     };
+    if(expandedActive)return projectExpandedVillage(snapshot,Math.max(1,viewport.width/1024,viewport.height/704));
     if(frontageActive)return projectFarmhouseFrontage(snapshot);
     if(!codeVillageActive)return snapshot;
     const poses:Record<string,ActorPose>={player:{facing:player.facing,moving:player.walking,frame:playerAction?.frame??player.step%4,action:playerAction?.kind}};
@@ -2401,6 +2410,9 @@ export function MossbellFarmGame() {
     currentAmbientSprites,
     codeVillageActive,
     frontageActive,
+    expandedActive,
+    viewport.width,
+    viewport.height,
     currentEntities,
     currentRegion,
     farmActionFeedback,
@@ -2475,9 +2487,9 @@ export function MossbellFarmGame() {
   const miniMapExploredCells = scene === 'outside' ? openWorldState.exploredCells[currentRegion] : [];
   const miniMapTiles = useMemo(() => {
     if (scene !== 'outside') return [];
-    return Array.from({ length: OUTSIDE_WORLD_W * OUTSIDE_WORLD_H }, (_, index) => {
-      const x = index % OUTSIDE_WORLD_W;
-      const y = Math.floor(index / OUTSIDE_WORLD_W);
+    return Array.from({ length: outsideWorldSize.width * outsideWorldSize.height }, (_, index) => {
+      const x = index % outsideWorldSize.width;
+      const y = Math.floor(index / outsideWorldSize.width);
       const blocked = isRegionBlocked(currentRegion, x, y);
       const water = currentRegion === SEA_ROUTE_REGION_ID
         ? !blocked
@@ -2576,7 +2588,7 @@ export function MossbellFarmGame() {
               key={marker.id}
               className={`map-node node-${marker.kind}`}
               data-minimap-marker={marker.kind}
-              style={{ left: `${(marker.x / OUTSIDE_WORLD_W) * 100}%`, top: `${(marker.y / OUTSIDE_WORLD_H) * 100}%` }}
+              style={{ left: `${(marker.x / outsideWorldSize.width) * 100}%`, top: `${(marker.y / outsideWorldSize.height) * 100}%` }}
             />
           ))}
           <span className="mini-map-legend" aria-hidden="true"><i className="legend-exit" /> EXIT <i className="legend-resource" /> FIND <i className="legend-trail" /> TRACK</span>
@@ -3182,8 +3194,8 @@ export function MossbellFarmGame() {
       }
     }
     setPlayer((current) => {
-      const worldWidth = getSceneWorldWidth(scene);
-      const worldHeight = getSceneWorldHeight(scene);
+      const worldWidth = getSceneWorldWidth(scene, currentRegion);
+      const worldHeight = getSceneWorldHeight(scene, currentRegion);
       const delta = {
         up: [0, -1],
         down: [0, 1],
@@ -4483,6 +4495,7 @@ export function MossbellFarmGame() {
       data-barn-style={useCodeBarn ? 'code' : 'original'}
       data-village-art={codeVillageActive ? 'code' : 'original'}
       data-frontage-preview={frontageActive ? 'active' : undefined}
+      data-expanded-village={EXPANDED_VILLAGE_ENABLED ? 'true' : undefined}
       data-game-renderer-request={requestedRenderer}
       data-phaser-ready={phaserReady ? 'true' : 'false'}
       data-phaser-runtime={phaserRenderer}
@@ -4549,7 +4562,7 @@ export function MossbellFarmGame() {
       data-sprite-normalization="bottom-centered-transparent-canvas"
       data-movement-mode="pressed-key-raf-loop"
       data-world-scale-mode="pixel-locked-fit"
-      data-map-grid="32x22"
+      data-map-grid={`${sceneWorldWidth}x${sceneWorldHeight}`}
       data-mobile-fit-mode="camera-fullscreen-safe-area"
       data-camera-mode="follow-player"
       data-collision-mode="entity-and-water-bounds"
@@ -4716,6 +4729,8 @@ export function MossbellFarmGame() {
           ) : scene === 'outside' ? (
             <div className={`tile-world outside-world region-${currentRegion}`} style={domWorldCameraStyle} data-map-renderer="single-generated-map-image" data-world-region={currentRegion}>
               {frontageActive && <img className="farmhouse-entrance-ground" src={FRONTAGE_ASSET} alt="" aria-hidden="true" style={{left:FRONTAGE_APRON.x,top:FRONTAGE_APRON.y,width:FRONTAGE_APRON.width,height:FRONTAGE_APRON.height}} />}
+              {expandedActive && EXPANDED_VILLAGE_PLAN.buildings.filter(b=>['farmhouse','hanaCottage','junCottage','barn'].includes(b.id)).map(b=><img key={`entrance-${b.id}`} className="farmhouse-entrance-ground" src={FRONTAGE_ASSET} alt="" aria-hidden="true" style={{left:(b.door[0]+.5)*32-48,top:b.door[1]*32-12,width:96,height:54}} />)}
+              {expandedActive && EXPANDED_SCENERY.map(item=><img key={item.id} className="expanded-scenery" src={item.asset} alt="" aria-hidden="true" style={{left:item.x,top:item.y,width:item.width,height:item.height,zIndex:item.depth}} />)}
               <img className="world-map-image" src={displayAsset(getSeasonalMapAsset(currentRegion, seasonState.season))} alt={`${REGION_INFO[currentRegion].label} ${SEASON_INFO[seasonState.season].label} pixel map`} aria-hidden="true" data-world-map-image={`${currentRegion}-${seasonState.season}`} />
               <div className="ambient-world-layer" data-ambient-layer="gpt-pixel-effects" aria-hidden="true">
                 {currentAmbientSprites.map((sprite) => {
@@ -4903,7 +4918,7 @@ export function MossbellFarmGame() {
                   </div>
                 );
               })()}
-              <img className={`player-sprite facing-${player.facing} ${isSailing ? 'is-sea-vessel' : playerAction ? 'is-action' : player.walking ? 'is-walking' : 'is-idle'}`} src={displayAsset(worldPlayerSprite,'player',{facing:player.facing,moving:player.walking,frame:playerAction?.frame??player.step%4,action:playerAction?.kind})} style={{ left: player.x * TILE, top: player.y * TILE, zIndex: getPlayerDepth(player) }} alt={isSailing ? '조종 중인 모스벨 작은 배' : '움직일 수 있는 픽셀 농부'} data-player-sprite={worldPlayerSprite} data-player-action={isSailing ? 'sailing' : playerAction?.kind ?? 'idle'} data-player-action-frame={playerAction?.frame ?? 0} data-sprite-normalization="bottom-centered-transparent-canvas" />
+              <img className={`player-sprite facing-${player.facing} ${isSailing ? 'is-sea-vessel' : playerAction ? 'is-action' : player.walking ? 'is-walking' : 'is-idle'}`} src={displayAsset(worldPlayerSprite,'player',{facing:player.facing,moving:player.walking,frame:playerAction?.frame??player.step%4,action:playerAction?.kind})} style={{ left: player.x * TILE, top: player.y * TILE, zIndex: getPlayerDepth(player) - (expandedActive ? 10 : 0) }} alt={isSailing ? '조종 중인 모스벨 작은 배' : '움직일 수 있는 픽셀 농부'} data-player-sprite={worldPlayerSprite} data-player-action={isSailing ? 'sailing' : playerAction?.kind ?? 'idle'} data-player-action-frame={playerAction?.frame ?? 0} data-sprite-normalization="bottom-centered-transparent-canvas" />
               {forageFeedback && (
                 <div className="forage-feedback" style={{ left: forageFeedback.x * TILE, top: forageFeedback.y * TILE - 52, zIndex: 916 }} role="status" data-forage-feedback={forageFeedback.item}>
                   <img src={FORAGE_ITEM_INFO[forageFeedback.item].asset} alt="" aria-hidden="true" />

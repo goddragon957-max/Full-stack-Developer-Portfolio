@@ -1,6 +1,7 @@
 import type { CropType } from './farmLoop';
 import type { DayPhase } from './villagePulse';
 import { NPC_WALK_SPRITES, PRODUCT_SPRITES, getAnimalRemasterSprite } from './animationCatalog';
+import { EXPANDED_VILLAGE_ENABLED } from './villageExpansion';
 
 export type LifeNpcId = 'farmer-hana' | 'rancher-jun';
 export type AnimalId = 'chicken-1' | 'chicken-2' | 'chicken-3' | 'cow-1' | 'cow-2';
@@ -79,13 +80,18 @@ export const ANIMAL_IDS: AnimalId[] = ['chicken-1', 'chicken-2', 'chicken-3', 'c
 export const RANCH_PRODUCTS: RanchProduct[] = ['egg', 'milk', 'golden-egg'];
 export const DAILY_CROPS: CropType[] = ['tomato', 'corn', 'pumpkin'];
 export const RANCH_FENCE_PIECE_LIMIT = 64;
-export const RANCH_AREA_BOUNDS = { minX: 5, maxX: 9, minY: 14, maxY: 17 } as const;
+export const RANCH_AREA_BOUNDS = EXPANDED_VILLAGE_ENABLED
+  ? {minX:5,maxX:13,minY:35,maxY:40} : { minX: 5, maxX: 9, minY: 14, maxY: 17 };
 
 function createRanchFencePiece(x: number, y: number, kind: RanchFencePieceKind = 'fence'): RanchFencePiece {
   return { id: `ranch-fence-${x}-${y}`, x, y, kind };
 }
 
-export const DEFAULT_RANCH_FENCE_PIECES: RanchFencePiece[] = [
+export const DEFAULT_RANCH_FENCE_PIECES: RanchFencePiece[] = EXPANDED_VILLAGE_ENABLED ? [
+  ...Array.from({length:9},(_,i)=>createRanchFencePiece(i+5,35)),
+  ...Array.from({length:9},(_,i)=>createRanchFencePiece(i+5,40,i===4?'gate':'fence')),
+  ...Array.from({length:4},(_,i)=>[createRanchFencePiece(5,i+36),createRanchFencePiece(13,i+36)]).flat(),
+] : [
   createRanchFencePiece(5, 14), createRanchFencePiece(6, 14), createRanchFencePiece(7, 14), createRanchFencePiece(8, 14), createRanchFencePiece(9, 14),
   createRanchFencePiece(5, 15), createRanchFencePiece(9, 15),
   createRanchFencePiece(5, 16), createRanchFencePiece(9, 16),
@@ -228,7 +234,7 @@ function normalizeRanchFencePieces(value: unknown) {
     const candidate = entry as Partial<RanchFencePiece>;
     const x = Number(candidate.x);
     const y = Number(candidate.y);
-    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x > 31 || y < 0 || y > 21) continue;
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x > (EXPANDED_VILLAGE_ENABLED?63:31) || y < 0 || y > (EXPANDED_VILLAGE_ENABLED?43:21)) continue;
     const key = `${x},${y}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -334,14 +340,17 @@ export function clearRanchState(state: VillageLifeState): VillageLifeState {
 }
 
 export function getAnimalPosition(id: AnimalId, phase: DayPhase, frame = 0) {
-  if (phase === 'night') return NIGHT_ANIMAL_POSITIONS[id];
+  if (phase === 'night') {
+    const night=NIGHT_ANIMAL_POSITIONS[id];
+    return EXPANDED_VILLAGE_ENABLED ? {x:night.x+3.3,y:night.y+12.1} : night;
+  }
   const base = DAY_ANIMAL_POSITIONS[id];
   const index = ANIMAL_IDS.indexOf(id);
   const direction = (frame + index) % 2 === 0 ? 1 : -1;
   const phaseOffset = phase === 'dawn' ? -0.16 : phase === 'sunset' ? 0.12 : 0;
   return {
-    x: base.x + direction * 0.12,
-    y: base.y + phaseOffset,
+    x: (EXPANDED_VILLAGE_ENABLED ? 6+(base.x-6)*2 : base.x) + direction * 0.12,
+    y: base.y + phaseOffset + (EXPANDED_VILLAGE_ENABLED ? 21 : 0),
   };
 }
 

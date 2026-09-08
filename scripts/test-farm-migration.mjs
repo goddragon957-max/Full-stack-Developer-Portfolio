@@ -5,7 +5,8 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const rawSource = readFileSync('src/game/farmLoop.ts', 'utf8').replace(
+const rawSource = readFileSync('src/game/farmLoop.ts', 'utf8')
+  .replace(/^import \{[^\n]+\} from '\.\/villageExpansion';\r?\n/gm, 'const EXPANDED_VILLAGE_ENABLED = false;\n').replace(
   /import \{ CROP_SPRITES, SOIL_SPRITES, TOOL_SPRITES \} from '\.\/animationCatalog';/,
   '',
 );

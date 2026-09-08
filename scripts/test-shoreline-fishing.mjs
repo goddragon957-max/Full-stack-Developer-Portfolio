@@ -6,6 +6,7 @@ function assert(condition, message) {
 }
 
 const terrainSource = readFileSync('src/game/worldTerrain.ts', 'utf8')
+  .replace(/^import \{[^\n]+\} from '\.\/villageExpansion';\r?\n/gm, 'const EXPANDED_VILLAGE_ENABLED = false;\n')
   .replace(/^import type .*;\r?\n/gm, '');
 const compiledTerrain = ts.transpileModule(terrainSource, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },

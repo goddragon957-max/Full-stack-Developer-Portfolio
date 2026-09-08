@@ -8,6 +8,7 @@ function assert(condition, message) {
 }
 
 const layoutSource = readFileSync('src/game/villageLayout.ts', 'utf8')
+  .replace(/^import \{[^\n]+\} from '\.\/villageExpansion';\r?\n/gm, 'const EXPANDED_VILLAGE_ENABLED = false;\n')
   .replace(/^import type .*;\r?\n/gm, '');
 const compiledLayout = ts.transpileModule(layoutSource, {
   compilerOptions: {
@@ -29,6 +30,7 @@ const compiledComposition = ts.transpileModule(compositionSource, {
 const worldComposition = await import(`data:text/javascript;base64,${Buffer.from(compiledComposition).toString('base64')}`);
 
 const terrainSource = readFileSync('src/game/worldTerrain.ts', 'utf8')
+  .replace(/^import \{[^\n]+\} from '\.\/villageExpansion';\r?\n/gm, 'const EXPANDED_VILLAGE_ENABLED = false;\n')
   .replace(/^import type .*;\r?\n/gm, '');
 const compiledTerrain = ts.transpileModule(terrainSource, {
   compilerOptions: {
@@ -63,6 +65,7 @@ const minimapSource = readFileSync('src/game/minimap.ts', 'utf8')
   .replace(/^import type \{ RegionId, WorldDirection \} from '\.\/openWorld';\r?\n/m, '');
 
 const source = readFileSync('src/game/openWorld.ts', 'utf8')
+  .replace(/^import \{[^\n]+\} from '\.\/villageExpansion';\r?\n/gm, 'const EXPANDED_VILLAGE_ENABLED = false;\n')
   .replace(
     /^import \{ normalizeExploredCellsByRegion, revealExploredCellsByRegion, type MinimapCellId \} from '\.\/minimap';\r?\n/m,
     `${minimapSource}\n`,
@@ -413,6 +416,7 @@ for (const region of world.LAND_REGION_IDS) {
 // Ranch animals wander on sub-tile coordinates inside the fence, right beside the
 // barn, so growing or sliding that building would quietly park a cow in a wall.
 const villageLifeSource = readFileSync('src/game/villageLife.ts', 'utf8')
+  .replace(/^import \{[^\n]+\} from '\.\/villageExpansion';\r?\n/gm, 'const EXPANDED_VILLAGE_ENABLED = false;\n')
   .replace(/^import type .*;\r?\n/gm, '')
   .replace(/import \{ NPC_WALK_SPRITES, PRODUCT_SPRITES, getAnimalRemasterSprite \} from '\.\/animationCatalog';\r?\n/, '');
 const compiledVillageLife = ts.transpileModule(

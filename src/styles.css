@@ -1423,6 +1423,12 @@ main[data-app="mossbell-farm"] {
 [data-frontage-preview="active"] .outside-world .player-sprite { translate: -8px -56px; }
 [data-frontage-preview="active"] .outside-world .player-sprite.is-action { translate: -16px -56px; }
 .farmhouse-entrance-ground { position: absolute; z-index: 1; image-rendering: pixelated; pointer-events: none; }
+[data-expanded-village="true"] .outside-world :is(.entity-farmhouse,.entity-workshop,.entity-hanaCottage,.entity-junCottage,.entity-barn,.entity-market) > .generated-sprite { translate: 16px 0; }
+[data-expanded-village="true"] .outside-world .entity-oldBell > .generated-sprite { width:80px;height:112px;max-width:none;max-height:none;position:absolute;left:8px;bottom:0;object-fit:contain; }
+[data-expanded-village="true"] .outside-world .player-sprite { translate:-8px -56px; }
+[data-expanded-village="true"] .outside-world .player-sprite.is-action { translate:-16px -56px; }
+[data-expanded-village="true"][data-current-region="farm-village"] :is(.mini-map-terrain,.mini-map-fog) { grid-template-columns:repeat(64,minmax(0,1fr));grid-template-rows:repeat(44,minmax(0,1fr)); }
+.expanded-scenery {position:absolute;pointer-events:none;image-rendering:pixelated;object-fit:contain;object-position:center bottom;}
 .dialogue-portrait {
   position: absolute;
   left: 18px;

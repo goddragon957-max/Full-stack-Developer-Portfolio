@@ -6,6 +6,7 @@ function assert(condition, message) {
 }
 
 const source = readFileSync('src/game/villageLife.ts', 'utf8')
+  .replace(/^import \{[^\n]+\} from '\.\/villageExpansion';\r?\n/gm, 'const EXPANDED_VILLAGE_ENABLED = false;\n')
   .replace(/^import type .*;\r?\n/gm, '')
   .replace(
     /^import \{ NPC_WALK_SPRITES, PRODUCT_SPRITES, getAnimalRemasterSprite \} from '\.\/animationCatalog';\r?\n/m,

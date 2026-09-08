@@ -332,6 +332,7 @@ export class WorldScene extends Phaser.Scene {
     const previousScrollY = this.cameraScrollY;
     const nextCamera = updateDeadZoneCamera({
       compactViewport: snapshot.compactViewport,
+      minimumZoom: snapshot.minimumZoom,
       canvasWidth,
       canvasHeight,
       worldWidth: snapshot.worldWidth,

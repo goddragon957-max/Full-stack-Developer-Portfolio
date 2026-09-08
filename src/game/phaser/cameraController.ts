@@ -11,6 +11,7 @@ export type DeadZoneCameraInput = {
   initialized: boolean;
   deadZoneWidthRatio?: number;
   deadZoneHeightRatio?: number;
+  minimumZoom?: number;
 };
 
 export type DeadZoneCameraResult = {
@@ -54,7 +55,7 @@ export function updateDeadZoneCamera(input: DeadZoneCameraInput): DeadZoneCamera
   // Preserve the desktop overview. Mobile keeps 32px logical tiles readable
   // and covers tall canvases without introducing empty space around the map.
   const zoom = mode === 'dead-zone-follow'
-    ? Math.max(1, input.canvasWidth / Math.max(1, input.worldWidth), input.canvasHeight / Math.max(1, input.worldHeight))
+    ? Math.max(Number.isFinite(input.minimumZoom)?Math.max(1,input.minimumZoom!):1, input.canvasWidth / Math.max(1, input.worldWidth), input.canvasHeight / Math.max(1, input.worldHeight))
     : getFitCameraZoom(input.canvasWidth, input.canvasHeight, input.worldWidth, input.worldHeight);
   const visibleWidth = Math.min(input.worldWidth, input.canvasWidth / zoom);
   const visibleHeight = Math.min(input.worldHeight, input.canvasHeight / zoom);

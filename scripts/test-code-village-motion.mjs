@@ -398,6 +398,11 @@ test('original-art frontage can use grounded movement without enabling code text
   assert.equal(scene.snapshot.codeVillage,false,'Original PNG mode stays original');
 });
 
+test('expanded world can retain the original readable artwork scale',()=>{
+  const result=cameraController.updateDeadZoneCamera({compactViewport:true,canvasWidth:1440,canvasHeight:846,worldWidth:2048,worldHeight:1408,targetX:336,targetY:368,previousScrollX:0,previousScrollY:0,initialized:false,minimumZoom:1.40625});
+  close(result.zoom,1.40625,'Expansion must not shrink characters to fit the larger map');
+});
+
 const failures = [];
 for (const { name, run } of cases) {
   try { run(); } catch (error) { failures.push(`${name}: ${error.message}`); }

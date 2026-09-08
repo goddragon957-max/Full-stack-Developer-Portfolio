@@ -1,3 +1,5 @@
+import { EXPANDED_VILLAGE_ENABLED } from './villageExpansion';
+
 export type InteriorId = 'farmhouse' | 'shop' | 'barn' | 'hana-cottage' | 'jun-cottage';
 export type InteriorDayPhase = 'dawn' | 'day' | 'sunset' | 'night';
 export type InteriorActorId = 'shopKeeper' | 'indoorHana' | 'indoorJun' | 'indoorChicken1' | 'indoorChicken2' | 'indoorChicken3' | 'indoorCow1' | 'indoorCow2';
@@ -253,8 +255,8 @@ export function normalizeInteriorSave(value: unknown): InteriorSave {
     lastOutdoor: {
       region,
       position: {
-        x: Math.max(2, Math.min(29, Math.floor(Number(savedPosition.x)) || DEFAULT_OUTDOOR.position.x)),
-        y: Math.max(2, Math.min(19, Math.floor(Number(savedPosition.y)) || DEFAULT_OUTDOOR.position.y)),
+        x: Math.max(2, Math.min(EXPANDED_VILLAGE_ENABLED && region==='farm-village'?61:29, Math.floor(Number(savedPosition.x)) || DEFAULT_OUTDOOR.position.x)),
+        y: Math.max(2, Math.min(EXPANDED_VILLAGE_ENABLED && region==='farm-village'?41:19, Math.floor(Number(savedPosition.y)) || DEFAULT_OUTDOOR.position.y)),
         facing,
       },
     },

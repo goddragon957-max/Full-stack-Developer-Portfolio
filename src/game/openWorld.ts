@@ -1,4 +1,5 @@
 import { FARM_VILLAGE_BUILDING_RECTS, FARM_VILLAGE_PATH_RECTS } from './villageLayout';
+import { EXPANDED_VILLAGE_ENABLED, EXPANDED_VILLAGE_MAP, EXPANDED_VILLAGE_SIZE, EXPANDED_VILLAGE_START } from './villageExpansion';
 import { normalizeExploredCellsByRegion, revealExploredCellsByRegion, type MinimapCellId } from './minimap';
 import {
   MINE_CAVERN_COLLISION_RECTS,
@@ -76,12 +77,18 @@ export const REGION_TRANSITION_SWAP_MS = 360;
 export const LAND_REGION_IDS: WorldRegionId[] = [...WORLD_REGION_IDS];
 export const REGION_IDS: RegionId[] = [...LAND_REGION_IDS, SEA_ROUTE_REGION_ID, MINE_CAVERN_REGION_ID];
 
+export function getRegionWorldSize(region: RegionId): { width: number; height: number } {
+  return EXPANDED_VILLAGE_ENABLED && region === 'farm-village'
+    ? { ...EXPANDED_VILLAGE_SIZE }
+    : { width: WORLD_WIDTH, height: WORLD_HEIGHT };
+}
+
 export const REGION_INFO: Record<RegionId, RegionInfo> = {
   'farm-village': {
     label: 'Farm Village',
     shortLabel: 'FARM',
     description: '농사, 목장, 주민 의뢰가 이어지는 생활의 중심 마을.',
-    mapAsset: '/assets/art-remaster-v1/maps/farm-village.png',
+    mapAsset: EXPANDED_VILLAGE_ENABLED ? EXPANDED_VILLAGE_MAP : '/assets/art-remaster-v1/maps/farm-village.png',
     tone: 'farm',
   },
   'whisper-forest': {
@@ -142,19 +149,33 @@ const cells = (axis: 'x' | 'y', fixed: number, from: number, to: number) => (
     : { x: from + index, y: fixed })
 );
 
-export const REGION_EXITS: RegionExit[] = WORLD_EXIT_BLUEPRINTS.map((exit) => ({
-  id: exit.id,
-  from: exit.region,
-  to: exit.to,
-  edge: exit.edge,
-  cells: exit.edge === 'left' || exit.edge === 'right'
-    ? cells('x', exit.edge === 'left' ? 0 : WORLD_WIDTH - 1, exit.span.from, exit.span.to)
-    : cells('y', exit.edge === 'up' ? 0 : WORLD_HEIGHT - 1, exit.span.from, exit.span.to),
-  arrival: { ...exit.arrival },
-}));
+export const REGION_EXITS: RegionExit[] = WORLD_EXIT_BLUEPRINTS.map((exit) => {
+  const { width, height } = getRegionWorldSize(exit.region);
+  const horizontal = exit.edge === 'left' || exit.edge === 'right';
+  const center = horizontal ? 22 : 33;
+  const span = EXPANDED_VILLAGE_ENABLED && exit.region === 'farm-village'
+    ? { from: center - 1, to: center + 1 }
+    : exit.span;
+  const arrival = { ...exit.arrival };
+  if (EXPANDED_VILLAGE_ENABLED && exit.to === 'farm-village') {
+    const destination = getRegionWorldSize(exit.to);
+    arrival.x = horizontal ? (exit.edge === 'right' ? 2 : destination.width - 3) : 33;
+    arrival.y = horizontal ? 22 : (exit.edge === 'down' ? 2 : destination.height - 3);
+  }
+  return {
+    id: exit.id,
+    from: exit.region,
+    to: exit.to,
+    edge: exit.edge,
+    cells: horizontal
+      ? cells('x', exit.edge === 'left' ? 0 : width - 1, span.from, span.to)
+      : cells('y', exit.edge === 'up' ? 0 : height - 1, span.from, span.to),
+    arrival,
+  };
+});
 
 export const FAST_TRAVEL_POSTS: Partial<Record<RegionId, { x: number; y: number }>> = {
-  'farm-village': { x: 16, y: 8 },
+  'farm-village': EXPANDED_VILLAGE_ENABLED ? { x: 37, y: 25 } : { x: 16, y: 8 },
   'whisper-forest': { x: 8, y: 8 },
   // One tile south of the old spot, which sat in the river itself: this puts the
   // post on the grass beside the road descending from the bridge, and keeps its
@@ -188,16 +209,20 @@ function seedExploredCells(
   discovered: readonly RegionId[],
   value?: unknown,
 ) {
+  const normalized = Object.fromEntries(REGION_IDS.map((region) => [
+    region,
+    normalizeExploredCellsByRegion(value, { regionIds: [region], ...getRegionWorldSize(region) })[region],
+  ])) as Record<RegionId, MinimapCellId[]>;
   return discovered.reduce((exploredCells, region) => (
     exploredCells[region].length > 0
       ? exploredCells
-      : revealExploredCellsByRegion(exploredCells, region, positions[region])
-  ), normalizeExploredCellsByRegion(value, { regionIds: REGION_IDS }));
+      : revealExploredCellsByRegion(exploredCells, region, positions[region], getRegionWorldSize(region))
+  ), normalized);
 }
 
 export function createInitialOpenWorldState(): OpenWorldState {
   const positions: Record<RegionId, WorldPosition> = {
-    'farm-village': { x: 2, y: 7, facing: 'left' },
+    'farm-village': EXPANDED_VILLAGE_ENABLED ? { ...EXPANDED_VILLAGE_START } : { x: 2, y: 7, facing: 'left' },
     'whisper-forest': { x: 29, y: 8, facing: 'left' },
     'river-coast': { x: 13, y: 19, facing: 'up' },
     'mine-foothill': { x: 2, y: 14, facing: 'right' },
@@ -221,6 +246,7 @@ function isRegionId(value: unknown): value is RegionId {
 
 function normalizePosition(region: RegionId, value: unknown, fallback: WorldPosition): WorldPosition {
   if (!value || typeof value !== 'object') return fallback;
+  const { width, height } = getRegionWorldSize(region);
   const position = value as Partial<WorldPosition>;
   const candidateX = Number(position.x);
   const candidateY = Number(position.y);
@@ -228,8 +254,8 @@ function normalizePosition(region: RegionId, value: unknown, fallback: WorldPosi
     ? position.facing as WorldDirection
     : fallback.facing;
   return getSafeRegionPosition(region, {
-    x: Math.max(2, Math.min(WORLD_WIDTH - 3, Number.isFinite(candidateX) ? Math.floor(candidateX) : fallback.x)),
-    y: Math.max(2, Math.min(WORLD_HEIGHT - 3, Number.isFinite(candidateY) ? Math.floor(candidateY) : fallback.y)),
+    x: Math.max(2, Math.min(width - 3, Number.isFinite(candidateX) ? Math.floor(candidateX) : fallback.x)),
+    y: Math.max(2, Math.min(height - 3, Number.isFinite(candidateY) ? Math.floor(candidateY) : fallback.y)),
     facing,
   }, fallback);
 }
@@ -282,13 +308,16 @@ export function persistOpenWorldState(state: OpenWorldState) {
 }
 
 export function getRegionExit(region: RegionId, position: { x: number; y: number }, direction: WorldDirection) {
+  const { width, height } = getRegionWorldSize(region);
+  // The expanded map has a two-cell blocked border; depart from its clear approach.
+  const edgeInset = EXPANDED_VILLAGE_ENABLED && region === 'farm-village' ? 2 : 1;
   const nearEdge = direction === 'left'
-    ? position.x <= 1
+    ? position.x <= edgeInset
     : direction === 'right'
-      ? position.x >= WORLD_WIDTH - 2
+      ? position.x >= width - 1 - edgeInset
       : direction === 'up'
-        ? position.y <= 1
-        : position.y >= WORLD_HEIGHT - 2;
+        ? position.y <= edgeInset
+        : position.y >= height - 1 - edgeInset;
   if (!nearEdge) return null;
   return REGION_EXITS.find((exit) => exit.from === region
     && exit.edge === direction
@@ -310,7 +339,7 @@ export function enterRegion(state: OpenWorldState, exit: RegionExit): RegionEntr
     discovered,
     fastTravelUnlocked,
     positions: { ...state.positions, [exit.to]: arrival },
-    exploredCells: revealExploredCellsByRegion(state.exploredCells, exit.to, arrival),
+    exploredCells: revealExploredCellsByRegion(state.exploredCells, exit.to, arrival, getRegionWorldSize(exit.to)),
     transitionCount: state.transitionCount + 1,
   };
   return { state: nextState, firstVisit, worldExplorer: firstVisit && LAND_REGION_IDS.every((region) => discovered.includes(region)) };
@@ -325,7 +354,7 @@ export function enterSpecialRegion(state: OpenWorldState, region: RegionId, arri
     currentRegion: region,
     discovered,
     positions: { ...state.positions, [region]: safeArrival },
-    exploredCells: revealExploredCellsByRegion(state.exploredCells, region, safeArrival),
+    exploredCells: revealExploredCellsByRegion(state.exploredCells, region, safeArrival, getRegionWorldSize(region)),
     transitionCount: state.transitionCount + 1,
   };
   return { state: nextState, firstVisit, worldExplorer: false };
@@ -334,7 +363,7 @@ export function enterSpecialRegion(state: OpenWorldState, region: RegionId, arri
 export function rememberRegionPosition(state: OpenWorldState, position: WorldPosition): OpenWorldState {
   const previous = state.positions[state.currentRegion];
   const nextPosition = getSafeRegionPosition(state.currentRegion, position, previous);
-  const exploredCells = revealExploredCellsByRegion(state.exploredCells, state.currentRegion, nextPosition);
+  const exploredCells = revealExploredCellsByRegion(state.exploredCells, state.currentRegion, nextPosition, getRegionWorldSize(state.currentRegion));
   if (
     previous.x === nextPosition.x
     && previous.y === nextPosition.y
@@ -351,7 +380,7 @@ export function fastTravelTo(state: OpenWorldState, region: RegionId): OpenWorld
     ...state,
     currentRegion: region,
     positions: { ...state.positions, [region]: arrival },
-    exploredCells: revealExploredCellsByRegion<RegionId>(state.exploredCells, region, arrival),
+    exploredCells: revealExploredCellsByRegion<RegionId>(state.exploredCells, region, arrival, getRegionWorldSize(region)),
     transitionCount: state.transitionCount + 1,
   };
 }
@@ -378,21 +407,22 @@ export function isFarmVillageTillableTerrain(x: number, y: number) {
 }
 
 export function getSafeRegionPosition(region: RegionId, position: WorldPosition, fallback = createInitialOpenWorldState().positions[region]): WorldPosition {
+  const { width, height } = getRegionWorldSize(region);
   const origin = {
-    x: Math.max(2, Math.min(WORLD_WIDTH - 3, Math.floor(position.x))),
-    y: Math.max(2, Math.min(WORLD_HEIGHT - 3, Math.floor(position.y))),
+    x: Math.max(2, Math.min(width - 3, Math.floor(position.x))),
+    y: Math.max(2, Math.min(height - 3, Math.floor(position.y))),
     facing: position.facing,
   };
   if (!isRegionBlocked(region, origin.x, origin.y)) return origin;
 
-  const maxRadius = WORLD_WIDTH + WORLD_HEIGHT;
+  const maxRadius = width + height;
   for (let radius = 1; radius <= maxRadius; radius += 1) {
     for (let offsetX = -radius; offsetX <= radius; offsetX += 1) {
       const offsetY = radius - Math.abs(offsetX);
       for (const sign of offsetY === 0 ? [1] : [-1, 1]) {
         const x = origin.x + offsetX;
         const y = origin.y + offsetY * sign;
-        if (x < 2 || x > WORLD_WIDTH - 3 || y < 2 || y > WORLD_HEIGHT - 3) continue;
+        if (x < 2 || x > width - 3 || y < 2 || y > height - 3) continue;
         if (!isRegionBlocked(region, x, y)) return { x, y, facing: origin.facing };
       }
     }

@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
 import ts from 'typescript';
 const cache=new Map();
-function load(path){const file=resolve(path);if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);new Function('module','exports','require',ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports,p=>load(resolve(dirname(file),p+'.ts')));return m.exports;}
+function load(path){const file=resolve(path);if(file.endsWith('villageExpansion.ts'))return {EXPANDED_VILLAGE_ENABLED:false};if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);new Function('module','exports','require',ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports,p=>load(resolve(dirname(file),p+'.ts')));return m.exports;}
 const terrain=load('src/game/codeVillage/terrain.ts');
 const world=load('src/game/worldTerrain.ts');
 const source=load('src/game/codeVillage/source.ts');

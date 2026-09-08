@@ -13,6 +13,7 @@ function test(name, fn) {
 
 function loadOpenWorldModule() {
   const layoutSource = readFileSync('src/game/villageLayout.ts', 'utf8')
+    .replace(/^import \{[^\n]+\} from '\.\/villageExpansion';\r?\n/gm, 'const EXPANDED_VILLAGE_ENABLED = false;\n')
     .replace(/^import type .*;\r?\n/gm, '');
   const compiledLayout = ts.transpileModule(layoutSource, {
     compilerOptions: {
@@ -32,6 +33,7 @@ function loadOpenWorldModule() {
   }).outputText;
 
   const terrainSource = readFileSync('src/game/worldTerrain.ts', 'utf8')
+    .replace(/^import \{[^\n]+\} from '\.\/villageExpansion';\r?\n/gm, 'const EXPANDED_VILLAGE_ENABLED = false;\n')
     .replace(/^import type .*;\r?\n/gm, '');
   const compiledTerrain = ts.transpileModule(terrainSource, {
     compilerOptions: {
@@ -68,6 +70,7 @@ function loadOpenWorldModule() {
     import(`data:text/javascript;base64,${Buffer.from(compiledMineCavern).toString('base64')}`),
   ]).then(async ([villageLayout, worldComposition, worldTerrain, seaRoute, mineCavern]) => {
       const source = readFileSync('src/game/openWorld.ts', 'utf8')
+        .replace(/^import \{[^\n]+\} from '\.\/villageExpansion';\r?\n/gm, 'const EXPANDED_VILLAGE_ENABLED = false;\n')
         .replace(
           /^import \{ normalizeExploredCellsByRegion, revealExploredCellsByRegion, type MinimapCellId \} from '\.\/minimap';\r?\n/m,
           `${minimapSource}\n`,

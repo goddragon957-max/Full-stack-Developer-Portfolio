@@ -7,7 +7,8 @@ function assert(condition, message) {
 
 async function loadTypeScript(path, transform = (source) => source) {
   assert(existsSync(path), `${path} must exist`);
-  const compiled = ts.transpileModule(transform(readFileSync(path, 'utf8')), {
+  const compiled = ts.transpileModule(transform(readFileSync(path, 'utf8'))
+    .replace(/^import \{[^\n]+\} from '\.\/villageExpansion';\r?\n/gm, 'const EXPANDED_VILLAGE_ENABLED = false;\n'), {
     compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
     fileName: path,
   }).outputText;

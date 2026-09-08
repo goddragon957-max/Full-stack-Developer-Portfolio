@@ -7,7 +7,8 @@ function assert(condition, message) {
 
 const path = 'src/game/interiorWorld.ts';
 assert(existsSync(path), 'interiorWorld.ts must define the building interior domain');
-const compiled = ts.transpileModule(readFileSync(path, 'utf8'), {
+const compiled = ts.transpileModule(readFileSync(path, 'utf8')
+  .replace(/^import \{[^\n]+\} from '\.\/villageExpansion';\r?\n/gm, 'const EXPANDED_VILLAGE_ENABLED = false;\n'), {
   compilerOptions: {
     module: ts.ModuleKind.ES2022,
     target: ts.ScriptTarget.ES2022,

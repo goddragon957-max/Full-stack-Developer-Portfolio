@@ -1,4 +1,5 @@
 import type { WorldRegionId } from './worldComposition';
+import { EXPANDED_VILLAGE_ENABLED, EXPANDED_VILLAGE_SIZE, isExpandedTerrainBlocked, isExpandedWater } from './villageExpansion';
 
 export type WorldWaterRow = {
   y: number;
@@ -158,16 +159,27 @@ for (const [region, rows] of Object.entries(REGION_TERRAIN_MASKS)) {
 }
 
 export function isTerrainMaskBlocked(region: WorldRegionId, x: number, y: number) {
+  if (EXPANDED_VILLAGE_ENABLED && region === 'farm-village') return isExpandedTerrainBlocked(x, y);
   const cell = REGION_TERRAIN_MASKS[region]?.[y]?.[x];
   return cell === '#' || cell === '~';
 }
 
 export function isWorldWaterCell(region: WorldRegionId, x: number, y: number) {
+  if (EXPANDED_VILLAGE_ENABLED && region === 'farm-village') return isExpandedWater(x, y);
   return WORLD_WATER_ROWS[region]?.find((row) => row.y === y)?.ranges
     .some(([from, to]) => x >= from && x <= to) ?? false;
 }
 
 export function getWorldWaterCells(region: WorldRegionId) {
+  if (EXPANDED_VILLAGE_ENABLED && region === 'farm-village') {
+    const waterCells: Array<{ x: number; y: number }> = [];
+    for (let y = 0; y < EXPANDED_VILLAGE_SIZE.height; y += 1) {
+      for (let x = 0; x < EXPANDED_VILLAGE_SIZE.width; x += 1) {
+        if (isExpandedWater(x, y)) waterCells.push({ x, y });
+      }
+    }
+    return waterCells;
+  }
   return (WORLD_WATER_ROWS[region] ?? []).flatMap((row) => row.ranges.flatMap(([from, to]) => (
     Array.from({ length: to - from + 1 }, (_, index) => ({ x: from + index, y: row.y }))
   )));

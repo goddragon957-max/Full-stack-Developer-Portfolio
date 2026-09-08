@@ -2,6 +2,7 @@ import { MINE_CAVERN_MAP_ASSET, MINE_CAVERN_REGION_ID } from './mineCavern';
 import type { CropType } from './farmLoop';
 import type { RegionId } from './openWorld';
 import { SEA_ROUTE_MAP_ASSET, SEA_ROUTE_REGION_ID } from './seaRoute';
+import { EXPANDED_VILLAGE_ENABLED, EXPANDED_VILLAGE_MAP } from './villageExpansion';
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 
@@ -166,6 +167,8 @@ export function getDemandPriceMultiplier(itemId: string, date: SeasonDate) {
 }
 
 export function getSeasonalMapAsset(region: RegionId, season: Season) {
+  // Expanded seasonal artwork is pending; keep its geometry on the spring map.
+  if (EXPANDED_VILLAGE_ENABLED && region === 'farm-village') return EXPANDED_VILLAGE_MAP;
   if (region === SEA_ROUTE_REGION_ID) return SEA_ROUTE_MAP_ASSET;
   if (region === MINE_CAVERN_REGION_ID) return MINE_CAVERN_MAP_ASSET;
   return `/assets/seasons-v1/maps/${region}-${season}.png`;

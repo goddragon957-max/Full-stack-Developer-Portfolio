@@ -1,4 +1,5 @@
 import { CROP_SPRITES, SOIL_SPRITES, TOOL_SPRITES } from './animationCatalog';
+import { EXPANDED_VILLAGE_ENABLED } from './villageExpansion';
 
 export type FarmTool = 'hoe' | 'seeds' | 'watering-can';
 export type CropType = 'potato' | 'strawberry' | 'carrot' | 'tomato' | 'corn' | 'pumpkin';
@@ -67,9 +68,9 @@ export const FARM_SAVE_VERSION = 4;
 export const FARM_GROWTH_STEP_MS = 1000;
 export const FARM_WORLD_BOUNDS = {
   minX: 1,
-  maxX: 30,
+  maxX: EXPANDED_VILLAGE_ENABLED ? 62 : 30,
   minY: 1,
-  maxY: 20,
+  maxY: EXPANDED_VILLAGE_ENABLED ? 42 : 20,
 } as const;
 
 export const FARM_TOOLS: FarmTool[] = ['hoe', 'seeds', 'watering-can'];
@@ -144,7 +145,10 @@ export const FARM_CROP_INFO: Record<CropType, {
   },
 };
 
-const FARM_PLOT_LAYOUT = [
+const FARM_PLOT_LAYOUT = EXPANDED_VILLAGE_ENABLED ? [
+  {id:'plot-1',x:19,y:29},{id:'plot-2',x:20,y:29},{id:'plot-3',x:21,y:29},
+  {id:'plot-4',x:19,y:30},{id:'plot-5',x:20,y:30},{id:'plot-6',x:21,y:30},
+] : [
   { id: 'plot-1', x: 22, y: 11 },
   { id: 'plot-2', x: 23, y: 11 },
   { id: 'plot-3', x: 24, y: 11 },

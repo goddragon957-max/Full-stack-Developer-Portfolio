@@ -24,6 +24,7 @@ const activity = { moves: 0, interactions: 0 };
 const modules = new Map();
 function gameModule(path) {
   const filename = resolve(path);
+  if (filename.endsWith('villageExpansion.ts')) return { EXPANDED_VILLAGE_ENABLED: false };
   if (modules.has(filename)) return modules.get(filename).exports;
   const module = { exports: {} };
   modules.set(filename, module);
