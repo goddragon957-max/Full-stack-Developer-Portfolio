@@ -1,0 +1,17 @@
+{
+  "tool": "image_gen (built-in)",
+  "assets": [
+    {
+      "source": "source/bell.png",
+      "runtime": "props/bell.png",
+      "processing": "Trim transparent margin; nearest-neighbor fit 80x112; binary alpha, transparent RGB cleared.",
+      "prompt": "One production-ready isolated transparent pixel-art sprite for a warm, detailed top-down 2D farming RPG: a small village bell pavilion INCLUDING its own low stone foundation. Native art design about 80 pixels wide by 112 pixels tall, enlarged clean pixel blocks, crisp 1-pixel dark-brown outlines and rich hand-placed pixel clusters, not smooth vector or painted concept art. Same cozy detailed style as a vivid blue tiled-roof farm cottage with ochre timber, cream plaster and warm yellow-green foliage. The pavilion is symmetrical, straight-on orthographic RPG 3/4 top-down view: two substantial oak posts firmly seated in a single LOW, flat, rectangular limestone foundation. A small dark weathered timber gable shelters one burnished gold bell; an iron yoke, visible clapper, hanging rope, carved crossbeam, modest moss at the foundation edges. Lighting from upper left, subtle warm highlights, restrained contact shadow directly under the single base. The base is only one shallow step high and visibly supports both posts. Keep the perspective consistent across roof, posts, bell and foundation. Entire structure centered and fully visible with generous transparent margins. NO elevated rock mound, no pile of boulders, no separate mismatched pedestal, no landscape, no grass background, no ground tile, no extra props, no labels, no text, no checkerboard baked in, no watermark. Actual transparency around the complete asset. This is a finished game sprite to stand on an existing flat paved square, not a sheet or presentation."
+    },
+    {
+      "source": "source/paving.png",
+      "runtime": "maps/farm-village-spring.png",
+      "processing": "Use 96x96 nearest-neighbor material tile inside the plan plaza; original grass/dirt/water assembly detailed in maps/manifest.json.",
+      "prompt": "Create one seamless FULL-FRAME opaque texture tile for the flat village square of a detailed cozy 2D pixel-art farming RPG. Pure straight-down orthographic ground view, absolutely no isometric perspective or raised platform. Warm muted grey-beige limestone cobblestone paving: many modest, slightly irregular rectangular and rounded polygon stones, small dark earthy joints, occasional tiny moss flecks only inside cracks. Stones worn smooth with restrained upper-left pale highlights and subtle texture variations. Rich hand-placed pixel clusters, crisp pixel art, not photographic and not flat vector. Logical design approximately 96x96 game pixels, shown cleanly enlarged. Stone sizes vary around 8-16 logical pixels, enough small paving stones across the tile to stay believable underneath a 48x64 character. No single giant focal stone, no border framing the tile, no grass edge, no shadows cast by absent objects, no building, no trees, no objects, no writing, no checkerboard, no watermark. Match saturated ochre dirt roads and warm yellow-green grass by using natural warm subdued stone colours, not bluish white, not olive mud. Every edge must continue seamlessly into the opposite edge. Fill the entire square with paving; no transparent margins. This is a material tile to assemble into the approved village plaza footprint, not a rendered scene."
+    }
+  ]
+}

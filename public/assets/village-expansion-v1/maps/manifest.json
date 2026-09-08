@@ -1,0 +1,454 @@
+{
+  "schemaVersion": 1,
+  "plan": "public/planning/village-layout-v1.json",
+  "planSha256": "8185a505f37834ff524620890f05cd061000ae773e361093df3f6934aa7ebf6a",
+  "sources": {
+    "spring": {
+      "path": "public/assets/seasons-v1/maps/farm-village-spring.png",
+      "sha256": "1aff3ff0fb6c5e497cce3912a3b38899ebdb4b73ff66eb78fa2e0d351a11d6e0"
+    },
+    "wang": {
+      "path": "public/assets/pixellab/terrain/grass-path-flat/tileset.png",
+      "sha256": "a2d26cbd74863bdc95cdfa01f5af2013f9215197047ad548107f18f08141fd38"
+    },
+    "wang_metadata": {
+      "path": "public/assets/pixellab/terrain/grass-path-flat/metadata.json",
+      "sha256": "6785c5da27a1beec0942cb334efa226c6834efacc1d59aea573c62302f4089b0"
+    },
+    "grass_path": {
+      "path": "public/assets/art-remaster-v1/source/terrain-grass-path.png",
+      "sha256": "f734c4f42f0b17796c356c193fc297b2c7e39ea6fc02039beadfa5abab8b1555"
+    },
+    "paving": {
+      "path": "public/assets/village-expansion-v1/source/paving.png",
+      "sha256": "3c30501973c8d4c782b22cd7bc6ed863aa01dcf2ae47414836dd2e593cd1cc27"
+    }
+  },
+  "crops": {
+    "ochre": {
+      "source": "grass_path",
+      "box": [
+        434,
+        16,
+        500,
+        184
+      ],
+      "nativeSize": [
+        22,
+        56
+      ],
+      "resampling": "nearest"
+    },
+    "path_palette": {
+      "source": "spring",
+      "box": [
+        324,
+        113,
+        376,
+        121
+      ],
+      "nativeSize": null,
+      "resampling": "none"
+    },
+    "path_grain": {
+      "source": "spring",
+      "box": [
+        197,
+        14,
+        208,
+        74
+      ],
+      "nativeSize": null,
+      "resampling": "none"
+    },
+    "bank": {
+      "source": "spring",
+      "box": [
+        269,
+        252,
+        279,
+        272
+      ],
+      "nativeSize": null,
+      "resampling": "none"
+    },
+    "paving": {
+      "source": "paving",
+      "box": [
+        0,
+        0,
+        1254,
+        1254
+      ],
+      "nativeSize": [
+        96,
+        96
+      ],
+      "resampling": "nearest"
+    }
+  },
+  "patchCrops": {
+    "meadow": [
+      [
+        254,
+        24,
+        414,
+        96
+      ],
+      [
+        44,
+        52,
+        140,
+        100
+      ],
+      [
+        40,
+        144,
+        150,
+        212
+      ],
+      [
+        72,
+        214,
+        152,
+        270
+      ]
+    ],
+    "water": [
+      [
+        245,
+        252,
+        262,
+        272
+      ],
+      [
+        204,
+        253,
+        216,
+        267
+      ],
+      [
+        236,
+        232,
+        244,
+        240
+      ],
+      [
+        248,
+        257,
+        266,
+        271
+      ]
+    ]
+  },
+  "assembly": {
+    "method": "original-pixel minimum-error overlap cuts",
+    "mirrored": false,
+    "rotated": false,
+    "randomPixels": false,
+    "meadow": {
+      "patch": 48,
+      "overlap": 10,
+      "seed": 64044
+    },
+    "water": {
+      "patch": 8,
+      "overlap": 3,
+      "seed": 65044
+    }
+  },
+  "runtime": "farm-village-spring.png",
+  "plazaMaterial": "generated flat stone paving",
+  "yardMaterial": "walkable grass garden with planned dirt roads only",
+  "excluded": [
+    "buildings",
+    "bell",
+    "old bell rock mound",
+    "NPCs",
+    "fences",
+    "crops"
+  ],
+  "checks": {
+    "dimensions": [
+      1024,
+      704
+    ],
+    "cellSize": 16,
+    "opaque": true,
+    "checkedCellCenters": 2816,
+    "centerCounts": {
+      "roads": 708,
+      "yards": 136,
+      "plaza": 143
+    },
+    "waterCellCount": 65,
+    "waterCells": [
+      [
+        47,
+        30
+      ],
+      [
+        48,
+        30
+      ],
+      [
+        49,
+        30
+      ],
+      [
+        50,
+        30
+      ],
+      [
+        51,
+        30
+      ],
+      [
+        52,
+        30
+      ],
+      [
+        46,
+        31
+      ],
+      [
+        47,
+        31
+      ],
+      [
+        48,
+        31
+      ],
+      [
+        49,
+        31
+      ],
+      [
+        50,
+        31
+      ],
+      [
+        51,
+        31
+      ],
+      [
+        52,
+        31
+      ],
+      [
+        53,
+        31
+      ],
+      [
+        46,
+        32
+      ],
+      [
+        47,
+        32
+      ],
+      [
+        48,
+        32
+      ],
+      [
+        49,
+        32
+      ],
+      [
+        50,
+        32
+      ],
+      [
+        51,
+        32
+      ],
+      [
+        52,
+        32
+      ],
+      [
+        53,
+        32
+      ],
+      [
+        54,
+        32
+      ],
+      [
+        46,
+        33
+      ],
+      [
+        47,
+        33
+      ],
+      [
+        48,
+        33
+      ],
+      [
+        49,
+        33
+      ],
+      [
+        50,
+        33
+      ],
+      [
+        51,
+        33
+      ],
+      [
+        52,
+        33
+      ],
+      [
+        53,
+        33
+      ],
+      [
+        54,
+        33
+      ],
+      [
+        55,
+        33
+      ],
+      [
+        45,
+        34
+      ],
+      [
+        46,
+        34
+      ],
+      [
+        47,
+        34
+      ],
+      [
+        48,
+        34
+      ],
+      [
+        49,
+        34
+      ],
+      [
+        50,
+        34
+      ],
+      [
+        51,
+        34
+      ],
+      [
+        52,
+        34
+      ],
+      [
+        53,
+        34
+      ],
+      [
+        54,
+        34
+      ],
+      [
+        55,
+        34
+      ],
+      [
+        46,
+        35
+      ],
+      [
+        47,
+        35
+      ],
+      [
+        48,
+        35
+      ],
+      [
+        49,
+        35
+      ],
+      [
+        50,
+        35
+      ],
+      [
+        51,
+        35
+      ],
+      [
+        52,
+        35
+      ],
+      [
+        53,
+        35
+      ],
+      [
+        54,
+        35
+      ],
+      [
+        47,
+        36
+      ],
+      [
+        48,
+        36
+      ],
+      [
+        49,
+        36
+      ],
+      [
+        50,
+        36
+      ],
+      [
+        51,
+        36
+      ],
+      [
+        52,
+        36
+      ],
+      [
+        53,
+        36
+      ],
+      [
+        54,
+        36
+      ],
+      [
+        48,
+        37
+      ],
+      [
+        49,
+        37
+      ],
+      [
+        50,
+        37
+      ],
+      [
+        51,
+        37
+      ]
+    ],
+    "doorCount": 8,
+    "waterRouteOverlapPixels": 0,
+    "renderedWaterCenterMismatches": 0,
+    "dryYardCells": 136,
+    "grassYardCellCenters": 79
+  },
+  "runtimeSha256": "a2130b52a969ea080752e77704dfab56d7f515b544a00f859cf19dceac8c67aa"
+}
