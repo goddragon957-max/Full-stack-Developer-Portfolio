@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import * as movementInput from '../src/game/movementInput.ts';
+import * as codeBarn from '../src/game/codeBarn.ts';
 import { NPC_WALK_SPRITES, PLAYER_WALK_SPRITES, getNpcSprite } from '../src/game/animationCatalog.ts';
 import { getNpcPatrolPose, NPC_PATROL_TICK_MS } from '../src/game/npcMotion.ts';
 
@@ -191,6 +192,10 @@ const sceneDependencies = {
   '../cameraController': { getFitCameraZoom, updateDeadZoneCamera },
   '../worldRegions': { PHASER_TILE_SIZE: 32 },
   '../../movementInput': movementInput,
+  '../../codeBarn': codeBarn,
+  '../../codeVillage/source': {isCodeVillageAsset:asset=>asset.startsWith('code-village:')},
+  '../../codeVillage/registry': {},
+  '../../codeVillage/art': {},
 };
 runInNewContext(ts.transpileModule(villageScene, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: false },
@@ -388,6 +393,48 @@ for (const [id, frames, stride] of [['player', PLAYER_WALK_SPRITES.right, 10], [
 
 assert(component.includes("'--npc-step-duration': `${NPC_PATROL_TICK_MS}ms`"), 'DOM NPC movement duration must come from the shared patrol cadence');
 assert(/\.entity-farmerHana\s*\{[^}]*left var\(--npc-step-duration, 280ms\) linear, top var\(--npc-step-duration, 280ms\) linear/.test(styles), 'Hana DOM interpolation must span the shared patrol interval');
+
+// Boot must leave generated identifiers for WorldScene, never enqueue an XHR.
+const bootModule = {};
+const bootFiles = [], bootFilters = [];
+runInNewContext(ts.transpileModule(bootScene, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: false },
+}).outputText, { exports:bootModule, require:id => id === '../bridge'
+  ? {collectSnapshotAssets:() => ['map.png',codeBarn.CODE_BARN_ASSET],getPhaserTextureKey:asset=>asset}
+  : sceneDependencies[id] });
+const barnBoot = new bootModule.BootScene({getSnapshot:()=>({})});
+barnBoot.textures = {exists:()=>false,get:key=>({setFilter(){bootFilters.push(key)}})};
+barnBoot.load = {image:(key,asset)=>bootFiles.push(asset),once(){}};
+barnBoot.scene = {start(){}};
+barnBoot.preload(); barnBoot.create();
+assert(bootFiles.join() === 'map.png' && bootFilters.join() === 'map.png', 'Boot must load/filter external assets only, not the code-barn sentinel');
+
+// The code barn is generated once, stays on its pixel grid, and never fetches PNGs.
+const barnScene = new sceneModule.WorldScene({});
+const barnTextures = new Map();
+let barnBuilds = 0, barnDestroyed = 0, barnRects = 0;
+const imagesBeforeBarn = sceneImages.length;
+barnScene.textures = { exists: key => barnTextures.has(key), get: key => barnTextures.get(key) };
+barnScene.make = { graphics: () => {
+  barnBuilds++;
+  return {
+    fillStyle() {},
+    fillRect(x,y,w,h) {
+      barnRects++;
+      assert([x,y,w,h].every(n => Number.isInteger(n)), 'Code barn details must stay on the integer world-pixel grid');
+      assert(x >= 0 && y >= 0 && w > 0 && h > 0 && x+w <= 128 && y+h <= 128, 'Code barn must stay inside its existing footprint');
+    },
+    generateTexture(key,width,height) {
+      assert(width === 128 && height === 128, 'Code barn must use the existing power-of-two canvas');
+      barnTextures.set(key,{setFilter() {}});
+    },
+    destroy() { barnDestroyed++; },
+  };
+} };
+await barnScene.ensureTexture(codeBarn.CODE_BARN_ASSET);
+await barnScene.ensureTexture(codeBarn.CODE_BARN_ASSET);
+assert(barnBuilds === 1 && barnDestroyed === 1 && barnRects === codeBarn.CODE_BARN_RECTS.length, 'Code barn should draw once, release Graphics, and reuse the cached texture');
+assert(sceneImages.length === imagesBeforeBarn, 'Code barn must not use the external image loader');
 
 // Image events may arrive after React unmount has destroyed the texture manager.
 const lateTextureScene = new sceneModule.WorldScene({});

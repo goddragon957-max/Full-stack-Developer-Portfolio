@@ -1,5 +1,13 @@
 # Mossbell Farm Verification
 
+## Code village comparison mode
+
+The `codex/code-village` branch adds `?village=code`. Original assets and default
+mode are preserved. Code and original routes each passed22 browser checks on
+desktop1440x900 and touch844x390. Code-mode movement has610 actual sampled frames
+plus16 Scene/bridge simulations. Detailed requirements, commands, artifacts and
+limits are recorded in `docs/code-village-verification.md`.
+
 ## 2026-09-07 Original Background and Overlap Fix
 
 - All public image assets and seasonal background routes match the approved pre-recolor version. Intro and pixel-art style are unchanged.

@@ -629,6 +629,11 @@ main[data-app="mossbell-farm"] {
   border-radius: 50%;
   font: 950 11px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
 }
+.farm-game[data-village-art="code"] .farm-crop-sprite { top: -16px; height: 48px; }
+.farm-game[data-village-art="code"] .code-furniture { width: 100%; height: 100%; image-rendering: pixelated; }
+.farm-game[data-village-art="code"] .outside-world .game-entity:not(.entity-life-npc):not(.entity-villageKeeper):not(.entity-mailbox) > .generated-sprite { width: 100%; height: 100%; }
+.farm-game[data-village-art="code"] .entity-villageKeeper .generated-sprite { height: 64px; }
+.farm-game[data-village-art="code"] .interior-actor > img { max-width: none; max-height: none; }
 .entity-mailbox .generated-sprite {
   position: absolute;
   left: 0;

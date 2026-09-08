@@ -16,6 +16,11 @@ Mossbell Farm is a game-first cozy farming RPG. The first screen is the playable
 
 ## Visual Direction
 
+The opt-in `?village=code` comparison mode is authored entirely from code drawing
+commands for Farm Village terrain, buildings, residents, core props and crops.
+It uses the same game data and leaves the default image-based mode and intro
+unchanged. See `docs/code-village-spec.md` and `docs/code-village-verification.md`.
+
 - Crisp high-detail pixel art with warm saturated colors and soft dark outlines
 - Orthographic RPG perspective and consistent upper-left lighting
 - Nearest-neighbor scaling and `image-rendering: pixelated`

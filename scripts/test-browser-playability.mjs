@@ -10,7 +10,7 @@ if (!runtime) throw new Error('Set PLAYWRIGHT_MODULE_PATH to an installed playwr
 const { chromium } = await import(pathToFileURL(runtime).href);
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL ?? 'msedge', headless: true });
 const baseUrl = process.env.MOSSBELL_TEST_URL ?? 'http://127.0.0.1:4193/';
-const output = '.omx/state/playability-v2';
+const output = process.env.MOSSBELL_TEST_OUTPUT ?? '.omx/state/playability-v2';
 mkdirSync(output, { recursive: true });
 const results = [];
 const errors = [];
@@ -48,8 +48,10 @@ async function check(name, operation) {
   catch (error) { results.push({ name, passed: false, error: error.message }); console.error(`FAIL ${name}: ${error.message}`); }
 }
 
-async function createPage(mobile = false) {
-  const context = await browser.newContext({ viewport: mobile ? { width: 844, height: 390 } : { width: 1440, height: 900 }, hasTouch: mobile, isMobile: mobile });
+async function createPage(mobile = false, record = false) {
+  const viewport = mobile ? { width: 844, height: 390 } : { width: 1440, height: 900 };
+  const context = await browser.newContext({ viewport, hasTouch: mobile, isMobile: mobile,
+    recordVideo: record && process.env.MOSSBELL_VIDEO_DIR ? {dir:process.env.MOSSBELL_VIDEO_DIR,size:viewport} : undefined });
   const page = await context.newPage();
   page.on('pageerror', error => {
     const detail = `${mobile ? 'mobile' : 'desktop'} ${new Date().toISOString()}: ${error.stack ?? error.message}`;
@@ -275,7 +277,7 @@ async function rest(page, mobile) {
   await leaveRoom(page, mobile);
 }
 async function firstQuest(mobile) {
-  const { page, context } = await createPage(mobile);
+  const { page, context } = await createPage(mobile,true);
   const mode = mobile ? 'mobile' : 'desktop';
   const startedAt = Date.now();
   const initialActivity = { ...activity };
@@ -522,8 +524,9 @@ async function firstQuest(mobile) {
     await page.screenshot({ path: `${output}/${mode}-failure.png` });
     throw error;
   } finally {
-    sessions.push({ mode, viewport: mobile ? '844x390 touch' : '1440x900 keyboard', completed, durationMs: Date.now() - startedAt, moves: activity.moves - initialActivity.moves, interactions: activity.interactions - initialActivity.interactions, sustainedCycles });
+    const video = page.video();
     await context.close();
+    sessions.push({ mode, viewport: mobile ? '844x390 touch' : '1440x900 keyboard', completed, durationMs: Date.now() - startedAt, moves: activity.moves - initialActivity.moves, interactions: activity.interactions - initialActivity.interactions, sustainedCycles, recording:video ? await video.path() : null });
   }
 }
 

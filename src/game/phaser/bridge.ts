@@ -49,6 +49,9 @@ export type PhaserSpriteSnapshot = {
   // the discrete one-tile snapshots instead of flipping a single frame per tile.
   // Three walk frames use 0-1-2-1; four frames play in their authored order.
   frames?: string[];
+  // Code-village neutral pose for this facing, used when rendered travel ends
+  // before React clears the walking flag. Action assets still take precedence.
+  idleAsset?: string;
   // Optional render-only duration for a waypoint step (e.g. a slow NPC patrol).
   moveDurationMs?: number;
 };
@@ -87,6 +90,8 @@ export type PhaserRegionTransitionSnapshot = {
 
 export type PhaserWorldSnapshot = {
   revision: string;
+  // Opt-in rendered-foot camera and grounded movement; omitted preserves default.
+  codeVillage?: boolean;
   region: RegionId;
   worldWidth: number;
   worldHeight: number;
@@ -174,9 +179,10 @@ export function collectSnapshotAssets(snapshot: PhaserWorldSnapshot) {
   const assets = new Set<string>([snapshot.mapAsset, snapshot.player.asset]);
   const addSprite = (sprite?: PhaserSpriteSnapshot) => {
     if (sprite?.asset) assets.add(sprite.asset);
+    if (sprite?.idleAsset) assets.add(sprite.idleAsset);
     sprite?.frames?.forEach((frame) => assets.add(frame));
   };
-  snapshot.player.frames?.forEach((frame) => assets.add(frame));
+  addSprite(snapshot.player);
 
   snapshot.entities.forEach(addSprite);
   snapshot.fences.forEach(addSprite);

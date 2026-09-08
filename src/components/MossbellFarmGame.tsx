@@ -5,6 +5,10 @@ import { MainStoryPanel } from './game/MainStoryPanel';
 import { StoryCutsceneOverlay } from './game/StoryCutsceneOverlay';
 import { PhaserGameHost } from './game/PhaserGameHost';
 import { TouchControls } from './game/TouchControls';
+import { CodeBarnSprite } from './game/CodeBarnSprite';
+import { CODE_BARN_ASSET } from '../game/codeBarn';
+import { codeAssetFromSource, projectCodeVillageSnapshot, type ActorPose } from '../game/codeVillage/source';
+import { codeVillageDataUrl, codeFurnitureDataUrl } from '../game/codeVillage/registry';
 import { getNearestEntity } from '../game/interactionTarget';
 import { getFirstQuestGuide, getFarmActionLabel } from '../game/questGuide';
 import { advanceDialoguePage, getDialoguePage } from '../game/dialoguePaging';
@@ -1323,6 +1327,8 @@ export function MossbellFarmGame() {
   const [playerAction, setPlayerAction] = useState<{ kind: PlayerAction; frame: number } | null>(null);
   const [viewport, setViewport] = useState<ViewportSize>(getInitialViewport);
   const [requestedRenderer] = useState<GameRenderer>(parseGameRenderer);
+  const [useCodeBarn] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('barn') === 'code');
+  const [useCodeVillage] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('village') === 'code');
   const [phaserReady, setPhaserReady] = useState(false);
   const [phaserRenderer, setPhaserRenderer] = useState<'webgl' | 'canvas' | 'none'>('none');
   const [phaserFallback, setPhaserFallback] = useState<string | null>(null);
@@ -1416,6 +1422,13 @@ export function MossbellFarmGame() {
 
   const villageTime = getVillageTime(timeMode, villageElapsedMs);
   const currentRegion = openWorldState.currentRegion;
+  const codeVillageActive = useCodeVillage && gameStarted && (scene === 'interior' || currentRegion === 'farm-village');
+  const displayAsset = useCallback((asset:string,id='',pose:ActorPose={}) => {
+    if(!codeVillageActive)return asset;
+    // Thumbnails for other regions retain their existing artwork outside this slice.
+    if(asset.includes('/maps/')&&!asset.includes('farm-village-')&&!asset.endsWith('-interior.png'))return asset;
+    return codeVillageDataUrl(codeAssetFromSource(asset,id,pose));
+  },[codeVillageActive]);
   const discoveredLandCount = LAND_REGION_IDS.filter((region) => openWorldState.discovered.includes(region)).length;
   const phaserOutdoorRequested = requestedRenderer === 'phaser'
     && gameStarted
@@ -2070,7 +2083,8 @@ export function MossbellFarmGame() {
     const phaserRegion = getPhaserWorldRegion(currentRegion, seasonState.season);
     const mapAsset = phaserRegion.mapAsset;
     const entitySprites = currentEntities.flatMap<PhaserSpriteSnapshot>((entity) => {
-      const asset = entity.id === 'villageKeeper' ? villageKeeperSprite : entity.sprite;
+      const asset = entity.id === 'barn' && useCodeBarn ? CODE_BARN_ASSET
+        : entity.id === 'villageKeeper' ? villageKeeperSprite : entity.sprite;
       if (!asset) return [];
       const isLifeNpc = Boolean(entityLifeNpcIds[entity.id] || entityOpenWorldNpcIds[entity.id]);
       if (entity.id === 'villageKeeper') {
@@ -2331,7 +2345,7 @@ export function MossbellFarmGame() {
     }
     const playerWidth = isSailing ? 80 : playerAction ? 64 : 48;
     const playerHeight = isSailing ? 80 : 64;
-    return {
+    const snapshot:PhaserWorldSnapshot = {
       revision: `${currentRegion}-${seasonState.year}-${seasonState.season}-${seasonState.day}-${villageTime.phase}-${lifeFrame}-${npcMotionTick}-${player.x}-${player.y}-${player.step}-${visibleFarmPlots.length}-${visibleFencePieces.length}-${getVisibleForageNodes(foragingState, currentRegion).length}-${visibleHuntingTracks.length}-${activeHuntingEncounter?.id ?? 'none'}-${regionTransition?.id ?? 0}-${regionTransition?.phase ?? 'idle'}`,
       region: currentRegion,
       worldWidth: phaserRegion.worldWidth,
@@ -2372,11 +2386,16 @@ export function MossbellFarmGame() {
       },
       hints: gameplayInputEnabled ? hints : [],
     };
+    if(!codeVillageActive)return snapshot;
+    const poses:Record<string,ActorPose>={player:{facing:player.facing,moving:player.walking,frame:playerAction?.frame??player.step%4,action:playerAction?.kind}};
+    for(const entity of currentEntities)if(entity.kind==='npc')poses[`entity-${entity.id}`]={facing:entity.npcFacing,frame:entity.npcFrame,moving:entity.npcMotion==='walking'};
+    return projectCodeVillageSnapshot(snapshot,poses);
   }, [
     activeFishingSpot,
     activeHuntingEncounter,
     commerceView,
     currentAmbientSprites,
+    codeVillageActive,
     currentEntities,
     currentRegion,
     farmActionFeedback,
@@ -2413,6 +2432,7 @@ export function MossbellFarmGame() {
     specialGateNearby,
     storyCutscene,
     timeMode,
+    useCodeBarn,
     villageKeeperSprite,
     villageLifeState.animals,
     villageLifeState.fencePieces,
@@ -2528,7 +2548,7 @@ export function MossbellFarmGame() {
   }, [activeHuntingEncounter, currentRegion, foragingState.collectedNodeIds, mapEntities, miniMapExploredCells, scene, storyDestination.entityId, storyDestination.region, visibleHuntingTracks]);
   const miniMap = (
     <div className={`mini-map ${scene === 'outside' ? 'is-detailed' : ''}`} aria-label="Current game map" data-minimap="detailed-v1" data-minimap-explored={scene === 'outside' ? miniMapExploredCells.length : undefined}>
-      {mapPreviewAsset && <img className="mini-map-image" src={mapPreviewAsset} alt="" aria-hidden="true" />}
+      {mapPreviewAsset && <img className="mini-map-image" src={displayAsset(mapPreviewAsset)} alt="" aria-hidden="true" />}
       <i className="mini-map-shade" aria-hidden="true" />
       {scene === 'outside' && (
         <>
@@ -4455,6 +4475,8 @@ export function MossbellFarmGame() {
       data-control-layout={isMobileInventory ? isTouchLandscape ? 'touch-landscape' : 'touch-portrait' : 'desktop'}
       data-game-world="playable-cozy-farm-rpg"
       data-game-renderer={effectiveRenderer}
+      data-barn-style={useCodeBarn ? 'code' : 'original'}
+      data-village-art={codeVillageActive ? 'code' : 'original'}
       data-game-renderer-request={requestedRenderer}
       data-phaser-ready={phaserReady ? 'true' : 'false'}
       data-phaser-runtime={phaserRenderer}
@@ -4687,7 +4709,7 @@ export function MossbellFarmGame() {
             </>
           ) : scene === 'outside' ? (
             <div className={`tile-world outside-world region-${currentRegion}`} style={domWorldCameraStyle} data-map-renderer="single-generated-map-image" data-world-region={currentRegion}>
-              <img className="world-map-image" src={getSeasonalMapAsset(currentRegion, seasonState.season)} alt={`${REGION_INFO[currentRegion].label} ${SEASON_INFO[seasonState.season].label} pixel map`} aria-hidden="true" data-world-map-image={`${currentRegion}-${seasonState.season}`} />
+              <img className="world-map-image" src={displayAsset(getSeasonalMapAsset(currentRegion, seasonState.season))} alt={`${REGION_INFO[currentRegion].label} ${SEASON_INFO[seasonState.season].label} pixel map`} aria-hidden="true" data-world-map-image={`${currentRegion}-${seasonState.season}`} />
               <div className="ambient-world-layer" data-ambient-layer="gpt-pixel-effects" aria-hidden="true">
                 {currentAmbientSprites.map((sprite) => {
                   const asset = sprite.kind === 'water'
@@ -4699,7 +4721,7 @@ export function MossbellFarmGame() {
                         : sprite.kind === 'window'
                           ? EFFECT_SPRITES.windowLight
                           : '/assets/art-remaster-v1/props/wildflowers.png';
-                  return <img key={sprite.id} className={`ambient-sprite kind-${sprite.kind}`} src={asset} style={{ left: sprite.x * TILE, top: sprite.y * TILE }} alt="" data-ambient-sprite={sprite.kind} />;
+                  return <img key={sprite.id} className={`ambient-sprite kind-${sprite.kind}`} src={displayAsset(asset)} style={{ left: sprite.x * TILE, top: sprite.y * TILE }} alt="" data-ambient-sprite={sprite.kind} />;
                 })}
               </div>
               <div className="region-nameplate" data-region-nameplate={currentRegion}>
@@ -4717,7 +4739,7 @@ export function MossbellFarmGame() {
                     data-ranch-fence-kind={piece.kind}
                     data-ranch-fence-orientation={orientation}
                   >
-                    <img src={RANCH_FENCE_SPRITES[orientation]} alt="" aria-hidden="true" />
+                    <img src={displayAsset(RANCH_FENCE_SPRITES[orientation])} alt="" aria-hidden="true" />
                   </div>
                 );
               })}
@@ -4727,7 +4749,8 @@ export function MossbellFarmGame() {
                 const openWorldNpcId = entityOpenWorldNpcIds[entity.id];
                 return (
                   <div key={entity.id} className={`game-entity entity-${entity.id} ${lifeNpcId || openWorldNpcId ? 'entity-life-npc' : ''} ${nearby?.id === entity.id ? 'is-nearby' : ''}`} style={{ left: entity.x * TILE, top: entity.y * TILE, width: entity.w * TILE, height: entity.h * TILE, zIndex: getEntityDepth(entity) }} data-entity-id={entity.id} data-npc-id={entity.id === 'villageKeeper' ? 'village-keeper' : undefined} data-life-npc-id={lifeNpcId} data-open-world-npc-id={openWorldNpcId} data-life-npc-schedule={lifeNpcId || openWorldNpcId ? villageTime.phase : undefined} data-npc-motion={entity.npcMotion} data-npc-facing={entity.npcFacing}>
-                    {entitySprite && <img className="sprite generated-sprite" src={entitySprite} alt="" aria-hidden="true" data-npc-frame={entity.npcFrame} />}
+                    {entity.id === 'barn' && useCodeBarn && !codeVillageActive ? <CodeBarnSprite />
+                      : entitySprite && <img className="sprite generated-sprite" src={displayAsset(entitySprite,entity.id,{facing:entity.npcFacing,frame:entity.npcFrame,moving:entity.npcMotion==='walking'})} alt="" aria-hidden="true" data-npc-frame={entity.npcFrame} />}
                     <b>{entity.label}</b>
                   </div>
                 );
@@ -4751,7 +4774,7 @@ export function MossbellFarmGame() {
                   aria-label="FARM MODE: E로 새 밭 만들기"
                   data-farm-build-cell={farmBuildTarget.id}
                 >
-                  <img src={TOOL_SPRITES.hoe} alt="" aria-hidden="true" />
+                  <img src={displayAsset(TOOL_SPRITES.hoe)} alt="" aria-hidden="true" />
                   <kbd>E</kbd>
                 </div>
               )}
@@ -4768,8 +4791,8 @@ export function MossbellFarmGame() {
                     data-farm-crop={plot.crop ?? ''}
                     data-farm-nearby={!farmBuildTarget && nearbyFarmPlot?.id === plot.id ? 'true' : 'false'}
                   >
-                    <img className="farm-plot-ground" src={getFarmGroundAsset(plot.stage)} alt="" aria-hidden="true" />
-                    {cropAsset && <img className="farm-crop-sprite" src={cropAsset} alt="" aria-hidden="true" />}
+                    <img className="farm-plot-ground" src={displayAsset(getFarmGroundAsset(plot.stage))} alt="" aria-hidden="true" />
+                    {cropAsset && <img className="farm-crop-sprite" src={displayAsset(cropAsset)} alt="" aria-hidden="true" />}
                     <span>{index + 1}</span>
                   </div>
                 );
@@ -4788,11 +4811,11 @@ export function MossbellFarmGame() {
                   data-fishing-cast-target={visibleFishingTarget.id}
                   data-fishing-habitat={visibleFishingTarget.habitat}
                 >
-                  <img className="fishing-ripple" src={EFFECT_SPRITES.ripple[fishingRippleFrame]} alt="" aria-hidden="true" />
+                  <img className="fishing-ripple" src={displayAsset(EFFECT_SPRITES.ripple[fishingRippleFrame])} alt="" aria-hidden="true" />
                   {activeFishingSpot && fishingSession.status !== 'success' && fishingSession.status !== 'escaped' && (
                     <>
                       <i className={`fishing-line facing-${visibleFishingTarget.facing}`} aria-hidden="true" />
-                      <img className="fishing-bobber" src={EFFECT_SPRITES.bobber} alt="" aria-hidden="true" />
+                      <img className="fishing-bobber" src={displayAsset(EFFECT_SPRITES.bobber)} alt="" aria-hidden="true" />
                     </>
                   )}
                 </div>
@@ -4813,9 +4836,9 @@ export function MossbellFarmGame() {
                     data-animal-species={info.species}
                     data-animal-status={status}
                   >
-                    <img src={getAnimalSprite(animalId, villageTime.phase, lifeFrame, status)} alt="" aria-hidden="true" />
-                    {animal.product && <img className="animal-product-ready" src={PRODUCT_INFO[animal.product].asset} alt="" aria-hidden="true" />}
-                    {status === 'happy' && <img className="animal-mood-sprite" src={EFFECT_SPRITES.heart} alt="" aria-hidden="true" />}
+                    <img src={displayAsset(getAnimalSprite(animalId, villageTime.phase, lifeFrame, status))} alt="" aria-hidden="true" />
+                    {animal.product && <img className="animal-product-ready" src={displayAsset(PRODUCT_INFO[animal.product].asset)} alt="" aria-hidden="true" />}
+                    {status === 'happy' && <img className="animal-mood-sprite" src={displayAsset(EFFECT_SPRITES.heart)} alt="" aria-hidden="true" />}
                     {showHints && isNearby && <kbd>E</kbd>}
                   </div>
                 );
@@ -4850,7 +4873,7 @@ export function MossbellFarmGame() {
                     data-hunting-track={track.id}
                     data-hunting-wildlife={track.wildlifeId}
                   >
-                    <img src={EFFECT_SPRITES.note} alt="" aria-hidden="true" />
+                    <img src={displayAsset(EFFECT_SPRITES.note)} alt="" aria-hidden="true" />
                     <span>TRACK</span>
                     {showHints && isNearby && <kbd>E</kbd>}
                   </div>
@@ -4873,7 +4896,7 @@ export function MossbellFarmGame() {
                   </div>
                 );
               })()}
-              <img className={`player-sprite facing-${player.facing} ${isSailing ? 'is-sea-vessel' : playerAction ? 'is-action' : player.walking ? 'is-walking' : 'is-idle'}`} src={worldPlayerSprite} style={{ left: player.x * TILE, top: player.y * TILE, zIndex: getPlayerDepth(player) }} alt={isSailing ? '조종 중인 모스벨 작은 배' : '움직일 수 있는 픽셀 농부'} data-player-sprite={worldPlayerSprite} data-player-action={isSailing ? 'sailing' : playerAction?.kind ?? 'idle'} data-player-action-frame={playerAction?.frame ?? 0} data-sprite-normalization="bottom-centered-transparent-canvas" />
+              <img className={`player-sprite facing-${player.facing} ${isSailing ? 'is-sea-vessel' : playerAction ? 'is-action' : player.walking ? 'is-walking' : 'is-idle'}`} src={displayAsset(worldPlayerSprite,'player',{facing:player.facing,moving:player.walking,frame:playerAction?.frame??player.step%4,action:playerAction?.kind})} style={{ left: player.x * TILE, top: player.y * TILE, zIndex: getPlayerDepth(player) }} alt={isSailing ? '조종 중인 모스벨 작은 배' : '움직일 수 있는 픽셀 농부'} data-player-sprite={worldPlayerSprite} data-player-action={isSailing ? 'sailing' : playerAction?.kind ?? 'idle'} data-player-action-frame={playerAction?.frame ?? 0} data-sprite-normalization="bottom-centered-transparent-canvas" />
               {forageFeedback && (
                 <div className="forage-feedback" style={{ left: forageFeedback.x * TILE, top: forageFeedback.y * TILE - 52, zIndex: 916 }} role="status" data-forage-feedback={forageFeedback.item}>
                   <img src={FORAGE_ITEM_INFO[forageFeedback.item].asset} alt="" aria-hidden="true" />
@@ -4924,14 +4947,14 @@ export function MossbellFarmGame() {
             </div>
           ) : (
             <div className="tile-world interior-world" style={domWorldCameraStyle}>
-              {currentInteriorInfo && <img className="interior-room-bg" src={currentInteriorInfo.mapAsset} alt={`${currentInteriorInfo.label} pixel interior`} />}
+              {currentInteriorInfo && <img className="interior-room-bg" src={displayAsset(currentInteriorInfo.mapAsset)} alt={`${currentInteriorInfo.label} pixel interior`} />}
               {currentInteriorEntities.map((entity) => (
                 <div key={entity.id} className={`game-entity interior-hotspot entity-${entity.id} ${entity.sprite ? 'interior-actor' : ''} ${nearby?.id === entity.id ? 'is-nearby' : ''}`} style={{ left: entity.x * TILE, top: entity.y * TILE, width: entity.w * TILE, height: entity.h * TILE, zIndex: getEntityDepth(entity) }} data-entity-id={entity.id}>
-                  {entity.sprite && <img src={entity.sprite} alt="" aria-hidden="true" />}
+                  {entity.sprite ? <img src={displayAsset(entity.sprite,entity.id)} alt="" aria-hidden="true" /> : codeVillageActive && <img className="code-furniture" src={codeFurnitureDataUrl(entity.id,entity.w*16,entity.h*16)} alt="" aria-hidden="true" />}
                   <b>{entity.label}</b>
                 </div>
               ))}
-              <img className={`player-sprite facing-${player.facing} ${playerAction ? 'is-action' : player.walking ? 'is-walking' : 'is-idle'}`} src={playerSprite} style={{ left: player.x * TILE, top: player.y * TILE }} alt="실내를 걷는 픽셀 농부" data-player-sprite={playerSprite} data-player-action={playerAction?.kind ?? 'idle'} data-player-action-frame={playerAction?.frame ?? 0} data-sprite-normalization="bottom-centered-transparent-canvas" />
+              <img className={`player-sprite facing-${player.facing} ${playerAction ? 'is-action' : player.walking ? 'is-walking' : 'is-idle'}`} src={displayAsset(playerSprite,'player',{facing:player.facing,moving:player.walking,frame:playerAction?.frame??player.step%4,action:playerAction?.kind})} style={{ left: player.x * TILE, top: player.y * TILE }} alt="실내를 걷는 픽셀 농부" data-player-sprite={playerSprite} data-player-action={playerAction?.kind ?? 'idle'} data-player-action-frame={playerAction?.frame ?? 0} data-sprite-normalization="bottom-centered-transparent-canvas" />
             </div>
           )}
           {gameStarted && scene === 'outside' && currentRegion === 'farm-village' && showHints && questWaypoint && nearby?.id !== questWaypoint.id && nearbyFarmPlot?.id !== questWaypoint.id && (
@@ -5194,7 +5217,7 @@ export function MossbellFarmGame() {
                             data-story-region={storyDestination.region === region ? 'target' : undefined}
                             aria-current={currentRegion === region ? 'location' : undefined}
                           >
-                            {discovered && <img className="world-region-thumb" src={getSeasonalMapAsset(region, seasonState.season)} alt="" aria-hidden="true" />}
+                            {discovered && <img className="world-region-thumb" src={displayAsset(getSeasonalMapAsset(region, seasonState.season))} alt="" aria-hidden="true" />}
                             <i className="world-region-shade" aria-hidden="true" />
                             <RegionIcon className="world-region-icon" aria-hidden="true" />
                             <span className="world-region-kicker">{discovered ? REGION_INFO[region].shortLabel : 'UNKNOWN'}</span>
@@ -5534,7 +5557,7 @@ export function MossbellFarmGame() {
               </header>
 
               <div className="inventory-player-status" data-player-status="inventory-rail">
-                <img src={playerSprite} alt="" aria-hidden="true" />
+                <img src={displayAsset(playerSprite,'player',{facing:player.facing,moving:player.walking,frame:playerAction?.frame??player.step%4,action:playerAction?.kind})} alt="" aria-hidden="true" />
                 <div>
                   <span>PLAYER</span>
                   <strong>MOSSBELL FARMER</strong>
@@ -5815,7 +5838,7 @@ export function MossbellFarmGame() {
             data-bottom-dialogue-bar="game-chat"
             data-dialogue-mode="bottom-bar"
           >
-            {dialoguePortrait && <img className="dialogue-portrait" src={dialoguePortrait} alt="" aria-hidden="true" data-dialogue-portrait={dialoguePortraitNpc} />}
+            {dialoguePortrait && <img className="dialogue-portrait" src={displayAsset(dialoguePortrait)} alt="" aria-hidden="true" data-dialogue-portrait={dialoguePortraitNpc} />}
             <span>{dialogue
               ? (interactionFocus === 'fishing' ? (visibleFishingTarget ? `${visibleFishingTarget.habitat.toUpperCase()} 물가` : '물가 찾는 중') : interactionFocus === 'ranch-fence' ? (ranchFenceTarget ? `울타리 · ${ranchFenceTarget.x}, ${ranchFenceTarget.y}` : '울타리를 놓을 땅') : interactionFocus === 'animal' && nearbyAnimal ? `${ANIMAL_INFO[nearbyAnimal.id].name} 가까이` : interactionFocus === 'farm-build' ? '새 밭을 만들 빈 땅' : interactionFocus === 'farm' && nearbyFarmPlot ? `밭 ${nearbyFarmPlot.id.replace('plot-', '')}` : interactionFocus === 'hunting' && (nearbyHuntingEncounter || nearbyHuntingTrack) ? `${HUNTING_WILDLIFE_INFO[(nearbyHuntingEncounter ?? nearbyHuntingTrack)!.wildlifeId].label} 가까이` : interactionFocus === 'forage' && nearbyForageNode ? `${FORAGE_ITEM_INFO[nearbyForageNode.item].label} 가까이` : interactionFocus === 'entity' && nearby ? `${nearby.name} 가까이` : dialogue.name)
               : `목표 · ${questLabels[questStage]}`}</span>
@@ -5828,7 +5851,7 @@ export function MossbellFarmGame() {
           <div className="mobile-tool-strip" role="toolbar" aria-label="빠른 도구 선택">
             {([...FARM_TOOLS, 'fishing-rod', 'pickaxe', 'fence-hammer'] as const).map((tool, index) => (
               <button key={tool} type="button" data-quick-tool={tool} disabled={!gameplayInputEnabled} aria-label={`${index + 1} · ${tool}`} aria-pressed={selectedGameTool === tool} onClick={() => handleGameInputIntent({ type: 'select-tool', tool })}>
-                <img src={TOOL_SPRITES[tool]} alt="" /><kbd>{index + 1}</kbd>
+                <img src={displayAsset(TOOL_SPRITES[tool])} alt="" /><kbd>{index + 1}</kbd>
               </button>
             ))}
           </div>

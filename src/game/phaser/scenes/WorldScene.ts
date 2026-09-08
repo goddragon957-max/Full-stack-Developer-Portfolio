@@ -10,6 +10,10 @@ import {
 } from '../bridge';
 import { updateDeadZoneCamera } from '../cameraController';
 import { PHASER_TILE_SIZE } from '../worldRegions';
+import { CODE_BARN_ASSET, CODE_BARN_SIZE, drawCodeBarn } from '../../codeBarn';
+import { isCodeVillageAsset } from '../../codeVillage/source';
+import { getCodeVillageArt } from '../../codeVillage/registry';
+import { drawPixelArt } from '../../codeVillage/art';
 import {
   MOVE_INTERVAL_MS,
   shouldUseNativeKeyboard,
@@ -64,7 +68,10 @@ type SpriteMotionTarget = {
   asset: string;
   walking: boolean;
   frames?: string[];
+  idleAsset?: string;
   speedPxPerMs?: number;
+  // Accepted snapshot destinations, in order, for the code-village renderer.
+  waypoints?: SpriteMotionTarget[];
 };
 
 const SPRITE_POSITION_EPSILON = 0.01;
@@ -117,6 +124,7 @@ export class WorldScene extends Phaser.Scene {
 
   update(time: number, delta: number) {
     this.updateSpriteMotion(delta);
+    if (this.snapshot?.codeVillage) this.syncCameraViewport(this.snapshot);
     if (!this.snapshot?.inputEnabled) {
       if (this.pressedDirections.length > 0) this.clearMovement();
       return;
@@ -246,6 +254,32 @@ export class WorldScene extends Phaser.Scene {
     const existing = this.pendingTextures.get(key);
     if (existing) return existing;
 
+    if (isCodeVillageAsset(asset)) {
+      const graphics = this.make.graphics({x:0,y:0},false);
+      try {
+        const art=getCodeVillageArt(asset);
+        drawPixelArt(graphics,art,1);
+        graphics.generateTexture(key,art.width,art.height);
+        this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        return Promise.resolve();
+      } catch(error) {return Promise.reject(error);}
+      finally {graphics.destroy();}
+    }
+
+    if (asset === CODE_BARN_ASSET) {
+      const graphics = this.make.graphics({ x: 0, y: 0 }, false);
+      try {
+        drawCodeBarn(graphics);
+        graphics.generateTexture(key, CODE_BARN_SIZE, CODE_BARN_SIZE);
+        this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        return Promise.resolve();
+      } catch (error) {
+        return Promise.reject(error);
+      } finally {
+        graphics.destroy();
+      }
+    }
+
     const pending = new Promise<void>((resolve, reject) => {
       const image = new Image();
       image.decoding = 'async';
@@ -270,11 +304,12 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private renderWorld(snapshot: PhaserWorldSnapshot) {
-    this.syncCameraViewport(snapshot);
+    if (!snapshot.codeVillage) this.syncCameraViewport(snapshot);
 
     this.reconcileMapLayer(snapshot);
     this.reconcileSprites(this.collectSprites(snapshot));
     this.reconcileHints(snapshot.hints);
+    if (snapshot.codeVillage) this.syncCameraViewport(snapshot);
   }
 
   private handleScaleResize() {
@@ -284,8 +319,13 @@ export class WorldScene extends Phaser.Scene {
   private syncCameraViewport(snapshot: PhaserWorldSnapshot) {
     const canvasWidth = Math.max(1, this.game.canvas.width);
     const canvasHeight = Math.max(1, this.game.canvas.height);
-    const targetX = snapshot.player.x + snapshot.player.width / 2;
-    const targetY = snapshot.player.y + snapshot.player.height - 8;
+    const renderedPlayer = snapshot.codeVillage ? this.spriteObjects.get(snapshot.player.id) : undefined;
+    const targetX = renderedPlayer
+      ? renderedPlayer.x + renderedPlayer.displayWidth * (0.5 - renderedPlayer.originX)
+      : snapshot.player.x + snapshot.player.width / 2;
+    const targetY = renderedPlayer
+      ? renderedPlayer.y + renderedPlayer.displayHeight * (1 - renderedPlayer.originY) - 8
+      : snapshot.player.y + snapshot.player.height - 8;
     const camera = this.cameras.main;
     const previousScrollX = this.cameraScrollX;
     const previousScrollY = this.cameraScrollY;
@@ -382,9 +422,11 @@ export class WorldScene extends Phaser.Scene {
 
   private reconcileSprites(sprites: PhaserSpriteSnapshot[]) {
     const liveIds = new Set<string>();
+    const codeVillage = Boolean(this.snapshot?.codeVillage);
     sprites.forEach((sprite) => {
       const orderedWalk = sprite.frames?.length === 4;
-      const textureKey = getPhaserTextureKey(orderedWalk ? sprite.frames![0] : sprite.asset);
+      const textureKey = getPhaserTextureKey(codeVillage ? sprite.idleAsset ?? sprite.asset
+        : orderedWalk ? sprite.frames![0] : sprite.asset);
       if (!this.textures.exists(textureKey)) return;
       liveIds.add(sprite.id);
 
@@ -399,9 +441,9 @@ export class WorldScene extends Phaser.Scene {
       const previousTarget = this.spriteTargets.get(sprite.id);
       const continuingOrderedWalk = orderedWalk && previousTarget?.walking
         && previousTarget.frames?.[0] === sprite.frames?.[0];
-      if (orderedWalk && !continuingOrderedWalk) this.strideDistance.set(sprite.id, 0);
+      if (!codeVillage && orderedWalk && !continuingOrderedWalk) this.strideDistance.set(sprite.id, 0);
       // React's time-based DOM pose must not interrupt a distance-based gait.
-      if (image.texture.key !== textureKey && !continuingOrderedWalk) image.setTexture(textureKey);
+      if (!codeVillage && image.texture.key !== textureKey && !continuingOrderedWalk) image.setTexture(textureKey);
       image
         .setOrigin(sprite.originX ?? 0, sprite.originY ?? 0)
         .setDisplaySize(sprite.width, sprite.height)
@@ -411,6 +453,10 @@ export class WorldScene extends Phaser.Scene {
       image.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
 
       const smooth = this.shouldSmoothSprite(sprite.id);
+      if (codeVillage) {
+        this.reconcileCodeVillageMotion(sprite, image, smooth, dimensionsChanged);
+        return;
+      }
       const distance = Phaser.Math.Distance.Between(image.x, image.y, sprite.x, sprite.y);
       if (!smooth || dimensionsChanged || (sprite.id !== 'player' && distance > MAX_INTERPOLATED_DISTANCE)) {
         image.setPosition(sprite.x, sprite.y);
@@ -457,6 +503,54 @@ export class WorldScene extends Phaser.Scene {
     return id === 'player' || id.startsWith('entity-') || id.startsWith('animal-');
   }
 
+  private reconcileCodeVillageMotion(sprite: PhaserSpriteSnapshot, image: Phaser.GameObjects.Image, smooth: boolean, dimensionsChanged: boolean) {
+    const previousTarget = this.spriteTargets.get(sprite.id);
+    const waypoints = previousTarget?.waypoints ?? [];
+    const previousFrames = waypoints[0]?.frames;
+    const target: SpriteMotionTarget = {
+      x: sprite.x, y: sprite.y, depth: sprite.depth, smooth,
+      asset: sprite.asset, idleAsset: sprite.idleAsset,
+      walking: Boolean(sprite.frames), frames: sprite.frames,
+    };
+    const distance = Math.hypot(sprite.x - image.x, sprite.y - image.y);
+    if (!smooth || dimensionsChanged || (sprite.id !== 'player' && distance > MAX_INTERPOLATED_DISTANCE)) {
+      waypoints.length = 0;
+      image.setPosition(sprite.x, sprite.y);
+    } else if (!previousTarget || previousTarget.x !== sprite.x || previousTarget.y !== sprite.y) {
+      // Do not cut diagonally across a turn, or erase a tile on fast reversal.
+      // These are render waypoints only; React still approves every destination.
+      const start = waypoints[waypoints.length - 1] ?? image;
+      const legDistance = Math.hypot(sprite.x - start.x, sprite.y - start.y);
+      if (legDistance > SPRITE_POSITION_EPSILON) {
+        waypoints.push({ ...target, speedPxPerMs: sprite.moveDurationMs && sprite.moveDurationMs > 0
+          ? legDistance / sprite.moveDurationMs : undefined });
+      }
+    }
+    const action = !sprite.frames && (!sprite.idleAsset || sprite.asset !== sprite.idleAsset);
+    if (action) waypoints.forEach((waypoint) => { waypoint.frames = undefined; });
+    target.waypoints = waypoints;
+    this.spriteTargets.set(sprite.id, target);
+    if (waypoints.length === 0) {
+      this.settleSpriteMotion(sprite.id, image, target);
+      return;
+    }
+    // A wall-facing or release snapshot cannot rotate an unfinished leg. Its
+    // new facing becomes visible at rest; a later accepted leg owns its own gait.
+    const frames = waypoints[0].frames;
+    if (frames?.[0] !== previousFrames?.[0]) {
+      const continuingNpc = sprite.id !== 'player' && previousTarget?.walking
+        && previousTarget.frames?.[0] === frames?.[0];
+      if (!continuingNpc) this.strideDistance.set(sprite.id, 0);
+      this.advanceWalkFrame(sprite.id, image, frames, 0);
+    }
+    if (!frames) {
+      const assetKey = getPhaserTextureKey(sprite.asset);
+      if (image.texture.key !== assetKey) image.setTexture(assetKey);
+    }
+    image.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    image.setDepth(sprite.depth + (image.y - sprite.y) * 10 / PHASER_TILE_SIZE);
+  }
+
   private updateSpriteMotion(delta: number) {
     const camera = this.cameras.main;
     this.spriteTargets.forEach((target, id) => {
@@ -466,6 +560,10 @@ export class WorldScene extends Phaser.Scene {
       // A following camera may leave the trailing player behind the viewport.
       // Keep that sprite advancing so it can catch up and re-enter the screen.
       if (id !== 'player' && !Phaser.Geom.Intersects.RectangleToRectangle(camera.worldView, image.getBounds())) return;
+      if (this.snapshot?.codeVillage) {
+        this.updateCodeVillageMotion(id, image, target, delta);
+        return;
+      }
       const dx = target.x - image.x;
       const dy = target.y - image.y;
       const distance = Math.hypot(dx, dy);
@@ -486,12 +584,46 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
+  private updateCodeVillageMotion(id: string, image: Phaser.GameObjects.Image, target: SpriteMotionTarget, delta: number) {
+    const waypoints = target.waypoints ?? [];
+    let remainingMs = Math.max(0, delta);
+    let routeDistance = 0;
+    let from = { x: image.x, y: image.y };
+    for (const waypoint of waypoints) {
+      routeDistance += Math.hypot(waypoint.x - from.x, waypoint.y - from.y);
+      from = waypoint;
+    }
+    const followerSpeed = BASE_SPRITE_SPEED_PX_PER_MS * Math.max(1, routeDistance / PHASER_TILE_SIZE);
+    while (waypoints.length > 0) {
+      const waypoint = waypoints[0];
+      const dx = waypoint.x - image.x, dy = waypoint.y - image.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance > SPRITE_POSITION_EPSILON && remainingMs <= 0) break;
+      const speed = waypoint.speedPxPerMs ?? followerSpeed;
+      const step = Math.min(distance, speed * remainingMs);
+      const reached = distance - step < SPRITE_POSITION_EPSILON;
+      if (reached) image.setPosition(waypoint.x, waypoint.y);
+      else image.setPosition(image.x + dx / distance * step, image.y + dy / distance * step);
+      if (step > 0) this.advanceWalkFrame(id, image, waypoint.frames, step);
+      remainingMs = Math.max(0, remainingMs - step / speed);
+      if (!reached) break;
+      waypoints.shift();
+      if (waypoints.length > 0 && waypoints[0].frames?.[0] !== waypoint.frames?.[0]) {
+        this.strideDistance.set(id, 0);
+        this.advanceWalkFrame(id, image, waypoints[0].frames, 0);
+      }
+    }
+    image.setDepth(target.depth + (image.y - target.y) * 10 / PHASER_TILE_SIZE);
+    if (waypoints.length === 0) this.settleSpriteMotion(id, image, target);
+  }
+
   private settleSpriteMotion(id: string, image: Phaser.GameObjects.Image, target: SpriteMotionTarget) {
     image.setDepth(target.depth);
+    const codeVillage = Boolean(this.snapshot?.codeVillage);
     // Preserve an ordered gait across successive quarter-tile waypoints.
-    if (!target.walking || target.frames?.length !== 4) this.strideDistance.set(id, 0);
-    if (target.walking) return;
-    const assetKey = getPhaserTextureKey(target.asset);
+    if (!target.walking || (!codeVillage && target.frames?.length !== 4) || (codeVillage && id === 'player')) this.strideDistance.set(id, 0);
+    if (target.walking && !codeVillage) return;
+    const assetKey = getPhaserTextureKey(codeVillage && target.walking ? target.idleAsset ?? target.asset : target.asset);
     if (image.texture.key !== assetKey && this.textures.exists(assetKey)) {
       image.setTexture(assetKey);
       image.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
@@ -502,10 +634,11 @@ export class WorldScene extends Phaser.Scene {
     if (!frames || frames.length < 2) return;
     const travelled = (this.strideDistance.get(id) ?? 0) + moved;
     this.strideDistance.set(id, travelled);
-    const stride = id === 'player' ? WALK_STRIDE_PX
+    const stride = this.snapshot?.codeVillage ? PHASER_TILE_SIZE / frames.length
+      : id === 'player' ? WALK_STRIDE_PX
       : frames.length === 4 ? ORDERED_NPC_WALK_STRIDE_PX : NPC_WALK_STRIDE_PX;
     const phase = Math.floor(travelled / stride);
-    const cycleIndex = frames.length === 4 ? phase % frames.length : WALK_CYCLE[phase % WALK_CYCLE.length];
+    const cycleIndex = this.snapshot?.codeVillage || frames.length === 4 ? phase % frames.length : WALK_CYCLE[phase % WALK_CYCLE.length];
     const frameKey = getPhaserTextureKey(frames[cycleIndex % frames.length]);
     if (image.texture.key !== frameKey && this.textures.exists(frameKey)) {
       image.setTexture(frameKey);
