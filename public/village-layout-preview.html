@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="/assets/art-remaster-v2/runtime/buildings/farmhouse.png">
+<title>모스벨 마을 · 64×44 배치안</title>
+<style>
+:root{--paper:#f5f1e7;--surface:#fffdf7;--ink:#343b32;--muted:#65705e;--line:#d5d7c8;--land:#eff0df;--road:#ddcda9;--yard:#e7dcc4;--stone:#dddcd3;--water:#a6c4cd;--crop:#bdb989;--accent:#27634f;--accent-soft:#dce8dc;--alert:#8c4a34;font-family:"Malgun Gothic",system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}body{margin:0}button,select,input{font:inherit}a{color:var(--accent)}
+.page{max-width:1320px;margin:auto;padding:20px 24px}.head{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:18px}.kicker{font-size:11px;letter-spacing:.12em;color:var(--muted)}h1{font-size:24px;font-weight:650;margin:4px 0 5px}.head p{margin:0;font-size:13px;color:var(--muted)}.head nav{display:flex;gap:16px;font-size:13px;white-space:nowrap}.scope{color:var(--alert);font-weight:600}
+.layout{display:grid;grid-template-columns:minmax(0,1fr)230px;gap:20px}.map-area{min-width:0}.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:13px}.toolbar label{display:flex;align-items:center;gap:8px}select{max-width:220px;padding:8px 30px 8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink)}.measure{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}input[type=checkbox]{accent-color:var(--accent)}
+.map-scroll{overflow:auto;background:var(--surface);border:1px solid var(--line)}svg{display:block;width:100%;height:auto;min-width:660px;image-rendering:pixelated}.map text{font-family:"Malgun Gothic",system-ui,sans-serif;font-size:16px;fill:var(--ink);pointer-events:none;paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}.map .zone-label{font-size:17px;font-weight:650;fill:var(--muted)}.map .tick{font-size:12px;stroke:none;fill:var(--muted)}.map .building{cursor:pointer}.map .footprint{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3;opacity:.35}.map .selected .footprint{stroke:var(--accent);stroke-width:3;stroke-dasharray:none;opacity:1}.map .door{fill:var(--surface);stroke:var(--accent);stroke-width:2}.map .selected .door{fill:var(--accent)}.map .route{fill:none;stroke:var(--accent);stroke-width:4;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:7 5;pointer-events:none}.map .route-outline{fill:none;stroke:var(--surface);stroke-width:7;stroke-linejoin:round;pointer-events:none}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:10px 0 0}.legend span{display:flex;align-items:center;gap:6px}.swatch{width:16px;height:8px;background:var(--road)}.swatch.yard{background:var(--yard);border:1px solid var(--line)}.swatch.door{width:8px;height:8px;border:2px solid var(--accent);border-radius:50%;background:var(--surface)}
+aside{border-left:1px solid var(--line);padding:6px 0 0 18px}aside h2{font-size:18px;margin:0 0 10px}aside p{font-size:13px;line-height:1.75;margin:0 0 16px}aside h3{font-size:13px;margin:26px 0 10px}aside ul{padding-left:17px;font-size:13px;line-height:1.9;margin:0}#distance{font-size:20px;font-weight:650;color:var(--accent);margin-bottom:4px}.caption{font-size:12px;color:var(--muted)}.phase-note{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}.error{color:var(--alert);padding:20px}.footer{font-size:12px;color:var(--muted);margin-top:18px}
+@media(max-width:900px){.page{padding:14px 16px}.head{align-items:flex-start}.head nav{flex-direction:column;gap:8px}.layout{grid-template-columns:1fr}.toolbar .measure{margin-left:0}aside{border-left:0;border-top:1px solid var(--line);padding:16px 0;display:grid;grid-template-columns:1fr 1fr;gap:20px}h1{font-size:21px}select{min-height:44px}.toolbar label{min-height:44px}.map text{font-size:18px}.map .zone-label{font-size:20px}}
+@media(max-width:520px){.head{display:block}.head nav{flex-direction:row;margin-top:12px}.head p{line-height:1.6}.toolbar{gap:8px}aside{display:block}.phase-note{margin-top:14px}.map-scroll{max-height:72vh}.footer{line-height:1.7}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="head"><div><div class="kicker">MOSSBELL FARM / LAYOUT STUDY 01</div><h1>마을에 길과 마당을 돌려놓기</h1><p><span class="scope">배치 검토용 · 게임 그래픽 아님</span> &nbsp; 건물 크기는 유지하고, 마을 면적을 4배로.</p></div><nav><a href="/?village=frontage">현재 농가 수정본</a><a href="/">원본 게임</a></nav></header>
+  <main class="layout">
+    <section class="map-area" aria-label="마을 전체 배치">
+      <div class="toolbar"><label for="destination">농가에서 <select id="destination" aria-label="경로 목적지"></select></label><label><input id="show-phase" type="checkbox" checked> 1차 제작 구간</label><span class="measure">64 × 44칸 · 기존 32 × 22칸</span></div>
+      <div class="map-scroll"><svg class="map" id="map" viewBox="-16 -28 1056 752" role="img" aria-label="주택, 중앙 종 광장, 시장, 농장과 연못을 잇는 64×44 마을 배치도"><title>모스벨 마을 확장 배치도</title></svg></div>
+      <div class="legend"><span><i class="swatch"></i>큰길·샛길</span><span><i class="swatch yard"></i>집 앞 마당</span><span><i class="swatch door"></i>문·접근 위치</span><span>건물을 누르면 농가에서 가는 길 표시</span></div>
+    </section>
+    <aside aria-label="선택한 동선"><section aria-live="polite"><h2 id="selected-name">배치 불러오는 중</h2><p id="selected-note"></p><p id="distance"></p><p class="caption">170ms/칸으로 계산한 이동 시간 추정치.<br>실제 플레이 측정값은 아님.</p></section><section><h3>이 배치에서 달라지는 점</h3><ul><li>모든 집 문에 마당과 연결길</li><li>주택–농장 사이 직결 샛길</li><li>바위 언덕 없는 평평한 종 광장</li><li>시장과 목장의 통행 공간 분리</li></ul><div class="phase-note"><strong>먼저 만들 구간</strong><p>점선 안의 주택–종 광장 거리.<br>배치가 정해지면 이 구간을 실제 게임 미술과 조작으로 제작.</p></div></section></aside>
+  </main>
+  <p class="footer">그림은 원본 건물의 크기·위치 비교용입니다. 지면 색과 격자는 설계 표시이며 게임에 적용할 배경이 아닙니다. 원본 게임·저장 데이터는 변경하지 않습니다.</p>
+</div>
+<script type="module">
+import {findRoute,createWalkable} from './planning/village-layout.mjs';
+const map=document.getElementById('map'),select=document.getElementById('destination'),S=16,NS='http://www.w3.org/2000/svg';
+const node=(name,attrs={},text)=>{const el=document.createElementNS(NS,name);for(const [key,value] of Object.entries(attrs))el.setAttribute(key,String(value));if(text!==undefined)el.textContent=text;return el;};
+const rect=(r,attrs={})=>node('rect',{x:r.x*S,y:r.y*S,width:r.w*S,height:r.h*S,...attrs});
+try{
+  const response=await fetch('./planning/village-layout-v1.json');if(!response.ok)throw new Error('배치 데이터를 불러오지 못했습니다.');const plan=await response.json();
+  const definitions=node('defs');const grid=node('pattern',{id:'grid',width:S,height:S,patternUnits:'userSpaceOnUse'});grid.append(node('path',{d:`M ${S} 0 H 0 V ${S}`,fill:'none',stroke:'var(--line)','stroke-width':.5}));definitions.append(grid);
+  const hatch=node('pattern',{id:'field',width:8,height:8,patternUnits:'userSpaceOnUse'});hatch.append(node('rect',{width:8,height:8,fill:'var(--crop)'}),node('path',{d:'M 0 8 L 8 0',stroke:'var(--surface)','stroke-width':1,opacity:.5}));definitions.append(hatch);map.append(definitions);
+  map.append(rect({x:0,y:0,w:plan.width,h:plan.height},{fill:'var(--land)'}));
+  for(const zone of plan.zones)map.append(rect(zone,{fill:'var(--surface)',opacity:.38,stroke:'var(--line)','stroke-dasharray':'4 5'}));
+  for(const r of plan.roads)map.append(rect(r,{fill:'var(--road)'}));
+  map.append(rect(plan.plaza,{fill:'var(--stone)',stroke:'var(--line)'}));
+  for(const r of plan.yards)map.append(rect(r,{fill:'var(--yard)'}));
+  for(const r of plan.fields)map.append(rect(r,{fill:'url(#field)',stroke:'var(--muted)','stroke-width':1}));
+  map.append(rect(plan.ranch,{fill:'var(--accent-soft)',stroke:'var(--muted)','stroke-width':2,'stroke-dasharray':'5 3'}));
+  map.append(node('polygon',{points:plan.pond.map(([x,y])=>`${x*S},${y*S}`).join(' '),fill:'var(--water)',stroke:'var(--muted)','stroke-width':1}));
+  map.append(rect({x:0,y:0,w:plan.width,h:plan.height},{fill:'url(#grid)','pointer-events':'none'}));
+  const phase=rect({x:5,y:5,w:37,h:22},{fill:'none',stroke:'var(--accent)','stroke-width':2,'stroke-dasharray':'10 7',opacity:.65});map.append(phase);
+  const routeOutline=node('polyline',{class:'route-outline'}),routeLine=node('polyline',{class:'route'});map.append(routeOutline,routeLine);
+  for(const zone of plan.zones)map.append(node('text',{x:(zone.x+.5)*S,y:(zone.y+(zone.id==='farm'?-.3:.9))*S,class:'zone-label'},zone.label));
+  map.append(node('text',{x:34.5*S,y:15.5*S,'text-anchor':'middle',class:'zone-label'},'중앙 종 광장'));
+  map.append(node('text',{x:9*S,y:37.8*S,'text-anchor':'middle'},'목장'));
+  map.append(node('text',{x:51*S,y:34.3*S,'text-anchor':'middle'},'연못'));
+  const targets=[...plan.buildings.map(b=>({...b,point:b.door})),...plan.destinations];
+  for(const b of plan.buildings){
+    const g=node('g',{class:'building','data-target':b.id});g.append(rect(b,{class:'footprint'}));
+    // Center the original image's doorway on its approach tile, not the lot corner.
+    g.append(node('image',{href:b.asset,x:(b.door[0]+.5-b.w/2)*S,y:b.y*S,width:b.w*S,height:b.h*S,preserveAspectRatio:'xMidYMax meet'}));
+    g.append(node('circle',{cx:(b.door[0]+.5)*S,cy:(b.door[1]+.5)*S,r:3.5,class:'door'}));
+    g.append(node('text',{x:(b.door[0]+.5)*S,y:(b.id==='oldBell'?20.6:b.y-.45)*S,'text-anchor':'middle'},b.label));
+    g.append(node('title',{},b.note));map.append(g);
+  }
+  for(const t of plan.destinations){map.append(node('circle',{cx:(t.point[0]+.5)*S,cy:(t.point[1]+.5)*S,r:4,class:'door','data-target':t.id}));}
+  for(let x=0;x<=plan.width;x+=8)map.append(node('text',{x:x*S,y:-10,class:'tick','text-anchor':'middle'},x));
+  const home=plan.buildings.find(b=>b.id==='farmhouse').door;
+  for(const t of targets){const option=document.createElement('option');option.value=t.id;option.textContent=t.label;select.append(option);}
+  function choose(id){const target=targets.find(t=>t.id===id);if(!target)return;const route=findRoute(plan,home,target.point),steps=route.length-1;
+    select.value=id;map.dataset.selected=id;map.dataset.routeSteps=String(steps);map.dataset.walkable=String(createWalkable(plan).size);
+    const points=route.map(([x,y])=>`${(x+.5)*S},${(y+.5)*S}`).join(' ');routeLine.setAttribute('points',points);routeOutline.setAttribute('points',points);
+    map.querySelectorAll('.building').forEach(g=>g.classList.toggle('selected',g.dataset.target===id));
+    document.getElementById('selected-name').textContent=`농가 → ${target.label}`;document.getElementById('selected-note').textContent=target.note;
+    document.getElementById('distance').textContent=route.length?`${steps}칸 · 약 ${(steps*plan.stepMs/1000).toFixed(1)}초`:'연결되지 않은 경로';
+  }
+  select.addEventListener('change',()=>choose(select.value));map.addEventListener('click',event=>{const target=event.target.closest('[data-target]');if(target)choose(target.dataset.target);});
+  document.getElementById('show-phase').addEventListener('change',event=>phase.style.display=event.target.checked?'':'none');
+  choose('oldBell');map.dataset.ready='true';
+}catch(error){document.getElementById('selected-name').textContent='배치를 불러오지 못했어요';document.getElementById('selected-note').textContent=error.message;document.getElementById('selected-note').setAttribute('role','alert');console.error(error);}
+</script>
+</body>
+</html>

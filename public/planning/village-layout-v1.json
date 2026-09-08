@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "width": 64,
+  "height": 44,
+  "stepMs": 170,
+  "phase": "layout-review",
+  "plaza": {"x":28,"y":16,"w":13,"h":11},
+  "zones": [
+    {"id":"homes","label":"주택 · 집마다 마당","x":4,"y":3,"w":23,"h":18},
+    {"id":"market","label":"시장 거리","x":42,"y":8,"w":17,"h":13},
+    {"id":"farm","label":"농장 · 목장","x":4,"y":25,"w":25,"h":17},
+    {"id":"park","label":"연못 · 산책길","x":42,"y":27,"w":19,"h":15}
+  ],
+  "roads": [
+    {"x":0,"y":21,"w":64,"h":3},
+    {"x":32,"y":0,"w":3,"h":44},
+    {"x":4,"y":13,"w":31,"h":3},
+    {"x":16,"y":13,"w":3,"h":11},
+    {"x":9,"y":10,"w":3,"h":5},
+    {"x":21,"y":10,"w":3,"h":5},
+    {"x":9,"y":19,"w":3,"h":4},
+    {"x":45,"y":16,"w":3,"h":8},
+    {"x":53,"y":16,"w":3,"h":8},
+    {"x":14,"y":22,"w":3,"h":21},
+    {"x":16,"y":26,"w":13,"h":2},
+    {"x":9,"y":31,"w":8,"h":3},
+    {"x":5,"y":40,"w":12,"h":2},
+    {"x":40,"y":24,"w":3,"h":6},
+    {"x":39,"y":28,"w":22,"h":2},
+    {"x":59,"y":28,"w":2,"h":13},
+    {"x":33,"y":39,"w":28,"h":2}
+  ],
+  "yards": [
+    {"x":6,"y":10,"w":8,"h":3},
+    {"x":18,"y":10,"w":8,"h":3},
+    {"x":6,"y":19,"w":8,"h":2},
+    {"x":42,"y":16,"w":8,"h":3},
+    {"x":50,"y":16,"w":8,"h":3},
+    {"x":6,"y":31,"w":8,"h":3}
+  ],
+  "buildings": [
+    {"id":"farmhouse","label":"우리 농가","x":8,"y":6,"w":4,"h":4,"door":[10,10],"asset":"/assets/art-remaster-v2/runtime/buildings/farmhouse.png","note":"문 → 개인 마당 → 주택 골목. 집 크기는 원본과 같다."},
+    {"id":"hanaCottage","label":"하나의 집","x":20,"y":6,"w":4,"h":4,"door":[22,10],"asset":"/assets/art-remaster-v2/runtime/buildings/hana-cottage.png","note":"다른 집과 붙지 않는 마당과 좌우 여유 공간."},
+    {"id":"junCottage","label":"준의 집","x":8,"y":15,"w":4,"h":4,"door":[10,19],"asset":"/assets/art-remaster-v2/runtime/buildings/jun-cottage.png","note":"농장과 가까운 집. 문 앞 샛길이 큰길과 연결된다."},
+    {"id":"workshop","label":"씨앗 가게","x":44,"y":12,"w":4,"h":4,"door":[46,16],"asset":"/assets/art-remaster-v2/runtime/buildings/shop.png","note":"장터와 같은 거리. 진열물은 문 앞 통행선을 피해서 배치한다."},
+    {"id":"market","label":"장터","x":52,"y":12,"w":4,"h":4,"door":[54,16],"asset":"/assets/art-remaster-v2/runtime/buildings/market-stall.png","note":"구매 공간과 큰길 사이에 넓은 앞마당을 둔다."},
+    {"id":"barn","label":"헛간","x":8,"y":27,"w":4,"h":4,"door":[10,31],"asset":"/assets/art-remaster-v2/runtime/buildings/barn.png","note":"목장 옆 별도 진입 마당. 밭으로 가는 길과 문이 겹치지 않는다."},
+    {"id":"oldBell","label":"마을 종","x":33,"y":17,"w":2,"h":2,"door":[34,19],"asset":"/assets/story-v1/runtime/old-bell.png","surface":"flat-plaza","note":"평평한 돌 광장에 종과 받침을 한 세트로 제작. 기존 바위 언덕은 사용하지 않는다."},
+    {"id":"board","label":"게시판","x":38,"y":24,"w":2,"h":2,"door":[39,26],"asset":"/assets/art-remaster-v2/runtime/first-route/quest-board.png","note":"광장 가장자리에서 읽는다. 큰길 가운데에 세우지 않는다."}
+  ],
+  "pond": [[47,30],[53,30],[56,33],[55,37],[49,38],[45,35]],
+  "fields": [{"x":19,"y":29,"w":4,"h":3},{"x":24,"y":29,"w":4,"h":3},{"x":19,"y":34,"w":4,"h":3},{"x":24,"y":34,"w":4,"h":3}],
+  "ranch": {"x":5,"y":35,"w":8,"h":5},
+  "destinations": [
+    {"id":"crops","label":"밭 입구","point":[22,27],"note":"중앙 농로에서 네 구획의 밭으로 진입한다."},
+    {"id":"ranch","label":"목장 문","point":[9,40],"note":"울타리 문과 헛간 앞길을 분리해 통행을 확보한다."},
+    {"id":"pond","label":"연못 산책길","point":[49,28],"note":"물가와 큰길 사이에 여유를 두고 연못을 따라 걷는다."},
+    {"id":"west","label":"서쪽 연결길","point":[0,22],"note":"다른 지역과 이어지는 출구 후보. 실제 전이는 다음 통합 단계다."},
+    {"id":"east","label":"동쪽 연결길","point":[63,22],"note":"기존 지역 연결을 보존하도록 실제 전이 좌표는 통합 시 결정한다."},
+    {"id":"north","label":"북쪽 길","point":[33,0],"note":"숲 방향으로 이어질 여유 공간."},
+    {"id":"south","label":"남쪽 길","point":[33,43],"note":"마을 바깥 농로와 연결할 여유 공간."}
+  ]
+}
