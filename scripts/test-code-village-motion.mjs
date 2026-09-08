@@ -403,6 +403,24 @@ test('expanded world can retain the original readable artwork scale',()=>{
   close(result.zoom,1.40625,'Expansion must not shrink characters to fit the larger map');
 });
 
+test('only an explicit E press starts an interaction in either artwork mode', () => {
+  for (const mode of [false, true]) {
+    const { scene, intents, publish } = makeScene(mode);
+    publish(actor(), { inputEnabled: true });
+    const event = { code: 'Space', repeat: false, preventDefault() {} };
+    scene.handleKeyDown(event);
+    assert.equal(intents.length, 0, 'Space must not open world interaction');
+    scene.handleKeyDown({ ...event, code: 'KeyE' });
+    assert.equal(intents.length, 1);
+    assert.equal(intents[0].type, 'interact');
+    scene.handleKeyDown({ ...event, code: 'KeyE', repeat: true });
+    assert.equal(intents.length, 1, 'Held E must not repeat actions');
+    publish(actor(), { inputEnabled: false });
+    scene.handleKeyDown({ ...event, code: 'KeyE' });
+    assert.equal(intents.length, 1, 'Closed input gate must block E');
+  }
+});
+
 const failures = [];
 for (const { name, run } of cases) {
   try { run(); } catch (error) { failures.push(`${name}: ${error.message}`); }

@@ -583,8 +583,9 @@ try {
     assert.equal(await desktop.page.locator('.mobile-inventory-toggle').isVisible(), true, 'Desktop must expose the compact BAG trigger');
     assert.equal(await desktop.page.locator('.game-objective-chip').isVisible(), true);
     const tools = await desktop.page.locator('.mobile-tool-strip').boundingBox();
-    const dialogue = await desktop.page.locator('.dialogue-box').boundingBox();
-    assert(tools.y + tools.height <= dialogue.y && dialogue.y - tools.y < 90, 'Desktop tools must dock immediately above dialogue');
+    assert.equal(await desktop.page.locator('.dialogue-box').count(), 0, 'Idle play must not show a narration ribbon');
+    assert.equal(Number(state.dialogueBarHeight), 0);
+    assert(tools.y + tools.height <= 390 && 390 - tools.y - tools.height < 20, 'Desktop tools must dock at the bottom edge when dialogue is closed');
   });
   await desktop.context.close();
 

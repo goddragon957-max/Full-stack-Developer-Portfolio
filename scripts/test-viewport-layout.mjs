@@ -30,8 +30,9 @@ assert(/font-size:\s*12px/.test(openParagraphRule), 'Open dialogue copy must fit
 assert(/line-height:\s*1\.25/.test(openParagraphRule), 'Open dialogue lines must use compact leading');
 assert(game.includes('data-scroll-policy="viewport-contained"'), 'Fullscreen game must declare its no-scroll layout policy');
 assert(game.includes('function getDialogueBarHeight(viewport: ViewportSize, dialogueOpen: boolean)'), 'Dialogue height must switch between compact and open overlay states');
-assert(game.includes('const DESKTOP_COLLAPSED_DIALOGUE_HEIGHT = 54;'), 'Desktop status bar must stay compact while dialogue is closed');
-assert(game.includes('const MOBILE_COLLAPSED_DIALOGUE_HEIGHT = 52;'), 'Mobile status bar must stay compact while dialogue is closed');
+assert(game.includes('if (!dialogueOpen) return 0;'), 'Closed dialogue must reserve no idle narration strip on desktop or touch');
+assert(game.includes('{dialogue && <div'), 'Only explicit dialogue may mount the bottom bar');
+assert(!game.includes('is-collapsed'), 'Idle proximity narration must not be rendered');
 assert(game.includes('const OPEN_DIALOGUE_HEIGHT = 96;'), 'Paged dialogue must use a compact readable ribbon');
 assert(game.includes('const COMPACT_LANDSCAPE_DIALOGUE_HEIGHT = 64;'), 'Touch landscape dialogue must use a 64px focus ribbon');
 assert(game.includes('viewport.height <= 420'), '844x390 handheld landscape must use the compact dialogue contract');

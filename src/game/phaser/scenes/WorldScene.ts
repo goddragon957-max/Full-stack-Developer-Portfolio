@@ -150,7 +150,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     if (event.repeat) return;
-    if (event.code === 'KeyE' || event.code === 'Space') {
+    if (event.code === 'KeyE') {
       event.preventDefault();
       this.bridge.emitInputIntent({ type: 'interact' });
       return;

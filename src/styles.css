@@ -58,7 +58,7 @@ main[data-app="mossbell-farm"] {
     radial-gradient(circle at 86% 10%, rgba(111,189,85,.18), transparent 22vw),
     linear-gradient(180deg, #2b1c11 0%, #61411f 52%, #1c130d 100%);
   word-break: keep-all;
-  --dialogue-bar-height: 120px;
+  --dialogue-bar-height: 0px;
   --inventory-rail-width: 368px;
   --inventory-content-width: 368px;
 }
@@ -785,11 +785,6 @@ main[data-app="mossbell-farm"] {
 .fishing-action-hint > strong { color: #c7f5f2; }
 .world-hint-layer .fishing-action-hint { translate: -50% calc(-100% - 58px); }
 .world-hint-layer .fishing-action-hint.is-below-player { translate: -50% 38px; }
-@media (min-width: 621px) {
-  .dialogue-box.is-collapsed span { font-size: 11px; }
-  .dialogue-box.is-collapsed strong { font-size: 16px; }
-  .dialogue-box.is-collapsed em { font-size: 11px; }
-}
 .forage-feedback {
   position: absolute;
   width: 116px;
@@ -2218,43 +2213,6 @@ main[data-app="mossbell-farm"] {
   outline: 4px solid #9fe089;
   outline-offset: -6px;
   box-shadow: inset 0 0 0 3px rgba(255,255,255,.7), 0 0 0 4px #31502c, 0 5px 0 rgba(66,38,18,.38);
-}
-
-.dialogue-box.is-collapsed {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  align-content: center;
-  column-gap: 16px;
-  overflow: hidden;
-  padding: 7px clamp(14px, 3vw, 32px);
-  border-top-width: 3px;
-  box-shadow: 0 -3px 0 rgba(58, 38, 23, .36), 0 -10px 28px rgba(34, 20, 10, .18);
-}
-.dialogue-box.is-collapsed::after { display: none; }
-.dialogue-box.is-collapsed span {
-  grid-column: 1;
-  grid-row: 1;
-  font-size: 9px;
-}
-.dialogue-box.is-collapsed strong {
-  grid-column: 1;
-  grid-row: 2;
-  min-width: 0;
-  margin: 3px 0 0;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  font-size: 13px;
-  line-height: 1.15;
-}
-.dialogue-box.is-collapsed em {
-  grid-column: 2;
-  grid-row: 1 / 3;
-  align-self: center;
-  margin: 0;
-  white-space: nowrap;
 }
 
 .settings-window {

@@ -521,8 +521,6 @@ const INTRO_TITLE = 'MOSSBELL FARM';
 const PLAYER_STEP_GLIDE_LAG = 1.25;
 const MOBILE_CAMERA_BREAKPOINT = 620;
 const TABLET_CAMERA_BREAKPOINT = 980;
-const DESKTOP_COLLAPSED_DIALOGUE_HEIGHT = 54;
-const MOBILE_COLLAPSED_DIALOGUE_HEIGHT = 52;
 const OPEN_DIALOGUE_HEIGHT = 96;
 const SHORT_OPEN_DIALOGUE_HEIGHT = 96;
 const COMPACT_LANDSCAPE_DIALOGUE_HEIGHT = 64;
@@ -1119,11 +1117,7 @@ function getMobileControlsHeight(viewport: ViewportSize) {
 }
 
 function getDialogueBarHeight(viewport: ViewportSize, dialogueOpen: boolean) {
-  if (!dialogueOpen) {
-    return usesTouchLayout(viewport)
-      ? MOBILE_COLLAPSED_DIALOGUE_HEIGHT
-      : DESKTOP_COLLAPSED_DIALOGUE_HEIGHT;
-  }
+  if (!dialogueOpen) return 0;
   if (isCompactTouchLandscape(viewport)) return COMPACT_LANDSCAPE_DIALOGUE_HEIGHT;
   return viewport.height <= 620 ? SHORT_OPEN_DIALOGUE_HEIGHT : OPEN_DIALOGUE_HEIGHT;
 }
@@ -3052,7 +3046,7 @@ export function MossbellFarmGame() {
     setFenceHammerSelected(true);
   }, [finishFishingFailure]);
 
-  const advanceLifeToNextDay = useCallback(() => {
+  const advanceLifeToNextDay = useCallback((showSummary = false) => {
     const currentVillageLife = villageLifeStateRef.current;
     const currentSeason = seasonStateRef.current;
     const nextDay = currentVillageLife.day + 1;
@@ -3120,6 +3114,7 @@ export function MossbellFarmGame() {
       }, 3_200);
       if (earnings.unlocked.length > 0) triggerCelebration('economy-milestone');
     }
+    if (!showSummary) return;
     const nextFestival = getActiveFestival(nextSeason);
     setDialogue({
       ...farmPatchEntity,
@@ -3493,19 +3488,6 @@ export function MossbellFarmGame() {
       farmStateRef.current = result.state;
       setFarmState(result.state);
     }
-    setDialogue({
-      ...farmPatchEntity,
-      name: 'New Farm Plot',
-      label: 'FARM MODE',
-      prompt: result.message,
-      dialogue: [
-        result.message,
-        result.changed
-          ? `현재 밭 ${result.state.plots.length}칸. 씨앗을 선택해 바로 심을 수 있습니다.`
-          : '괭이를 들고 집, 길, 물가에서 떨어진 빈 땅을 바라보세요.',
-      ],
-      tags: ['Farm Mode', 'Hoe', farmBuildTarget.id],
-    });
     return true;
   }, [canTillFarmCell, farmBuildTarget, playPlayerAction, showFarmActionFeedback]);
 
@@ -3575,11 +3557,7 @@ export function MossbellFarmGame() {
             : 'water';
       showFarmActionFeedback(feedbackKind, nearbyFarmPlot.x, nearbyFarmPlot.y);
     }
-    const dialogueLines = [result.message];
-    let dialogueName = `Farm Plot ${nearbyFarmPlot.id.replace('plot-', '')}`;
-
     if (result.harvestedCrop) {
-      const cropInfo = FARM_CROP_INFO[result.harvestedCrop];
       const quality = result.harvestedQuality ?? 'normal';
       dispatchStoryEvent({
         type: 'crop-harvest',
@@ -3590,12 +3568,6 @@ export function MossbellFarmGame() {
       });
       showHarvestFeedback(result.harvestedCrop, quality, nearbyFarmPlot.x, nearbyFarmPlot.y);
       if (!hadFirstHarvest) triggerCelebration('first-harvest');
-      dialogueName = cropInfo.label;
-      dialogueLines.push(cropInfo.description);
-      dialogueLines.push(`수확 품질: ${quality.toUpperCase()}`);
-      if (result.firstOfType) {
-        dialogueLines.push(`농장 도감 해금: ${cropInfo.journalTitle}`);
-      }
 
       if (FARM_LIFE_CROPS.includes(result.harvestedCrop)) {
         const nextLifeState = recordCropHarvestForQuest(villageLifeStateRef.current, result.harvestedCrop);
@@ -3608,20 +3580,10 @@ export function MossbellFarmGame() {
         setHarvestCount(nextHarvestCount);
         if (nextHarvestCount === 3) {
           setQuestStage('inspect-barn');
-          dialogueLines.push('작물 3개를 모두 수확했습니다. 다음은 남쪽 헛간입니다.');
-        } else {
-          dialogueLines.push(`퀘스트 수확 진행: ${nextHarvestCount}/3`);
         }
       }
     }
 
-    setDialogue({
-      ...farmPatchEntity,
-      name: dialogueName,
-      prompt: result.message,
-      dialogue: dialogueLines.length > 4 ? [...dialogueLines.slice(0, 3), dialogueLines[dialogueLines.length - 1]] : dialogueLines,
-      tags: result.harvestedCrop ? [result.harvestedCrop, result.harvestedQuality ?? 'normal', 'Harvest'] : [currentFarm.selectedTool, nearbyFarmPlot.stage],
-    });
     return true;
   }, [dispatchStoryEvent, harvestCount, nearbyFarmPlot, nextStoryActionId, playPlayerAction, questStage, showEconomyMessage, showFarmActionFeedback, showHarvestFeedback, triggerCelebration]);
 
@@ -3739,7 +3701,7 @@ export function MossbellFarmGame() {
     }
     if (target.id === 'farmhouseBed' && scene === 'interior') {
       resetVillageClock();
-      advanceLifeToNextDay();
+      advanceLifeToNextDay(true);
       return;
     }
     if (target.id === 'farmhouseChest' && scene === 'interior') {
@@ -4349,7 +4311,7 @@ export function MossbellFarmGame() {
         return;
       }
 
-      if (event.code === 'KeyE' || event.code === 'Space') {
+      if (event.code === 'KeyE') {
         event.preventDefault();
         if (event.repeat) return;
         interactRef.current();
@@ -4388,35 +4350,6 @@ export function MossbellFarmGame() {
     };
   }, [advanceDialogue, canContinue, closeMobileInventory, closeStoryCutscene, continueGame, dialogue, newGame, storyCutscene, usePhaserOutdoor]);
 
-  const farmBuildPrompt = farmBuildTarget
-    ? `FARM MODE · 빈 땅 (${farmBuildTarget.x}, ${farmBuildTarget.y}) · E로 밭 만들기`
-    : null;
-  const farmPrompt = nearbyFarmPlot
-    ? `밭 ${nearbyFarmPlot.id.replace('plot-', '')} · ${farmStageLabels[nearbyFarmPlot.stage]} · ${FARM_TOOL_INFO[farmState.selectedTool].label}`
-    : null;
-  const ranchFencePrompt = ranchFenceTarget
-    ? `${ranchFenceTarget.action === 'remove' ? '철거' : ranchFenceTarget.kind === 'gate' ? '문 설치' : '울타리 설치'} · (${ranchFenceTarget.x}, ${ranchFenceTarget.y}) · E`
-    : fenceHammerSelected
-      ? '울타리 망치 · 빈 땅이나 기존 울타리를 바라보세요.'
-      : null;
-  const fishingPrompt = fishingSession.status !== 'idle'
-    ? fishingFeedback?.detail ?? '찌를 바라보고 입질을 기다리세요.'
-    : fishingCastTarget
-      ? `${fishingCastTarget.habitat === 'pond' ? '연못' : fishingCastTarget.habitat === 'river' ? '강' : '바다'} 낚시 · E로 캐스팅`
-      : fishingRodSelected
-        ? '물가 가까이에서 물을 바라보세요.'
-        : null;
-  const animalPrompt = nearbyAnimal
-    ? `${ANIMAL_INFO[nearbyAnimal.id].name} · ${getAnimalStatus(villageLifeState.animals[nearbyAnimal.id], villageTime.phase)} · E로 돌보기`
-    : null;
-  const foragePrompt = nearbyForageNode
-    ? `${FORAGE_ITEM_INFO[nearbyForageNode.item].label} · ${nearbyForageNode.tool === 'pickaxe' ? '곡괭이 [5]' : 'E로 채집'}`
-    : null;
-  const huntingPrompt = nearbyHuntingEncounter
-    ? `${HUNTING_WILDLIFE_INFO[nearbyHuntingEncounter.wildlifeId].label} · E로 현장 관찰`
-    : nearbyHuntingTrack
-      ? `${HUNTING_WILDLIFE_INFO[nearbyHuntingTrack.wildlifeId].label}의 발자국 · E로 조사`
-      : null;
   const interactionFocus = fishingHasPriority
     ? 'fishing'
     : fenceHammerSelected
@@ -4451,21 +4384,6 @@ export function MossbellFarmGame() {
             : interactionFocus === 'forage'
             ? nearbyForageNode?.id
             : nearby?.id;
-  const prompt = interactionFocus === 'fishing'
-    ? fishingPrompt
-    : interactionFocus === 'ranch-fence'
-      ? ranchFencePrompt
-    : interactionFocus === 'animal'
-      ? animalPrompt
-      : interactionFocus === 'farm-build'
-        ? farmBuildPrompt
-        : interactionFocus === 'farm'
-          ? farmPrompt
-          : interactionFocus === 'hunting'
-            ? huntingPrompt
-          : interactionFocus === 'forage'
-            ? foragePrompt
-            : nearby?.prompt ?? fishingPrompt ?? ranchFencePrompt ?? (scene === 'outside' ? questObjective : '가구나 문 가까이에서 E를 눌러 살펴보세요.');
   const actionLabel = interactionFocus === 'farm' && nearbyFarmPlot ? getFarmActionLabel(nearbyFarmPlot.stage, farmState.selectedTool)
     : interactionFocus === 'fishing' ? fishingSession.status === 'bite' ? '지금 당기기' : '낚시'
       : interactionFocus === 'farm-build' ? '밭 만들기'
@@ -5431,7 +5349,7 @@ export function MossbellFarmGame() {
                     type="button"
                     className="next-day-button"
                     data-advance-village-day="manual-rest"
-                    onClick={advanceLifeToNextDay}
+                    onClick={() => advanceLifeToNextDay(true)}
                   >
                     <Moon aria-hidden="true" />
                     <span>REST TO NEXT DAY</span>
@@ -5852,8 +5770,8 @@ export function MossbellFarmGame() {
             </div>
           </aside>
 
-          <div
-            className={`dialogue-box ${dialogueOpen ? 'is-open' : 'is-collapsed'} ${dialoguePortrait ? 'has-portrait' : ''} bottom-dialogue-bar`}
+          {dialogue && <div
+            className={`dialogue-box is-open ${dialoguePortrait ? 'has-portrait' : ''} bottom-dialogue-bar`}
             role="status"
             aria-live="polite"
             data-dialogue-box="game-dialogue"
@@ -5861,14 +5779,12 @@ export function MossbellFarmGame() {
             data-dialogue-mode="bottom-bar"
           >
             {dialoguePortrait && <img className="dialogue-portrait" src={displayAsset(dialoguePortrait)} alt="" aria-hidden="true" data-dialogue-portrait={dialoguePortraitNpc} />}
-            <span>{dialogue
-              ? (interactionFocus === 'fishing' ? (visibleFishingTarget ? `${visibleFishingTarget.habitat.toUpperCase()} 물가` : '물가 찾는 중') : interactionFocus === 'ranch-fence' ? (ranchFenceTarget ? `울타리 · ${ranchFenceTarget.x}, ${ranchFenceTarget.y}` : '울타리를 놓을 땅') : interactionFocus === 'animal' && nearbyAnimal ? `${ANIMAL_INFO[nearbyAnimal.id].name} 가까이` : interactionFocus === 'farm-build' ? '새 밭을 만들 빈 땅' : interactionFocus === 'farm' && nearbyFarmPlot ? `밭 ${nearbyFarmPlot.id.replace('plot-', '')}` : interactionFocus === 'hunting' && (nearbyHuntingEncounter || nearbyHuntingTrack) ? `${HUNTING_WILDLIFE_INFO[(nearbyHuntingEncounter ?? nearbyHuntingTrack)!.wildlifeId].label} 가까이` : interactionFocus === 'forage' && nearbyForageNode ? `${FORAGE_ITEM_INFO[nearbyForageNode.item].label} 가까이` : interactionFocus === 'entity' && nearby ? `${nearby.name} 가까이` : dialogue.name)
-              : `목표 · ${questLabels[questStage]}`}</span>
-            <strong>{dialogue ? dialogue.name : prompt}</strong>
-            {dialogue && <p key={dialoguePage}>{getDialoguePage(dialogue.dialogue, dialoguePage)}</p>}
-            {dialogue && dialogue.dialogue.length > 1 && <small className="dialogue-page-count">{dialoguePage + 1}/{dialogue.dialogue.length}</small>}
-            <em>{dialogue ? `[E] ${dialoguePage + 1 < dialogue.dialogue.length ? '다음' : '닫기'}` : interactionFocus === 'none' ? 'WASD / 방향키로 이동' : `[E] ${actionLabel}`}</em>
-          </div>
+            <span>{dialogue.label}</span>
+            <strong>{dialogue.name}</strong>
+            <p key={dialoguePage}>{getDialoguePage(dialogue.dialogue, dialoguePage)}</p>
+            {dialogue.dialogue.length > 1 && <small className="dialogue-page-count">{dialoguePage + 1}/{dialogue.dialogue.length}</small>}
+            <em>{`[E] ${dialoguePage + 1 < dialogue.dialogue.length ? '다음' : '닫기'}`}</em>
+          </div>}
 
           <div className="mobile-tool-strip" role="toolbar" aria-label="빠른 도구 선택">
             {([...FARM_TOOLS, 'fishing-rod', 'pickaxe', 'fence-hammer'] as const).map((tool, index) => (

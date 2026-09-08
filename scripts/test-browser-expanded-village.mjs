@@ -18,6 +18,12 @@ const world=game('src/game/openWorld.ts'),layout=game('src/game/villageLayout.ts
 const plannedRoads=createWalkable(expansion.EXPANDED_VILLAGE_PLAN);
 const directions={up:[0,-1,'ArrowUp'],down:[0,1,'ArrowDown'],left:[-1,0,'ArrowLeft'],right:[1,0,'ArrowRight']};
 const read=page=>page.locator('[data-ui-pass="mossbell-farm-game"]').evaluate(el=>({...el.dataset}));
+async function assertQuiet(page,context){
+  const state=await read(page);
+  assert.equal(state.dialogueOpen,'false',`${context}: no unsolicited dialogue`);
+  assert.equal(state.dialogueBarHeight,'0',`${context}: no idle narration strip`);
+  assert.equal(await page.locator('[data-dialogue-box="game-dialogue"]').count(),0,`${context}: no proximity copy in the DOM`);
+}
 const browser=await chromium.launch({channel:'msedge',headless:true}),reports=[],errors=[];
 async function press(page,mobile,selector){if(mobile)await page.locator(selector).tap();else await page.locator(selector).click();}
 async function move(page,mobile,direction,report){report.moves++;if(mobile)await page.locator(`[data-direction="${direction}"]`).tap();else await page.keyboard.press(directions[direction][2]);await page.waitForTimeout(185);}
@@ -67,11 +73,11 @@ try{
   const context=await browser.newContext({viewport,hasTouch:mobile,isMobile:mobile,recordVideo:{dir:`${out}/recordings`,size:viewport}});
   const report={name,passed:false,moves:0,interactions:0,samples:[],checkpoints:[]};reports.push(report);
   const original=await context.newPage();await original.goto('http://127.0.0.1:4193/',{waitUntil:'networkidle'});await original.getByRole('button',{name:'NEW GAME',exact:true}).click();await original.locator('[data-phaser-status="ready"]').waitFor();const originalBefore=await read(original);
-  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(['error','warning'].includes(m.type()))errors.push(m.text());});
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(['error','warning'].includes(m.type()))errors.push(`${m.text()} ${m.location().url}`);});
   try{
    await page.goto(url,{waitUntil:'networkidle'});await page.getByRole('button',{name:'NEW GAME',exact:true})[mobile?'tap':'click']();await page.locator('[data-phaser-status="ready"]').waitFor();
    assert.equal((await read(page)).expandedVillage,'true');assert.equal((await read(page)).mapGrid,'64x44');assert.deepEqual([(await read(page)).playerX,(await read(page)).playerY],['10','11']);
-   await shot(page,`${name}-home`);report.checkpoints.push('new-game');
+   await shot(page,`${name}-home`);await assertQuiet(page,'new game');report.checkpoints.push('new-game');
    if(visualOnly){
      await walk(page,mobile,10,13,report);await walk(page,mobile,33,13,report);await walk(page,mobile,34,19,report);await move(page,mobile,'up',report);await shot(page,`${name}-bell`);
      await walk(page,mobile,39,26,report);await press(page,mobile,'.gear-button');await page.getByRole('button',{name:'MAP',exact:true})[mobile?'tap':'click']();
@@ -87,19 +93,24 @@ try{
    await walk(page,mobile,9,11,report);await move(page,mobile,'left',report);assert.equal((await read(page)).nearbyObject,'mailbox');await action(page,mobile,report);assert.equal((await read(page)).questStage,'visit-seed-shop');await dismiss(page,mobile,report);report.checkpoints.push('mailbox');
    await walk(page,mobile,10,10,report);await move(page,mobile,'up',report);assert.equal((await read(page)).playerY,'10','House wall blocks input');await enter(page,mobile,'farmhouse',report);await leave(page,mobile,report);report.checkpoints.push('farmhouse-entry-return');
    await walk(page,mobile,31,21,report);await move(page,mobile,'up',report);
-   assert.equal((await read(page)).nearbyObject,'villageKeeper','The plaza resident must be reachable through the street');await action(page,mobile,report);assert.equal((await read(page)).dialogueOpen,'true');await dismiss(page,mobile,report);report.checkpoints.push('keeper-dialogue');
+   assert.equal((await read(page)).nearbyObject,'villageKeeper','The plaza resident must be reachable through the street');await assertQuiet(page,'approaching NPC');
+   if(!mobile){await page.locator('[data-phaser-canvas]').click({position:{x:20,y:200}});await page.keyboard.press('Space');await page.waitForTimeout(100);await assertQuiet(page,'Space must not start interaction');}
+   await action(page,mobile,report);assert.equal((await read(page)).dialogueOpen,'true');await shot(page,`${name}-explicit-dialogue`);await dismiss(page,mobile,report);await assertQuiet(page,'closing NPC dialogue');report.checkpoints.push('keeper-dialogue');
    await walk(page,mobile,34,19,report);await move(page,mobile,'up',report);assert.equal((await read(page)).nearbyObject,'oldBell');await shot(page,`${name}-bell`);await action(page,mobile,report);await dismiss(page,mobile,report);report.checkpoints.push('bell-interaction');
    await walk(page,mobile,46,16,report);await move(page,mobile,'up',report);await enter(page,mobile,'shop',report);
    await page.reload({waitUntil:'networkidle'});await page.getByRole('button',{name:'CONTINUE',exact:true})[mobile?'tap':'click']();await page.locator('[data-current-scene="interior"]').waitFor();await dismiss(page,mobile,report);
    await walk(page,mobile,7,8,report);await action(page,mobile,report);await press(page,mobile,'[data-shop-seed="potato"] .buy-button');assert.equal(await page.locator('.inventory-gold').getAttribute('data-gold'),'340');await press(page,mobile,'.commerce-close');await leave(page,mobile,report);
    assert.equal((await read(page)).playerX,'46','Reloaded shop preserves its x>31 return coordinate');await shot(page,`${name}-market`);report.checkpoints.push('shop-purchase-reload-return');
-   await walk(page,mobile,19,28,report,false);await move(page,mobile,'down',report);await tool(page,mobile,'hoe',report);await action(page,mobile,report);assert.equal((await read(page)).farmActionFeedback,'till');
+   await walk(page,mobile,19,28,report,false);await move(page,mobile,'down',report);await tool(page,mobile,'hoe',report);await assertQuiet(page,'selecting hoe');await action(page,mobile,report);assert.equal((await read(page)).farmActionFeedback,'till');await assertQuiet(page,'tilling');
    for(let harvest=0;harvest<3;harvest++){
-     await tool(page,mobile,'seeds',report);await action(page,mobile,report);assert.equal((await read(page)).farmActionFeedback,'plant');
-     await tool(page,mobile,'watering-can',report);await action(page,mobile,report);assert.equal((await read(page)).farmActionFeedback,'water');
-     await page.waitForFunction(()=>Number(document.querySelector('[data-ui-pass]').dataset.farmReadyCount)>0,null,{timeout:10000});await dismiss(page,mobile,report);await action(page,mobile,report);assert.equal((await read(page)).farmActionFeedback,'harvest');
+     await tool(page,mobile,'seeds',report);await action(page,mobile,report);assert.equal((await read(page)).farmActionFeedback,'plant');await assertQuiet(page,'planting');
+     await tool(page,mobile,'watering-can',report);await action(page,mobile,report);assert.equal((await read(page)).farmActionFeedback,'water');await assertQuiet(page,'watering');
+     await page.waitForFunction(()=>Number(document.querySelector('[data-ui-pass]').dataset.farmReadyCount)>0,null,{timeout:10000});await assertQuiet(page,'crop ripening');await action(page,mobile,report);assert.equal((await read(page)).farmActionFeedback,'harvest');await assertQuiet(page,'harvesting');
    }
    assert.equal((await read(page)).harvestCount,'3');await shot(page,`${name}-harvest`);report.checkpoints.push('three-harvests');
+   await walk(page,mobile,22,28,report,false);await move(page,mobile,'down',report);await tool(page,mobile,'hoe',report);
+   const plotsBefore=Number((await read(page)).farmPlotCount);assert.equal((await read(page)).farmBuildTarget,'field-22-30');await action(page,mobile,report);
+   assert.equal(Number((await read(page)).farmPlotCount),plotsBefore+1);assert.equal((await read(page)).farmActionFeedback,'till');await assertQuiet(page,'creating a new plot');report.checkpoints.push('quiet-new-plot');
    // The plot is off the road network. Walk across its grass verge before
    // resuming the road-only demonstration route to the barn.
    await walk(page,mobile,19,27,report,false);
@@ -110,6 +121,14 @@ try{
    if(mobile){await page.setViewportSize({width:390,height:844});await page.waitForTimeout(170);await page.setViewportSize(viewport);await page.waitForTimeout(220);assert.equal((await read(page)).playerX,'39');report.checkpoints.push('rotation');}
    await original.reload({waitUntil:'networkidle'});await original.getByRole('button',{name:'CONTINUE',exact:true}).click();await original.locator('[data-phaser-status="ready"]').waitFor();const originalAfter=await read(original);
    for(const key of ['playerX','playerY','questStage','harvestCount'])assert.equal(originalAfter[key],originalBefore[key],`Original origin state changed: ${key}`);assert.equal(originalAfter.mapGrid,'32x22');report.checkpoints.push('original-origin-preserved');
+   if(!visualOnly){
+     await page.clock.install();const beforeDay=await read(page);assert.equal(beforeDay.timeMode,'auto');
+     await page.clock.fastForward(90_100);await page.waitForFunction(day=>Number(document.querySelector('[data-ui-pass]').dataset.villageDay)>day,Number(beforeDay.villageDay));
+     await assertQuiet(page,'automatic next day');assert.equal((await read(page)).harvestCount,beforeDay.harvestCount);
+     await action(page,mobile,report);assert.equal((await read(page)).dialogueOpen,'true');const dialogueCopy=await page.locator('[data-dialogue-box]').innerText();
+     await page.clock.fastForward(90_100);assert.equal(await page.locator('[data-dialogue-box]').innerText(),dialogueCopy,'An automatic day must not replace the current E dialogue');
+     await dismiss(page,mobile,report);await assertQuiet(page,'closing after automatic day');report.checkpoints.push('quiet-auto-day');
+   }
    assert(!await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth));report.passed=true;console.log(`PASS ${name}: ${report.checkpoints.join(', ')}`);
   }catch(error){report.error=error.message;await shot(page,`${name}-failure`).catch(()=>{});throw error;}
   finally{const video=page.video();await context.close();report.video=await video.path();writeFileSync(`${out}/results.json`,JSON.stringify({date:new Date().toISOString(),reports,errors},null,2));}
