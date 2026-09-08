@@ -1418,6 +1418,11 @@ main[data-app="mossbell-farm"] {
 .dialogue-box.has-portrait {
   padding-left: 96px;
 }
+
+[data-frontage-preview="active"] .entity-farmhouse > .generated-sprite { translate: 16px 0; }
+[data-frontage-preview="active"] .outside-world .player-sprite { translate: -8px -56px; }
+[data-frontage-preview="active"] .outside-world .player-sprite.is-action { translate: -16px -56px; }
+.farmhouse-entrance-ground { position: absolute; z-index: 1; image-rendering: pixelated; pointer-events: none; }
 .dialogue-portrait {
   position: absolute;
   left: 18px;

@@ -124,7 +124,7 @@ export class WorldScene extends Phaser.Scene {
 
   update(time: number, delta: number) {
     this.updateSpriteMotion(delta);
-    if (this.snapshot?.codeVillage) this.syncCameraViewport(this.snapshot);
+    if (this.snapshot && (this.snapshot.codeVillage || this.snapshot.groundedMovement)) this.syncCameraViewport(this.snapshot);
     if (!this.snapshot?.inputEnabled) {
       if (this.pressedDirections.length > 0) this.clearMovement();
       return;
@@ -304,12 +304,12 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private renderWorld(snapshot: PhaserWorldSnapshot) {
-    if (!snapshot.codeVillage) this.syncCameraViewport(snapshot);
+    if (!snapshot.codeVillage && !snapshot.groundedMovement) this.syncCameraViewport(snapshot);
 
     this.reconcileMapLayer(snapshot);
     this.reconcileSprites(this.collectSprites(snapshot));
     this.reconcileHints(snapshot.hints);
-    if (snapshot.codeVillage) this.syncCameraViewport(snapshot);
+    if (snapshot.codeVillage || snapshot.groundedMovement) this.syncCameraViewport(snapshot);
   }
 
   private handleScaleResize() {
@@ -319,13 +319,14 @@ export class WorldScene extends Phaser.Scene {
   private syncCameraViewport(snapshot: PhaserWorldSnapshot) {
     const canvasWidth = Math.max(1, this.game.canvas.width);
     const canvasHeight = Math.max(1, this.game.canvas.height);
-    const renderedPlayer = snapshot.codeVillage ? this.spriteObjects.get(snapshot.player.id) : undefined;
+    const renderedPlayer = snapshot.codeVillage || snapshot.groundedMovement ? this.spriteObjects.get(snapshot.player.id) : undefined;
+    const footInset = snapshot.player.footInset ?? 8;
     const targetX = renderedPlayer
       ? renderedPlayer.x + renderedPlayer.displayWidth * (0.5 - renderedPlayer.originX)
       : snapshot.player.x + snapshot.player.width / 2;
     const targetY = renderedPlayer
-      ? renderedPlayer.y + renderedPlayer.displayHeight * (1 - renderedPlayer.originY) - 8
-      : snapshot.player.y + snapshot.player.height - 8;
+      ? renderedPlayer.y + renderedPlayer.displayHeight * (1 - renderedPlayer.originY) - footInset
+      : snapshot.player.y + snapshot.player.height - footInset;
     const camera = this.cameras.main;
     const previousScrollX = this.cameraScrollX;
     const previousScrollY = this.cameraScrollY;
@@ -422,8 +423,8 @@ export class WorldScene extends Phaser.Scene {
 
   private reconcileSprites(sprites: PhaserSpriteSnapshot[]) {
     const liveIds = new Set<string>();
-    const codeVillage = Boolean(this.snapshot?.codeVillage);
     sprites.forEach((sprite) => {
+      const codeVillage = Boolean(this.snapshot?.codeVillage || (this.snapshot?.groundedMovement && sprite.id === 'player'));
       const orderedWalk = sprite.frames?.length === 4;
       const textureKey = getPhaserTextureKey(codeVillage ? sprite.idleAsset ?? sprite.asset
         : orderedWalk ? sprite.frames![0] : sprite.asset);
@@ -560,7 +561,7 @@ export class WorldScene extends Phaser.Scene {
       // A following camera may leave the trailing player behind the viewport.
       // Keep that sprite advancing so it can catch up and re-enter the screen.
       if (id !== 'player' && !Phaser.Geom.Intersects.RectangleToRectangle(camera.worldView, image.getBounds())) return;
-      if (this.snapshot?.codeVillage) {
+      if (this.snapshot?.codeVillage || (this.snapshot?.groundedMovement && id === 'player')) {
         this.updateCodeVillageMotion(id, image, target, delta);
         return;
       }
@@ -619,7 +620,7 @@ export class WorldScene extends Phaser.Scene {
 
   private settleSpriteMotion(id: string, image: Phaser.GameObjects.Image, target: SpriteMotionTarget) {
     image.setDepth(target.depth);
-    const codeVillage = Boolean(this.snapshot?.codeVillage);
+    const codeVillage = Boolean(this.snapshot?.codeVillage || (this.snapshot?.groundedMovement && id === 'player'));
     // Preserve an ordered gait across successive quarter-tile waypoints.
     if (!target.walking || (!codeVillage && target.frames?.length !== 4) || (codeVillage && id === 'player')) this.strideDistance.set(id, 0);
     if (target.walking && !codeVillage) return;
@@ -635,7 +636,7 @@ export class WorldScene extends Phaser.Scene {
     const travelled = (this.strideDistance.get(id) ?? 0) + moved;
     this.strideDistance.set(id, travelled);
     const stride = this.snapshot?.codeVillage ? PHASER_TILE_SIZE / frames.length
-      : id === 'player' ? WALK_STRIDE_PX
+      : id === 'player' ? this.snapshot?.player.walkStridePx ?? WALK_STRIDE_PX
       : frames.length === 4 ? ORDERED_NPC_WALK_STRIDE_PX : NPC_WALK_STRIDE_PX;
     const phase = Math.floor(travelled / stride);
     const cycleIndex = this.snapshot?.codeVillage || frames.length === 4 ? phase % frames.length : WALK_CYCLE[phase % WALK_CYCLE.length];

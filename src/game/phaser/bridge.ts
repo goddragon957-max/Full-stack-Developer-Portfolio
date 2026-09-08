@@ -52,6 +52,9 @@ export type PhaserSpriteSnapshot = {
   // Code-village neutral pose for this facing, used when rendered travel ends
   // before React clears the walking flag. Action assets still take precedence.
   idleAsset?: string;
+  // Native boot inset and distance per authored gait pose for opt-in art pilots.
+  footInset?: number;
+  walkStridePx?: number;
   // Optional render-only duration for a waypoint step (e.g. a slow NPC patrol).
   moveDurationMs?: number;
 };
@@ -92,6 +95,8 @@ export type PhaserWorldSnapshot = {
   revision: string;
   // Opt-in rendered-foot camera and grounded movement; omitted preserves default.
   codeVillage?: boolean;
+  // Use grounded player movement independently of code-generated artwork.
+  groundedMovement?: boolean;
   region: RegionId;
   worldWidth: number;
   worldHeight: number;

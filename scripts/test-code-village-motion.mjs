@@ -373,6 +373,31 @@ test('default mode preserves logical camera targeting, lag, gait, stop and depth
   }
 });
 
+test('original-art frontage can use grounded movement without enabling code textures', () => {
+  const {scene,image,publish,tick}=makeScene(false);
+  const classicFrames=['right-0','right-1','right-2'];
+  const idlePose=actor({asset:'right-1',idleAsset:'right-1',footInset:2,walkStridePx:12});
+  publish(idlePose,{groundedMovement:true});
+  publish({...idlePose,asset:'right-0',frames:classicFrames});
+  tick();
+  assert.equal(image.texture.key,key('right-1'),'Stationary metadata must stay in neutral pose');
+  publish({...idlePose,x:432,asset:'right-2',frames:classicFrames});
+  tick(24);
+  const before=image.texture.key;
+  publish({...idlePose,x:432,asset:'right-1',frames:classicFrames});
+  assert.equal(image.texture.key,before,'React resnapshot must not reset the distance-based frame');
+  close(Number(scene.game.canvas.dataset.phaserCameraTargetX),image.x+24,'Original-art camera follows rendered X');
+  close(Number(scene.game.canvas.dataset.phaserCameraTargetY),image.y+62,'Camera uses the actual native boot baseline');
+  publish({...idlePose,x:432,y:332,frames:['down-0','down-1','down-2'],asset:'down-0',idleAsset:'down-1'});
+  tick(16);
+  close(image.y,300,'A rapid turn must finish the horizontal leg before travelling down');
+  publish({...idlePose,x:432,y:332,asset:'down-1',idleAsset:'down-1'});
+  for(let i=0;i<60;i++)tick();
+  close(image.x,432,'Finish accepted X');close(image.y,332,'Finish accepted Y');
+  assert.equal(image.texture.key,key('down-1'));
+  assert.equal(scene.snapshot.codeVillage,false,'Original PNG mode stays original');
+});
+
 const failures = [];
 for (const { name, run } of cases) {
   try { run(); } catch (error) { failures.push(`${name}: ${error.message}`); }

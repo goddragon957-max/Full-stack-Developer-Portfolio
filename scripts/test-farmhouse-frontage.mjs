@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import ts from 'typescript';
+
+const exports = {};
+runInNewContext(ts.transpileModule(readFileSync('src/game/farmhouseFrontage.ts','utf8'), {
+  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
+}).outputText,{exports});
+const {projectFarmhouseFrontage,FRONTAGE_ASSET}=exports;
+const player={id:'player',asset:'/assets/art-remaster-v2/runtime/player/right-0.png',x:56,y:184,width:48,height:64,depth:95};
+const house={id:'entity-farmhouse',asset:'/assets/art-remaster-v2/runtime/buildings/farmhouse.png',x:64,y:96,width:128,height:128,depth:80};
+const shop={...house,id:'entity-workshop',x:192};
+const original={region:'farm-village',mapAsset:'/assets/seasons-v1/maps/farm-village-spring.png',entities:[house,shop],effects:[],player,plots:[],animals:[],fences:[],hints:[]};
+const before=JSON.stringify(original);
+const next=projectFarmhouseFrontage(original);
+assert.equal(JSON.stringify(original),before,'Never mutate source snapshot or logical save data');
+assert.equal(next.mapAsset,original.mapAsset,'Keep the original detailed terrain');
+assert.equal(next.entities[0].asset,house.asset,'Keep the original farmhouse artwork');
+assert.equal(next.entities[0].x,80,'Align door center to the center of the x4 approach tile');
+assert.equal(next.entities[1],shop,'Do not redesign neighboring buildings');
+assert.equal(next.plots,original.plots);assert.equal(next.animals,original.animals);
+assert.equal(next.player.asset,'/assets/art-remaster-v2/runtime/player/right-1.png','Neutral is frame1, not the split-leg contact pose');
+assert.equal(next.player.y,178,'The boot baseline at native y62 must meet logical tile center y240');
+assert.equal(next.player.y+next.player.height-next.player.footInset,240);
+assert.equal(next.player.walkStridePx,12);
+assert.equal(next.groundedMovement,true);assert.equal(next.codeVillage,undefined);
+assert.equal(next.player.frames?.length,3,'A short tap can end before the walking snapshot renders; retain gait metadata for accepted travel');
+const apron=next.effects.find(effect=>effect.asset===FRONTAGE_ASSET);
+assert(apron&&apron.depth<house.depth&&apron.depth<player.depth,'The apron belongs on the ground, never over characters');
+assert.equal(apron.x+apron.width/2,144,'Approach center matches visual doorway and player tile center');
+assert(apron.y<221&&apron.y+apron.height>240,'Connect the existing threshold and road');
+const walking=projectFarmhouseFrontage({...original,player:{...player,frames:[0,1,2].map(i=>player.asset.replace('-0',`-${i}`))}});
+assert.equal(walking.player.frames[0],player.asset,'Keep the original walk artwork and authored cycle');
+assert.equal(walking.player.idleAsset,next.player.asset);
+const action={...player,width:64,asset:'/assets/art-remaster-v2/runtime/player/actions/hoe-0.png'};
+const actionNext=projectFarmhouseFrontage({...original,player:action});
+assert.equal(actionNext.player.asset,action.asset);assert.equal(actionNext.player.idleAsset,undefined,'Never replace tool actions by an idle pose');
+const forest={...original,region:'whisper-forest'};
+assert.equal(projectFarmhouseFrontage(forest),forest,'Only the village comparison is in scope');
+const png=readFileSync(`public${FRONTAGE_ASSET}`);
+assert.equal(png.readUInt32BE(16),96);assert.equal(png.readUInt32BE(20),54);
+console.log('Farmhouse frontage: original art/state preserved, door and feet aligned, neutral idle and ground-only apron passed');

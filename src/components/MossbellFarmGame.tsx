@@ -9,6 +9,7 @@ import { CodeBarnSprite } from './game/CodeBarnSprite';
 import { CODE_BARN_ASSET } from '../game/codeBarn';
 import { codeAssetFromSource, projectCodeVillageSnapshot, type ActorPose } from '../game/codeVillage/source';
 import { codeVillageDataUrl, codeFurnitureDataUrl } from '../game/codeVillage/registry';
+import { FRONTAGE_APRON, FRONTAGE_ASSET, projectFarmhouseFrontage } from '../game/farmhouseFrontage';
 import { getNearestEntity } from '../game/interactionTarget';
 import { getFirstQuestGuide, getFarmActionLabel } from '../game/questGuide';
 import { advanceDialoguePage, getDialoguePage } from '../game/dialoguePaging';
@@ -1329,6 +1330,7 @@ export function MossbellFarmGame() {
   const [requestedRenderer] = useState<GameRenderer>(parseGameRenderer);
   const [useCodeBarn] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('barn') === 'code');
   const [useCodeVillage] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('village') === 'code');
+  const [useFrontage] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('village') === 'frontage');
   const [phaserReady, setPhaserReady] = useState(false);
   const [phaserRenderer, setPhaserRenderer] = useState<'webgl' | 'canvas' | 'none'>('none');
   const [phaserFallback, setPhaserFallback] = useState<string | null>(null);
@@ -1423,6 +1425,7 @@ export function MossbellFarmGame() {
   const villageTime = getVillageTime(timeMode, villageElapsedMs);
   const currentRegion = openWorldState.currentRegion;
   const codeVillageActive = useCodeVillage && gameStarted && (scene === 'interior' || currentRegion === 'farm-village');
+  const frontageActive = useFrontage && gameStarted && scene === 'outside' && currentRegion === 'farm-village';
   const displayAsset = useCallback((asset:string,id='',pose:ActorPose={}) => {
     if(!codeVillageActive)return asset;
     // Thumbnails for other regions retain their existing artwork outside this slice.
@@ -1778,7 +1781,7 @@ export function MossbellFarmGame() {
   const readyFarmPlotCount = farmState.plots.filter((plot) => plot.stage === 'ready').length;
   const totalFarmHarvest = FARM_CROPS.reduce((total, crop) => total + farmState.inventory[crop], 0);
   const playerFrames = PLAYER_WALK_SPRITES[player.facing];
-  const playerFrameIndex = player.walking ? player.step % playerFrames.length : 0;
+  const playerFrameIndex = player.walking ? player.step % playerFrames.length : frontageActive ? 1 : 0;
   const playerSprite = playerAction ? PLAYER_ACTION_SPRITES[playerAction.kind][playerAction.frame] : playerFrames[playerFrameIndex];
   const isSailing = scene === 'outside' && currentRegion === SEA_ROUTE_REGION_ID;
   const worldPlayerSprite = isSailing ? SEA_ROUTE_BOAT_ASSETS[player.facing] : playerSprite;
@@ -2386,6 +2389,7 @@ export function MossbellFarmGame() {
       },
       hints: gameplayInputEnabled ? hints : [],
     };
+    if(frontageActive)return projectFarmhouseFrontage(snapshot);
     if(!codeVillageActive)return snapshot;
     const poses:Record<string,ActorPose>={player:{facing:player.facing,moving:player.walking,frame:playerAction?.frame??player.step%4,action:playerAction?.kind}};
     for(const entity of currentEntities)if(entity.kind==='npc')poses[`entity-${entity.id}`]={facing:entity.npcFacing,frame:entity.npcFrame,moving:entity.npcMotion==='walking'};
@@ -2396,6 +2400,7 @@ export function MossbellFarmGame() {
     commerceView,
     currentAmbientSprites,
     codeVillageActive,
+    frontageActive,
     currentEntities,
     currentRegion,
     farmActionFeedback,
@@ -4477,6 +4482,7 @@ export function MossbellFarmGame() {
       data-game-renderer={effectiveRenderer}
       data-barn-style={useCodeBarn ? 'code' : 'original'}
       data-village-art={codeVillageActive ? 'code' : 'original'}
+      data-frontage-preview={frontageActive ? 'active' : undefined}
       data-game-renderer-request={requestedRenderer}
       data-phaser-ready={phaserReady ? 'true' : 'false'}
       data-phaser-runtime={phaserRenderer}
@@ -4709,6 +4715,7 @@ export function MossbellFarmGame() {
             </>
           ) : scene === 'outside' ? (
             <div className={`tile-world outside-world region-${currentRegion}`} style={domWorldCameraStyle} data-map-renderer="single-generated-map-image" data-world-region={currentRegion}>
+              {frontageActive && <img className="farmhouse-entrance-ground" src={FRONTAGE_ASSET} alt="" aria-hidden="true" style={{left:FRONTAGE_APRON.x,top:FRONTAGE_APRON.y,width:FRONTAGE_APRON.width,height:FRONTAGE_APRON.height}} />}
               <img className="world-map-image" src={displayAsset(getSeasonalMapAsset(currentRegion, seasonState.season))} alt={`${REGION_INFO[currentRegion].label} ${SEASON_INFO[seasonState.season].label} pixel map`} aria-hidden="true" data-world-map-image={`${currentRegion}-${seasonState.season}`} />
               <div className="ambient-world-layer" data-ambient-layer="gpt-pixel-effects" aria-hidden="true">
                 {currentAmbientSprites.map((sprite) => {
