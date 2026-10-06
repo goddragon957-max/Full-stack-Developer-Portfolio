@@ -1,0 +1,191 @@
+/* Game chrome only: original artwork, camera geometry and intro stay unchanged. */
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.settings-window, .inventory-rail, .commerce-window, .dialogue-box.is-open) {
+  color: var(--foreground);
+  background: var(--card);
+  background-image: none;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  box-shadow: var(--ui-shadow);
+  text-shadow: none;
+  image-rendering: auto;
+}
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.settings-window, .inventory-rail, .commerce-window) {
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.settings-window, .inventory-rail, .commerce-window) :is(header, section, nav, article, button) {
+  text-shadow: none;
+  box-shadow: none;
+}
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .settings-window {
+  top: 24px;
+  right: 24px;
+  width: min(640px, calc(100% - 48px));
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  overflow: auto;
+}
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.settings-header, .inventory-header, .commerce-header) {
+  min-height: 64px;
+  padding: 12px 16px;
+  color: var(--foreground);
+  background: var(--card);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  justify-content: space-between;
+  text-align: left;
+}
+.farm-game[data-ui-theme="mossbell-shadcn"] :is(.settings-header, .inventory-header, .commerce-header) strong { color: var(--foreground); font-size: 18px; letter-spacing: -.02em; }
+.farm-game[data-ui-theme="mossbell-shadcn"] :is(.settings-header, .inventory-header) span { color: var(--muted-foreground); font-size: 10px; letter-spacing: .1em; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.settings-close, .mobile-inventory-close, .commerce-close) {
+  position: static;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: 0;
+  border-radius: var(--ui-radius);
+}
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .settings-tabs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  margin: 12px;
+  padding: 4px;
+  background: var(--muted-surface);
+  border: 0;
+  border-radius: var(--ui-radius);
+}
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.settings-tabs, .inventory-tabs) button {
+  height: 40px;
+  padding: 0 4px;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 650;
+}
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.settings-tabs, .inventory-tabs) button.is-active {
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.map-panel, .journal-panel, .audio-panel, .setup-panel, .reset-panel, .calendar-panel) { padding: 16px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] :is(.map-title-row, .map-local-heading, .map-fast-travel-note) { color: var(--foreground); background: transparent; border: 0; }
+.farm-game[data-ui-theme="mossbell-shadcn"] :is(.map-title-row small, .map-title-row b, .map-local-heading small, .map-fast-travel-note p) { color: var(--muted-foreground); font-size: 11px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .map-title-row > span { font-size: 15px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .open-world-map { border: 0; border-radius: var(--ui-radius); gap: 4px; overflow: hidden; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .open-world-map button { min-height: 104px; border-width: 1px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .open-world-map button strong { font-size: 14px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] :is(.open-world-map button.is-current, .open-world-map button.is-story-target) { border-color: var(--primary); }
+.farm-game[data-ui-theme="mossbell-shadcn"] .sea-route-map-card { border: 1px solid var(--border); border-radius: 6px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .mini-map { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.gear-button, .mobile-inventory-toggle, .game-objective-chip, .region-nameplate, .mobile-tool-strip) {
+  color: var(--foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius);
+  box-shadow: var(--ui-shadow);
+  text-shadow: none;
+}
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.gear-button, .mobile-inventory-toggle) { width: 48px; height: 48px; padding: 8px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .gear-button svg { width: 20px; height: 20px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .mobile-inventory-toggle span { color: var(--muted-foreground); font-size: 8px; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .region-nameplate { padding: 8px 12px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .region-nameplate :is(span, strong) { color: var(--foreground); }
+.farm-game[data-ui-theme="mossbell-shadcn"] .region-nameplate small { color: var(--muted-foreground); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .game-objective-chip { padding: 6px 12px; gap: 10px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .game-objective-chip :is(small, .game-status-meta) { color: var(--muted-foreground); }
+.farm-game[data-ui-theme="mossbell-shadcn"] .game-objective-chip :is(strong, svg) { color: var(--foreground); }
+.farm-game[data-ui-theme="mossbell-shadcn"] .game-status-meta { border-left: 1px solid var(--border); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .mobile-tool-strip { padding: 4px; gap: 4px; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .mobile-tool-strip button {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  outline: none;
+}
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .mobile-tool-strip button[aria-pressed="true"] { background: var(--secondary); box-shadow: inset 0 -3px var(--primary); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .mobile-tool-strip kbd { color: var(--muted-foreground); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .touch-directions button { color: var(--foreground); background: var(--card); border: 1px solid var(--border); border-radius: var(--ui-radius); box-shadow: none; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .touch-action { color: var(--primary-foreground); background: var(--primary); border: 1px solid var(--primary); border-radius: var(--ui-radius); box-shadow: none; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .touch-action :is(kbd, span) { color: inherit; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .mobile-inventory-scrim { background: var(--ui-scrim); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .inventory-rail { border-radius: var(--ui-radius) 0 0 var(--ui-radius); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .inventory-rail-inner { background: var(--card); }
+.farm-game[data-ui-theme="mossbell-shadcn"] .inventory-header-icon { display: block; width: 24px; color: var(--primary); }
+.farm-game[data-ui-theme="mossbell-shadcn"] .inventory-header > div { flex: 1; margin-left: 10px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .inventory-resources { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.inventory-gold, .village-clock, .season-weather-status) { min-height: 32px; margin: 0; padding: 6px; color: var(--foreground); background: var(--muted-surface); border: 0; border-radius: 6px; box-shadow: none; }
+.farm-game[data-ui-theme="mossbell-shadcn"] :is(.inventory-gold, .village-clock, .season-weather-status) :is(span, small, strong) { color: inherit; }
+.farm-game[data-ui-theme="mossbell-shadcn"] :is(.inventory-gold, .village-clock) span { font-size: 9px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] :is(.inventory-gold, .village-clock) strong { font-size: 13px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .season-weather-status { grid-column: 1 / -1; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .inventory-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; margin: 0 12px; padding: 3px; border: 0; border-radius: var(--ui-radius); background: var(--muted-surface); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .inventory-summary { padding: 10px 16px 0; color: var(--muted-foreground); border: 0; background: transparent; font-size: 10px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .inventory-summary strong { color: var(--muted-foreground); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .inventory-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 12px; gap: 8px; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .inventory-slot { min-height: 56px; border: 1px solid var(--border); border-radius: 6px; background: var(--muted-surface); box-shadow: none; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .inventory-slot.is-empty { background: transparent; opacity: .5; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .inventory-slot.is-selected { border-color: var(--primary); background: var(--secondary); outline: 1px solid var(--primary); }
+.farm-game[data-ui-theme="mossbell-shadcn"] .inventory-quantity { color: var(--primary-foreground); background: var(--primary); border: 0; border-radius: 4px; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .inventory-detail { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; gap: 12px; margin: 0 12px 12px; padding: 12px; color: var(--foreground); background: var(--secondary); border: 0; border-radius: var(--ui-radius); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .inventory-detail :is(strong, p, span) { color: inherit; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .inventory-detail strong { font-size: 14px; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .inventory-detail p { font-size: 12px; line-height: 1.5; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .inventory-empty { padding: 8px 20px 20px; color: var(--muted-foreground); font-size: 12px; line-height: 1.6; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .inventory-extra { border-top: 1px solid var(--border); }
+.farm-game[data-ui-theme="mossbell-shadcn"] .inventory-extra > summary { padding: 14px 16px; cursor: pointer; color: var(--muted-foreground); font-size: 12px; font-weight: 600; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.quest-tracker, .farm-toolbelt, .fish-catalog, .ranch-ledger, .inventory-rail-journal, .farm-quality-ledger) { margin: 0; padding: 12px 16px; border: 0; border-top: 1px solid var(--border); color: var(--foreground); background: transparent; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.quest-tracker, .farm-toolbelt, .inventory-rail-journal) :is(strong, span, p, small) { color: inherit; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .dialogue-box.is-open { border-radius: var(--ui-radius) var(--ui-radius) 0 0; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .dialogue-box.is-open :is(strong, p) { color: var(--foreground); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .dialogue-box.is-open :is(span, em, .dialogue-page-count) { color: var(--muted-foreground); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout="touch-landscape"] .dialogue-box.is-open { border-radius: var(--ui-radius); }
+.farm-game[data-ui-theme="mossbell-shadcn"] button:focus-visible,
+.farm-game[data-ui-theme="mossbell-shadcn"] summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-settings-open="true"] :is(.gear-button, .mobile-inventory-toggle, .game-objective-chip, .mobile-tool-strip, .touch-pad, .region-nameplate) { visibility: hidden; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-dialogue-open="true"] .touch-directions { visibility: hidden; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .journal-panel ul { color: var(--foreground); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .inventory-header-icon { height: 24px; padding: 0; color: var(--primary); background: none; border: 0; box-shadow: none; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.audio-now-playing, .reset-warning, .settings-panel label, .music-setting, .calendar-hero, .calendar-week > article, .calendar-season-track > span, .calendar-agenda > div, .calendar-crop-season, .journal-panel dl div, .main-story-panel, .main-story-panel > header, .main-story-panel > footer, .story-objective-list li, .story-seal-track > span) {
+  color: var(--foreground); background: var(--muted-surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: none;
+}
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.settings-panel, .calendar-panel, .journal-panel, .fish-catalog, .ranch-ledger, .inventory-rail-journal, .farm-quality-ledger) :is(span, small, strong, h3, p, dt, dd, b, svg) { color: var(--foreground); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.settings-panel, .calendar-panel, .journal-panel, .fish-catalog, .inventory-rail-journal) :is(small, header > span, dt) { color: var(--muted-foreground); font-size: 10px; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .settings-section-title { color: var(--muted-foreground); font-size: 11px; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .settings-panel input { accent-color: var(--primary); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .settings-panel button { min-height: 44px; color: var(--foreground); background: var(--secondary); border: 1px solid var(--border); border-radius: 6px; box-shadow: none; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .settings-panel button[aria-pressed="true"] { color: var(--primary-foreground); background: var(--primary); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .settings-panel button[aria-pressed="true"] :is(span, svg) { color: inherit; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .reset-panel button { color: var(--destructive); background: var(--card); border-color: var(--border); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .reset-panel button :is(svg, span) { color: inherit; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .reset-warning { border-left: 3px solid var(--destructive); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.calendar-season-track > span.is-current, .calendar-week > article.is-today) { color: var(--primary-foreground); background: var(--primary); border-color: var(--primary); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.calendar-season-track > span.is-current, .calendar-week > article.is-today) :is(span, small, strong) { color: inherit; }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .main-story-panel > header h3 { font-size: 16px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .story-objective-list strong { font-size: 12px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .fish-catalog-grid > span { background: var(--muted-surface); border-color: var(--border); }
+@media (hover: hover) {
+  .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.settings-close, .mobile-inventory-close, .gear-button, .mobile-inventory-toggle):hover { background: var(--secondary); }
+  .farm-game[data-ui-theme="mossbell-shadcn"] .inventory-slot:hover { border-color: var(--primary); }
+}
+@media (max-height: 620px), (max-width: 620px) {
+  .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .settings-window { top: 8px; right: 12px; width: min(640px, calc(100% - 24px)); max-height: calc(100dvh - 16px); }
+  .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.settings-header, .inventory-header) { min-height: 48px; padding: 4px 12px; }
+  .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .settings-tabs { margin: 8px; }
+  .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.settings-tabs, .inventory-tabs) button { height: 44px; }
+  .farm-game[data-ui-theme="mossbell-shadcn"] .inventory-resources { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px 12px; gap: 4px; }
+  .farm-game[data-ui-theme="mossbell-shadcn"] .season-weather-status { grid-column: auto; }
+  .farm-game[data-ui-theme="mossbell-shadcn"] :is(.inventory-gold, .village-clock, .season-weather-status) { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+  .farm-game[data-ui-theme="mossbell-shadcn"] .season-weather-status :is(img, p span),
+  .farm-game[data-ui-theme="mossbell-shadcn"] .village-clock svg { display: none; }
+  .farm-game[data-ui-theme="mossbell-shadcn"] .season-weather-status p { margin: 0; }
+  .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .inventory-grid { gap: 6px; padding: 8px 12px; }
+}
+@media (max-width: 480px) {
+  .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .settings-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

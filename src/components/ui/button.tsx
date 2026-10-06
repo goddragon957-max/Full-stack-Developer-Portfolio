@@ -1,24 +1,38 @@
 import * as React from 'react';
+import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../../lib/utils';
 
-type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'ghost';
-  size?: 'sm' | 'md' | 'lg';
-};
+const buttonVariants = cva(
+  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+  {
+    variants: {
+      variant: {
+        primary: 'border-transparent bg-primary text-primary-foreground hover:bg-primary/90',
+        secondary: 'border-border bg-card text-card-foreground hover:bg-secondary',
+        ghost: 'border-transparent bg-transparent text-muted-foreground hover:bg-secondary hover:text-foreground',
+      },
+      size: { sm: 'h-9 px-3 text-xs', md: 'h-11 px-4', lg: 'h-12 px-6 text-base', icon: 'size-11 p-0' },
+      control: {
+        menu: 'gear-button', bag: 'mobile-inventory-toggle',
+        menuClose: 'settings-close', bagClose: 'mobile-inventory-close',
+        menuTab: 'game-menu-tab', category: 'game-inventory-tab',
+        tool: 'game-tool-button', objective: 'mobile-quest-guide game-objective-chip',
+        direction: 'game-direction-button', interact: 'touch-action',
+      },
+      selected: { true: 'is-active', false: '' },
+    },
+    defaultVariants: { variant: 'primary', size: 'md' },
+  },
+);
 
-export function Button({ className, variant = 'primary', size = 'md', ...props }: ButtonProps) {
+type ButtonProps = React.ComponentProps<'button'> & VariantProps<typeof buttonVariants>;
+
+export function Button({ className, variant, size, control, selected, type = 'button', ...props }: ButtonProps) {
   return (
     <button
-      className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-full border font-bold transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/40 disabled:pointer-events-none disabled:opacity-50',
-        variant === 'primary' && 'border-cyan-300/50 bg-cyan-300 text-slate-950 shadow-[0_18px_44px_rgba(34,211,238,0.25)] hover:-translate-y-0.5 hover:bg-cyan-200',
-        variant === 'secondary' && 'border-slate-500/35 bg-slate-950/45 text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] hover:-translate-y-0.5 hover:border-cyan-300/50 hover:bg-slate-900/80',
-        variant === 'ghost' && 'border-transparent bg-transparent text-slate-300 hover:bg-white/8 hover:text-white',
-        size === 'sm' && 'h-9 px-4 text-xs',
-        size === 'md' && 'h-11 px-5 text-sm',
-        size === 'lg' && 'h-13 min-h-[52px] px-6 text-base',
-        className,
-      )}
+      type={type}
+      data-slot="button"
+      className={cn(buttonVariants({ variant, size, control, selected }), className)}
       {...props}
     />
   );

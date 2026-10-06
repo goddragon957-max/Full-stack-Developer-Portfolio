@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type PointerEvent } from 'react';
 import { MOVE_INTERVAL_MS, type MovementDirection } from '../../game/movementInput';
+import { Button } from '../ui/button';
 
 type Props = {
   disabled: boolean;
@@ -59,7 +60,7 @@ export function TouchControls({ disabled, actionDisabled = disabled, actionLabel
     <nav className="touch-pad" aria-label="Mobile game controls" data-touch-controls="held-dpad">
       <div className="touch-directions">
         {directions.map(({ direction, symbol, label }) => (
-          <button key={direction} type="button" data-direction={direction} aria-label={label} disabled={disabled}
+          <Button key={direction} control="direction" variant="secondary" size="icon" data-direction={direction} aria-label={label} disabled={disabled}
             onPointerDown={event => start(event, direction)} onPointerUp={release}
             onPointerCancel={release} onLostPointerCapture={release}
             onClick={event => {
@@ -70,12 +71,12 @@ export function TouchControls({ disabled, actionDisabled = disabled, actionLabel
               timer.current = window.setTimeout(stop, MOVE_INTERVAL_MS);
             }}>
             {symbol}
-          </button>
+          </Button>
         ))}
       </div>
-      <button type="button" className="touch-action" data-action="interact" disabled={actionDisabled} aria-label={`E · ${actionLabel}`} onClick={onInteract}>
+      <Button control="interact" data-action="interact" disabled={actionDisabled} aria-label={`E · ${actionLabel}`} onClick={onInteract}>
         <kbd>E</kbd><span>{actionLabel}</span>
-      </button>
+      </Button>
     </nav>
   );
 }

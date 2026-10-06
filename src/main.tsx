@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import './styles.css';
+import './game-ui.css';
 import { EXPANDED_VILLAGE_ORIGIN, EXPANDED_VILLAGE_ENABLED } from './game/villageExpansion';
 
 if (EXPANDED_VILLAGE_ORIGIN && !EXPANDED_VILLAGE_ENABLED) {

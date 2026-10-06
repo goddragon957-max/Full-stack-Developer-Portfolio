@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Backpack, BookOpen, CheckCircle2, Clock3, Coins, Compass, Hammer, Mail, MapPin, Minus, Moon, Mountain, PartyPopper, Pickaxe, Plus, RotateCcw, ShoppingBasket, Sprout, Sun, TreePine, Volume2, VolumeX, Waves, X, type LucideIcon } from 'lucide-react';
+import { Backpack, BookOpen, CheckCircle2, Clock3, Coins, Compass, Hammer, Mail, MapPin, Minus, Moon, Mountain, PartyPopper, Pickaxe, Plus, RotateCcw, Settings2, ShoppingBasket, Sprout, Sun, TreePine, Volume2, VolumeX, Waves, X, type LucideIcon } from 'lucide-react';
+import { Button } from './ui/button';
 import { SeasonCalendarPanel } from './game/SeasonCalendarPanel';
 import { MainStoryPanel } from './game/MainStoryPanel';
 import { StoryCutsceneOverlay } from './game/StoryCutsceneOverlay';
@@ -4407,6 +4408,7 @@ export function MossbellFarmGame() {
         '--mobile-controls-height': `${getMobileControlsHeight(viewport)}px`,
       } as CSSProperties}
       data-ui-pass="mossbell-farm-game"
+      data-ui-theme="mossbell-shadcn"
       data-control-layout={isMobileInventory ? isTouchLandscape ? 'touch-landscape' : 'touch-portrait' : 'desktop'}
       data-game-world="playable-cozy-farm-rpg"
       data-game-renderer={effectiveRenderer}
@@ -4613,7 +4615,7 @@ export function MossbellFarmGame() {
                 <span>{REGION_INFO[currentRegion].shortLabel}</span>
                 <strong>{REGION_INFO[currentRegion].label}</strong>
               </div>
-              <div className="world-hint-layer phaser-world-ui" style={phaserWorldCameraStyle} aria-hidden="true">
+              <div className="world-hint-layer phaser-world-ui" style={{ width: phaserWorldCameraStyle.width, height: phaserWorldCameraStyle.height, '--world-scale': phaserWorldCameraStyle['--world-scale' as keyof CSSProperties], '--camera-left': phaserWorldCameraStyle['--camera-left' as keyof CSSProperties], '--camera-top': phaserWorldCameraStyle['--camera-top' as keyof CSSProperties] } as CSSProperties} aria-hidden="true">
                 {forageFeedback && (
                   <div className="forage-feedback" style={{ left: forageFeedback.x * TILE, top: forageFeedback.y * TILE - 52, zIndex: 916 }} data-forage-feedback={forageFeedback.item}>
                     <img src={FORAGE_ITEM_INFO[forageFeedback.item].asset} alt="" />
@@ -4645,7 +4647,7 @@ export function MossbellFarmGame() {
               </div>
             </>
           ) : scene === 'outside' ? (
-            <div className={`tile-world outside-world region-${currentRegion}`} style={domWorldCameraStyle} data-map-renderer="single-generated-map-image" data-world-region={currentRegion}>
+            <div className={`tile-world outside-world region-${currentRegion}`} style={{ width: domWorldCameraStyle.width, height: domWorldCameraStyle.height, '--world-scale': domWorldCameraStyle['--world-scale' as keyof CSSProperties], '--camera-left': domWorldCameraStyle['--camera-left' as keyof CSSProperties], '--camera-top': domWorldCameraStyle['--camera-top' as keyof CSSProperties] } as CSSProperties} data-map-renderer="single-generated-map-image" data-world-region={currentRegion}>
               {frontageActive && <img className="farmhouse-entrance-ground" src={FRONTAGE_ASSET} alt="" aria-hidden="true" style={{left:FRONTAGE_APRON.x,top:FRONTAGE_APRON.y,width:FRONTAGE_APRON.width,height:FRONTAGE_APRON.height}} />}
               {expandedActive && EXPANDED_VILLAGE_PLAN.buildings.filter(b=>['farmhouse','hanaCottage','junCottage','barn'].includes(b.id)).map(b=><img key={`entrance-${b.id}`} className="farmhouse-entrance-ground" src={FRONTAGE_ASSET} alt="" aria-hidden="true" style={{left:(b.door[0]+.5)*32-48,top:b.door[1]*32-12,width:96,height:54}} />)}
               {expandedActive && EXPANDED_SCENERY.map(item=><img key={item.id} className="expanded-scenery" src={item.asset} alt="" aria-hidden="true" style={{left:item.x,top:item.y,width:item.width,height:item.height,zIndex:item.depth}} />)}
@@ -4886,7 +4888,7 @@ export function MossbellFarmGame() {
               )}
             </div>
           ) : (
-            <div className="tile-world interior-world" style={domWorldCameraStyle}>
+            <div className="tile-world interior-world" style={{ width: domWorldCameraStyle.width, height: domWorldCameraStyle.height, '--world-scale': domWorldCameraStyle['--world-scale' as keyof CSSProperties], '--camera-left': domWorldCameraStyle['--camera-left' as keyof CSSProperties], '--camera-top': domWorldCameraStyle['--camera-top' as keyof CSSProperties] } as CSSProperties}>
               {currentInteriorInfo && <img className="interior-room-bg" src={displayAsset(currentInteriorInfo.mapAsset)} alt={`${currentInteriorInfo.label} pixel interior`} />}
               {currentInteriorEntities.map((entity) => (
                 <div key={entity.id} className={`game-entity interior-hotspot entity-${entity.id} ${entity.sprite ? 'interior-actor' : ''} ${nearby?.id === entity.id ? 'is-nearby' : ''}`} style={{ left: entity.x * TILE, top: entity.y * TILE, width: entity.w * TILE, height: entity.h * TILE, zIndex: getEntityDepth(entity) }} data-entity-id={entity.id}>
@@ -4898,7 +4900,7 @@ export function MossbellFarmGame() {
             </div>
           )}
           {gameStarted && scene === 'outside' && currentRegion === 'farm-village' && showHints && questWaypoint && nearby?.id !== questWaypoint.id && nearbyFarmPlot?.id !== questWaypoint.id && (
-            <div className="world-hint-layer" style={activeWorldCameraStyle} aria-hidden="true">
+            <div className="world-hint-layer" style={{ width: activeWorldCameraStyle.width, height: activeWorldCameraStyle.height, '--world-scale': activeWorldCameraStyle['--world-scale' as keyof CSSProperties], '--camera-left': activeWorldCameraStyle['--camera-left' as keyof CSSProperties], '--camera-top': activeWorldCameraStyle['--camera-top' as keyof CSSProperties] } as CSSProperties} aria-hidden="true">
               <div className="quest-waypoint" data-quest-waypoint={questGuide.targetId} style={{ left: (questWaypoint.x + questWaypoint.w / 2) * TILE, top: (questWaypoint.y + questWaypoint.h) * TILE + 18 }}><MapPin /><span>{questGuide.label}</span></div>
             </div>
           )}
@@ -4924,7 +4926,7 @@ export function MossbellFarmGame() {
             </div>
           )}
           {scene === 'outside' && showHints && interactionFocus === 'forage' && nearbyForageNode && (
-            <div className="world-hint-layer" style={activeWorldCameraStyle} aria-hidden="true">
+            <div className="world-hint-layer" style={{ width: activeWorldCameraStyle.width, height: activeWorldCameraStyle.height, '--world-scale': activeWorldCameraStyle['--world-scale' as keyof CSSProperties], '--camera-left': activeWorldCameraStyle['--camera-left' as keyof CSSProperties], '--camera-top': activeWorldCameraStyle['--camera-top' as keyof CSSProperties] } as CSSProperties} aria-hidden="true">
               <div
                 className="forage-action-hint"
                 style={{ left: (nearbyForageNode.x + 0.5) * TILE, top: nearbyForageNode.y * TILE }}
@@ -4937,7 +4939,7 @@ export function MossbellFarmGame() {
             </div>
           )}
           {scene === 'outside' && showHints && fishingCastTarget && fishingSession.status === 'idle' && (
-            <div className="world-hint-layer" style={activeWorldCameraStyle} aria-hidden="true">
+            <div className="world-hint-layer" style={{ width: activeWorldCameraStyle.width, height: activeWorldCameraStyle.height, '--world-scale': activeWorldCameraStyle['--world-scale' as keyof CSSProperties], '--camera-left': activeWorldCameraStyle['--camera-left' as keyof CSSProperties], '--camera-top': activeWorldCameraStyle['--camera-top' as keyof CSSProperties] } as CSSProperties} aria-hidden="true">
               <div
                 className={`forage-action-hint fishing-action-hint ${fishingCastTarget.standY <= 3 ? 'is-below-player' : ''}`}
                 style={{
@@ -5105,15 +5107,15 @@ export function MossbellFarmGame() {
               )}
             </section>
           )}
-          <button
+          <Button
             type="button"
-            className="gear-button"
+            control="menu" variant="secondary" size="icon"
             aria-label="Open game menu"
             data-settings-toggle="gear"
             onClick={() => setMenuOpen((open) => !open)}
           >
-            ⚙
-          </button>
+            <Settings2 aria-hidden="true" />
+          </Button>
 
           {menuOpen && (
             <section className="settings-window" role="dialog" aria-modal="false" aria-label="Game menu" data-settings-window="game-menu" data-active-menu-tab={activeMenuTab}>
@@ -5122,14 +5124,14 @@ export function MossbellFarmGame() {
                   <span>GAME MENU</span>
                   <strong>{activeMenuTab.toUpperCase()}</strong>
                 </div>
-                <button type="button" className="settings-close" aria-label="Close menu" onClick={() => setMenuOpen(false)}>×</button>
+                <Button control="menuClose" variant="ghost" size="icon" aria-label="Close menu" onClick={() => setMenuOpen(false)}><X aria-hidden="true" /></Button>
               </header>
 
               <nav className="settings-tabs" aria-label="Game menu tabs">
                 {menuTabs.map((tab) => (
-                  <button key={tab} type="button" className={activeMenuTab === tab ? 'is-active' : ''} aria-pressed={activeMenuTab === tab} onClick={() => setActiveMenuTab(tab)}>
+                  <Button key={tab} control="menuTab" size="sm" variant={activeMenuTab === tab ? 'primary' : 'ghost'} selected={activeMenuTab === tab} aria-pressed={activeMenuTab === tab} onClick={() => setActiveMenuTab(tab)}>
                     {tab.toUpperCase()}
-                  </button>
+                  </Button>
                 ))}
               </nav>
 
@@ -5454,9 +5456,9 @@ export function MossbellFarmGame() {
             </div>
           )}
 
-          <button
+          <Button
             type="button"
-            className="mobile-inventory-toggle"
+            control="bag" variant="secondary" size="icon"
             ref={mobileInventoryToggleRef}
             aria-label={mobileInventoryOpen ? '인벤토리 닫기' : '인벤토리 열기'}
             aria-controls="mossbell-inventory"
@@ -5465,7 +5467,7 @@ export function MossbellFarmGame() {
           >
             <Backpack aria-hidden="true" />
             <span>BAG</span>
-          </button>
+          </Button>
 
           {mobileInventoryOpen && (
             <button
@@ -5491,20 +5493,12 @@ export function MossbellFarmGame() {
                   <span>FARM BAG</span>
                   <strong>INVENTORY</strong>
                 </div>
-                <button type="button" className="mobile-inventory-close" aria-label="인벤토리 닫기" onClick={closeMobileInventory}>
+                <Button control="bagClose" variant="ghost" size="icon" aria-label="인벤토리 닫기" onClick={closeMobileInventory}>
                   <X aria-hidden="true" />
-                </button>
+                </Button>
               </header>
 
-              <div className="inventory-player-status" data-player-status="inventory-rail">
-                <img src={displayAsset(playerSprite,'player',{facing:player.facing,moving:player.walking,frame:playerAction?.frame??player.step%4,action:playerAction?.kind})} alt="" aria-hidden="true" />
-                <div>
-                  <span>PLAYER</span>
-                  <strong>MOSSBELL FARMER</strong>
-                  <small>{scene === 'outside' ? REGION_INFO[currentRegion].shortLabel : 'FARMHOUSE'}</small>
-                </div>
-              </div>
-
+              <div className="inventory-resources" data-inventory-resources="gold-clock-weather">
               <div className="inventory-gold" data-gold={economyState.gold}>
                 <img src={ECONOMY_ASSETS.coin} alt="" aria-hidden="true" />
                 <span>GOLD</span>
@@ -5524,6 +5518,68 @@ export function MossbellFarmGame() {
                 <small>{WEATHER_INFO[weatherState.weather].label.toUpperCase()}</small>
               </div>
 
+              </div>
+              <nav className="inventory-tabs" role="tablist" aria-label="Inventory categories" data-inventory-tab-control="bag-farm-ranch-forage">
+                {(['bag', 'farm', 'ranch', 'forage'] as InventoryTab[]).map((tab) => (
+                  <Button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    control="category" size="sm" variant={activeInventoryTab === tab ? 'primary' : 'ghost'} selected={activeInventoryTab === tab}
+                    aria-selected={activeInventoryTab === tab}
+                    data-inventory-tab={tab}
+                    onClick={() => {
+                      setActiveInventoryTab(tab);
+                      const firstItem = inventoryItems.find((item) => item.tab === tab);
+                      if (firstItem) setSelectedInventoryId(firstItem.id);
+                    }}
+                  >
+                    {tab.toUpperCase()}
+                  </Button>
+                ))}
+              </nav>
+
+              <div className="inventory-summary">
+                <span>{activeInventoryItems.length}/12 SLOTS</span>
+                <strong>{activeInventoryTab === 'bag' ? questLabels[questStage] : activeInventoryTab === 'farm' ? 'CROP QUALITY' : activeInventoryTab === 'ranch' ? `CARE x${villageLifeState.perfectCareStreak}` : `${openWorldState.discovered.length}/4 AREAS`}</strong>
+              </div>
+
+              <div className="inventory-grid" aria-label="Inventory slots">
+                {inventorySlots.map((item, index) => {
+                  if (!item) {
+                    return <span key={`empty-${index}`} className="inventory-slot is-empty" data-inventory-slot={`empty-${index + 1}`} aria-hidden="true" />;
+                  }
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`inventory-slot ${selectedInventoryItem.id === item.id ? 'is-selected' : ''} ${acquiredItemId === item.id ? 'is-acquired' : ''}`}
+                      aria-label={`${item.name} 선택`}
+                      aria-pressed={selectedInventoryItem.id === item.id}
+                      data-inventory-slot={item.id}
+                      data-item-tone={item.tone}
+                      data-crop-quality={item.quality ? `normal:${item.quality.normal},silver:${item.quality.silver},gold:${item.quality.gold}` : undefined}
+                      onClick={() => setSelectedInventoryId(item.id)}
+                    >
+                      <InventoryItemGraphic item={item} />
+                      {item.quantity !== undefined && <span className="inventory-quantity">{item.quantity}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {activeInventoryItems.length > 0 ? <div className="inventory-detail" data-inventory-detail={selectedInventoryItem.id}>
+                <InventoryItemGraphic item={selectedInventoryItem} />
+                <div>
+                  <span>{selectedInventoryItem.category}</span>
+                  <strong>{selectedInventoryItem.name}</strong>
+                  <p>{selectedInventoryItem.description}</p>
+                </div>
+              </div> : <p className="inventory-empty" role="status">아직 모은 아이템이 없어요. 마을에서 찾은 물건이 여기에 모여요.</p>}
+
+              <details className="inventory-extra" open={activeInventoryTab === 'farm'}>
+                <summary>도구와 농장 현황</summary>
               <section className="quest-tracker" aria-label="Current quest route" data-quest-tracker={questStage}>
                 <header>
                   <span>ACTIVE ROUTE</span>
@@ -5647,65 +5703,8 @@ export function MossbellFarmGame() {
                   </>
                 )}
               </section>
-              <nav className="inventory-tabs" role="tablist" aria-label="Inventory categories" data-inventory-tab-control="bag-farm-ranch-forage">
-                {(['bag', 'farm', 'ranch', 'forage'] as InventoryTab[]).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    role="tab"
-                    className={activeInventoryTab === tab ? 'is-active' : ''}
-                    aria-selected={activeInventoryTab === tab}
-                    data-inventory-tab={tab}
-                    onClick={() => {
-                      setActiveInventoryTab(tab);
-                      const firstItem = inventoryItems.find((item) => item.tab === tab);
-                      if (firstItem) setSelectedInventoryId(firstItem.id);
-                    }}
-                  >
-                    {tab.toUpperCase()}
-                  </button>
-                ))}
-              </nav>
 
-              <div className="inventory-summary">
-                <span>{activeInventoryItems.length}/12 SLOTS</span>
-                <strong>{activeInventoryTab === 'bag' ? questLabels[questStage] : activeInventoryTab === 'farm' ? 'CROP QUALITY' : activeInventoryTab === 'ranch' ? `CARE x${villageLifeState.perfectCareStreak}` : `${openWorldState.discovered.length}/4 AREAS`}</strong>
-              </div>
-
-              <div className="inventory-grid" aria-label="Inventory slots">
-                {inventorySlots.map((item, index) => {
-                  if (!item) {
-                    return <span key={`empty-${index}`} className="inventory-slot is-empty" data-inventory-slot={`empty-${index + 1}`} aria-hidden="true" />;
-                  }
-
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`inventory-slot ${selectedInventoryItem.id === item.id ? 'is-selected' : ''} ${acquiredItemId === item.id ? 'is-acquired' : ''}`}
-                      aria-label={`${item.name} 선택`}
-                      aria-pressed={selectedInventoryItem.id === item.id}
-                      data-inventory-slot={item.id}
-                      data-item-tone={item.tone}
-                      data-crop-quality={item.quality ? `normal:${item.quality.normal},silver:${item.quality.silver},gold:${item.quality.gold}` : undefined}
-                      onClick={() => setSelectedInventoryId(item.id)}
-                    >
-                      <InventoryItemGraphic item={item} />
-                      {item.quantity !== undefined && <span className="inventory-quantity">{item.quantity}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="inventory-detail" data-inventory-detail={selectedInventoryItem.id}>
-                <InventoryItemGraphic item={selectedInventoryItem} />
-                <div>
-                  <span>{selectedInventoryItem.category}</span>
-                  <strong>{selectedInventoryItem.name}</strong>
-                  <p>{selectedInventoryItem.description}</p>
-                </div>
-              </div>
-
+              </details>
               {activeInventoryTab === 'bag' && <section className="fish-catalog" aria-label="Fishing collection" data-fishing-catalog={fishingState.discovered.length}>
                 <header>
                   <span>FISH CATALOG</span>
@@ -5788,16 +5787,16 @@ export function MossbellFarmGame() {
 
           <div className="mobile-tool-strip" role="toolbar" aria-label="빠른 도구 선택">
             {([...FARM_TOOLS, 'fishing-rod', 'pickaxe', 'fence-hammer'] as const).map((tool, index) => (
-              <button key={tool} type="button" data-quick-tool={tool} disabled={!gameplayInputEnabled} aria-label={`${index + 1} · ${tool}`} aria-pressed={selectedGameTool === tool} onClick={() => handleGameInputIntent({ type: 'select-tool', tool })}>
+              <Button key={tool} control="tool" variant={selectedGameTool === tool ? 'primary' : 'ghost'} size="icon" data-quick-tool={tool} disabled={!gameplayInputEnabled} aria-label={`${index + 1} · ${tool}`} aria-pressed={selectedGameTool === tool} onClick={() => handleGameInputIntent({ type: 'select-tool', tool })}>
                 <img src={displayAsset(TOOL_SPRITES[tool])} alt="" /><kbd>{index + 1}</kbd>
-              </button>
+              </Button>
             ))}
           </div>
-          <button type="button" className="mobile-quest-guide game-objective-chip" disabled={!gameplayInputEnabled} aria-label={`지도에서 목적지 보기: ${questGuide.targetId ? questGuide.label : storyDestination.label}`} onClick={() => { setActiveMenuTab('map'); setMenuOpen(true); }}>
+          <Button control="objective" variant="secondary" disabled={!gameplayInputEnabled} aria-label={`지도에서 목적지 보기: ${questGuide.targetId ? questGuide.label : storyDestination.label}`} onClick={() => { setActiveMenuTab('map'); setMenuOpen(true); }}>
             <MapPin aria-hidden="true" />
             <span className="game-objective-copy"><small>다음 목적지 · 지도</small><strong>{questGuide.targetId ? questGuide.label : storyDestination.label}</strong></span>
             <span className="game-status-meta" aria-hidden="true"><b>DAY {villageLifeState.day}</b><b>{villageTime.clock}</b><b>{economyState.gold}G</b></span>
-          </button>
+          </Button>
           <TouchControls disabled={!gameplayInputEnabled || (usePhaserOutdoor && !phaserReady)} actionDisabled={!dialogueOpen && (!gameplayInputEnabled || (usePhaserOutdoor && !phaserReady))} actionLabel={dialogue ? dialoguePage + 1 < dialogue.dialogue.length ? '다음' : '닫기' : actionLabel}
             onMove={direction => handleGameInputIntent({ type: 'move', direction })}
             onStop={() => handleGameInputIntent({ type: 'stop-moving' })}
