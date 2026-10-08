@@ -421,6 +421,21 @@ test('only an explicit E press starts an interaction in either artwork mode', ()
   }
 });
 
+test('resize releases held keyboard movement in fit and follow camera modes', () => {
+  for (const compactViewport of [false, true]) {
+    const { scene, intents, publish } = makeScene();
+    publish(actor(), { inputEnabled: true, compactViewport });
+    scene.handleKeyDown({ code: 'ArrowRight', repeat: false, preventDefault() {} });
+    assert.equal(intents.filter(intent => intent.type === 'move').length, 1);
+    scene.handleWindowResize();
+    scene.handleScaleResize();
+    scene.update(3000, 16);
+    assert.equal(intents.filter(intent => intent.type === 'move').length, 1, 'Resize must not resume a stale held key');
+    assert.equal(scene.pressedDirections.length, 0);
+    assert.equal(scene.lastMoveAt, 0);
+  }
+});
+
 const failures = [];
 for (const { name, run } of cases) {
   try { run(); } catch (error) { failures.push(`${name}: ${error.message}`); }

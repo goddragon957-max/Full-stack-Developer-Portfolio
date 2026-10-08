@@ -1,0 +1,84 @@
+.homestead-pilot {
+  --scene-paper: #ebd8ac;
+  --scene-ink: #33291c;
+  --scene-frame: #755735;
+  --scene-dark: #30291d;
+  --scene-active: #a88449;
+  --scene-shadow: rgb(15 17 12 / 45%);
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--scene-dark);
+  color: var(--scene-paper);
+  font-family: 'Pretendard Variable', sans-serif;
+}
+.homestead-pilot .phaser-game-host {
+  position: absolute;
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: min(100vw, calc(100dvh * 1.5));
+  height: min(100dvh, calc(100vw / 1.5));
+  transform: translate(-50%, -50%);
+}
+.homestead-plaque, .homestead-return, .homestead-key-guide {
+  position: absolute;
+  z-index: 12;
+  background: var(--scene-dark);
+  border: 1px solid var(--scene-active);
+  border-radius: 0;
+  box-shadow: 0 2px 0 var(--scene-shadow), inset 0 0 0 2px var(--scene-frame);
+  color: var(--scene-paper);
+}
+.homestead-plaque { top: 14px; left: 16px; padding: 9px 16px; pointer-events: none; }
+.homestead-plaque span { display: block; font: 9px/1.4 ui-monospace, monospace; letter-spacing: .14em; }
+.homestead-plaque strong { font-size: 13px; line-height: 1.5; }
+.homestead-return { top: 14px; right: 16px; padding: 12px 16px; min-height: 44px; font-size: 12px; text-decoration: none; }
+.homestead-return:hover { background: var(--scene-frame); }
+.homestead-key-guide { bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 14px; font-size: 11px; pointer-events: none; }
+.homestead-key-guide kbd { padding: 2px 5px; color: var(--scene-ink); background: var(--scene-paper); font-weight: 700; }
+.homestead-loading { position: absolute; inset: 0; z-index: 20; display: grid; align-content: center; justify-items: center; gap: 16px; background: var(--scene-dark); color: var(--scene-paper); font-size: 14px; }
+.homestead-loading a { color: inherit; }
+.homestead-loading button { min-height: 44px; padding: 8px 16px; color: var(--scene-ink); background: var(--scene-paper); border: 2px solid var(--scene-frame); }
+.homestead-pilot .touch-pad { display: none; }
+.homestead-pilot[data-layout="touch"] .touch-pad { position: absolute; display: flex; align-items: flex-end; justify-content: space-between; inset: auto 12px 14px; width: auto; height: auto; translate: none; z-index: 13; padding: 0; pointer-events: none; background: none; border: 0; }
+.homestead-pilot .touch-directions { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); gap: 2px; pointer-events: auto; }
+.homestead-pilot .touch-directions::after { display: none; }
+.homestead-pilot .touch-directions [data-direction="up"] { grid-area: 1 / 2; }
+.homestead-pilot .touch-directions [data-direction="left"] { grid-area: 2 / 1; }
+.homestead-pilot .touch-directions [data-direction="right"] { grid-area: 2 / 3; }
+.homestead-pilot .touch-directions [data-direction="down"] { grid-area: 3 / 2; }
+.homestead-pilot .touch-directions button, .homestead-pilot .touch-action {
+  pointer-events: auto;
+  color: var(--scene-paper);
+  background: var(--scene-dark);
+  border: 2px solid var(--scene-active);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 2px var(--scene-frame);
+}
+.homestead-pilot .touch-directions button { width: 44px; height: 44px; min-height: 44px; padding: 0; font-size: 16px; }
+.homestead-pilot .touch-action { display: flex; flex-direction: column; align-self: flex-end; width: 88px; height: 72px; margin: 0; padding: 8px; gap: 4px; }
+.homestead-pilot .touch-action kbd { color: inherit; font-size: 20px; background: none; }
+.homestead-pilot .touch-action span { color: inherit; font-size: 11px; }
+.homestead-pilot button:disabled { opacity: .42; }
+.homestead-letter { position: absolute; z-index: 14; bottom: 20px; left: 50%; transform: translateX(-50%); width: min(580px, calc(100% - 40px)); padding: 14px 18px; color: var(--scene-ink); background: var(--scene-paper); border: 3px solid var(--scene-frame); box-shadow: inset 0 0 0 1px var(--scene-active), 0 4px 0 var(--scene-shadow); }
+.homestead-letter > span { font-size: 11px; font-weight: 800; }
+.homestead-letter p { margin: 7px 0 10px; font-size: 14px; line-height: 1.5; }
+.homestead-letter button { min-height: 44px; padding: 6px 14px; font-size: 12px; color: var(--scene-paper); background: var(--scene-dark); border: 1px solid var(--scene-frame); }
+.homestead-pilot[data-dialogue-open="true"] :is(.touch-directions, .homestead-key-guide) { visibility: hidden; }
+.homestead-pilot[data-layout="touch"][data-dialogue-open="true"] .homestead-letter { left: 12px; right: 112px; bottom: 14px; width: auto; transform: none; padding: 10px 14px; }
+.homestead-pilot[data-layout="touch"] .homestead-letter button { display: none; }
+.homestead-orientation { display: none; }
+.homestead-pilot :is(button,a):focus-visible { outline: 2px solid var(--scene-paper); outline-offset: 3px; }
+@media (orientation: portrait) {
+  .homestead-orientation { display: block; position: absolute; top: 80px; left: 16px; right: 16px; text-align: center; font-size: 12px; color: var(--scene-paper); }
+}
+@media (max-height: 420px) {
+  .homestead-plaque { top: 8px; left: 12px; padding: 6px 10px; }
+  .homestead-return { top: 8px; right: 12px; padding: 12px; }
+  .homestead-pilot[data-layout="touch"] .touch-pad { bottom: 10px; }
+  .homestead-pilot .touch-directions { grid-template-rows: repeat(2, 44px); }
+  .homestead-pilot .touch-directions [data-direction="down"] { grid-area: 2 / 2; }
+  .homestead-letter p { font-size: 12px; margin-bottom: 0; }
+}

@@ -88,6 +88,7 @@ export class WorldScene extends Phaser.Scene {
   private mapImage: Phaser.GameObjects.Image | null = null;
   private pressedDirections: HeldMovementKey[] = [];
   private lastMoveAt = 0;
+  private readonly handleWindowResize = () => this.clearMovement();
   private renderSequence = 0;
   private isDisposed = false;
   private cameraInitialized = false;
@@ -113,6 +114,7 @@ export class WorldScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown', this.handleKeyDown, this);
     this.input.keyboard?.on('keyup', this.handleKeyUp, this);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.handleScaleResize, this);
+    window.addEventListener('resize', this.handleWindowResize);
     this.game.events.on(Phaser.Core.Events.BLUR, this.clearMovement, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.disposeScene, this);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.disposeScene, this);
@@ -313,6 +315,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private handleScaleResize() {
+    this.clearMovement();
     if (this.snapshot) this.syncCameraViewport(this.snapshot);
   }
 
@@ -706,6 +709,7 @@ export class WorldScene extends Phaser.Scene {
     this.input.keyboard?.off('keydown', this.handleKeyDown, this);
     this.input.keyboard?.off('keyup', this.handleKeyUp, this);
     this.scale.off(Phaser.Scale.Events.RESIZE, this.handleScaleResize, this);
+    window.removeEventListener('resize', this.handleWindowResize);
     this.game.events.off(Phaser.Core.Events.BLUR, this.clearMovement, this);
     this.spriteObjects.clear();
     this.spriteTargets.clear();
