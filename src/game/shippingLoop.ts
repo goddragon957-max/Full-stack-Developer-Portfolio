@@ -44,7 +44,7 @@ const CROP_IDS = new Set(['potato', 'strawberry', 'carrot', 'tomato', 'corn', 'p
 const QUALITY_IDS = new Set(['normal', 'silver', 'gold']);
 const FISH_IDS = new Set(['bluegill', 'carp', 'perch', 'koi', 'moonfin', 'river-trout', 'silver-dace', 'night-eel', 'shore-sardine', 'coral-bream', 'tide-ray', 'blossom-dace', 'sunscale-bass', 'ember-carp', 'frostfin']);
 const PRODUCT_IDS = new Set(['egg', 'milk', 'golden-egg']);
-const FORAGE_IDS = new Set(['mushroom', 'herb', 'wild-berry', 'fern', 'moon-bloom', 'stone', 'copper-ore', 'iron-ore', 'star-crystal']);
+const FORAGE_IDS = new Set(['mushroom', 'herb', 'wild-berry', 'fern', 'moon-bloom', 'wood', 'stone', 'copper-ore', 'iron-ore', 'star-crystal']);
 
 function whole(value: unknown, max = 999) {
   return Math.max(0, Math.min(max, Math.floor(Number(value) || 0)));

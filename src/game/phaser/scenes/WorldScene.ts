@@ -10,6 +10,8 @@ import {
 } from '../bridge';
 import { updateDeadZoneCamera } from '../cameraController';
 import { PHASER_TILE_SIZE } from '../worldRegions';
+import { CANOPY_FADE_MS, getTreeCanopyAlpha, OCCLUDED_CANOPY_ALPHA } from '../../treeCanopy';
+import { getVillageProjectionSize, paintVillagePlane, projectVillageSnapshot } from '../../isometricVillage';
 import { CODE_BARN_ASSET, CODE_BARN_SIZE, drawCodeBarn } from '../../codeBarn';
 import { isCodeVillageAsset } from '../../codeVillage/source';
 import { getCodeVillageArt } from '../../codeVillage/registry';
@@ -81,12 +83,14 @@ export class WorldScene extends Phaser.Scene {
   private unsubscribeSnapshot: (() => void) | null = null;
   private readonly pendingTextures = new Map<string, Promise<void>>();
   private readonly spriteObjects = new Map<string, Phaser.GameObjects.Image>();
+  private canopies: PhaserSpriteSnapshot[] = [];
   private readonly spriteTargets = new Map<string, SpriteMotionTarget>();
   private readonly strideDistance = new Map<string, number>();
   private readonly hintObjects = new Map<string, Phaser.GameObjects.GameObject[]>();
   private readonly hintSignatures = new Map<string, string>();
   private mapImage: Phaser.GameObjects.Image | null = null;
   private pressedDirections: HeldMovementKey[] = [];
+  private readonly seenKeyboardEvents = new WeakSet<KeyboardEvent>();
   private lastMoveAt = 0;
   private readonly handleWindowResize = () => this.clearMovement();
   private renderSequence = 0;
@@ -126,8 +130,9 @@ export class WorldScene extends Phaser.Scene {
 
   update(time: number, delta: number) {
     this.updateSpriteMotion(delta);
-    if (this.snapshot && (this.snapshot.codeVillage || this.snapshot.groundedMovement)) this.syncCameraViewport(this.snapshot);
-    if (!this.snapshot?.inputEnabled) {
+    this.updateCanopyOpacity(delta);
+    if (this.snapshot?.compactViewport && (this.snapshot.codeVillage || this.snapshot.groundedMovement || this.snapshot.isometric)) this.syncCameraViewport(this.snapshot);
+    if (!this.bridge.getSnapshot()?.inputEnabled) {
       if (this.pressedDirections.length > 0) this.clearMovement();
       return;
     }
@@ -138,8 +143,16 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  // Phaser can replay native events already seen in this frame when another key arrives.
+  private firstDelivery(event: KeyboardEvent) {
+    if (this.seenKeyboardEvents.has(event)) return false;
+    this.seenKeyboardEvents.add(event);
+    return true;
+  }
+
   private handleKeyDown(event: KeyboardEvent) {
-    if (!this.snapshot?.inputEnabled) return;
+    if (!this.firstDelivery(event)) return;
+    if (!this.bridge.getSnapshot()?.inputEnabled) return;
     if (shouldUseNativeKeyboard(event.code, event.target as HTMLElement | null)) return;
     const direction = DIRECTION_BY_CODE[event.code];
     if (direction) {
@@ -173,6 +186,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private handleKeyUp(event: KeyboardEvent) {
+    if (!this.firstDelivery(event)) return;
     const direction = DIRECTION_BY_CODE[event.code];
     if (!direction) return;
     const release = resolveMovementKeyRelease(this.pressedDirections, event.code);
@@ -195,12 +209,20 @@ export class WorldScene extends Phaser.Scene {
   private async applySnapshot(snapshot: PhaserWorldSnapshot) {
     const sequence = ++this.renderSequence;
     try {
-      await Promise.all(collectSnapshotAssets(snapshot).map((asset) => this.ensureTexture(asset)));
+      const view = snapshot.isometric ? projectVillageSnapshot(snapshot) : snapshot;
+      await Promise.all(collectSnapshotAssets(view).map((asset) => this.ensureTexture(asset)));
       if (this.isDisposed || sequence !== this.renderSequence) return;
       if (this.activeRegion !== snapshot.region) this.resetRegionState(snapshot.region);
-      this.snapshot = snapshot;
-      this.reconcileRegionTransition(snapshot);
-      this.renderWorld(snapshot);
+      if (view !== snapshot) {
+        view.mapAsset = this.getGroundTexture(snapshot.mapAsset, snapshot.worldWidth, snapshot.worldHeight, true);
+        for (const surface of [...view.plots.map(plot => plot.ground), ...view.effects, ...view.fences]) {
+          if (surface.groundPlane) surface.asset = this.getGroundTexture(surface.asset, surface.groundPlane.width, surface.groundPlane.height, false);
+        }
+      }
+      this.game.canvas.dataset.phaserProjection = view !== snapshot ? 'isometric' : 'orthographic';
+      this.snapshot = view;
+      this.reconcileRegionTransition(view);
+      this.renderWorld(view);
     } catch (error) {
       if (this.isDisposed) return;
       const message = error instanceof Error ? error.message : 'Unknown Phaser texture error.';
@@ -297,7 +319,7 @@ export class WorldScene extends Phaser.Scene {
           reject(error);
         }
       };
-      image.onerror = () => this.isDisposed ? resolve() : reject(new Error(`Could not load pixel asset: ${asset}`));
+      image.onerror = () => this.isDisposed ? resolve() : reject(new Error(`Could not load pixel asset: ${image.src}`));
       image.src = asset;
     }).finally(() => this.pendingTextures.delete(key));
 
@@ -305,13 +327,35 @@ export class WorldScene extends Phaser.Scene {
     return pending;
   }
 
+  private getGroundTexture(asset: string, width: number, height: number, isMap: boolean) {
+    const projectedAsset = `village-plane:${isMap ? 'map' : 'tile'}:${width}x${height}:${asset}`;
+    const key = getPhaserTextureKey(projectedAsset);
+    if (this.textures.exists(key)) return projectedAsset;
+    const size = isMap ? getVillageProjectionSize(width, height) : { width: width + height, height: (width + height) / 2 };
+    // The source map is authored at 16px per 32px game tile. Rasterising at
+    // native pixel density also keeps the expanded island inside texture limits.
+    const scale = isMap ? 0.5 : 1;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(size.width * scale);
+    canvas.height = Math.ceil(size.height * scale);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error(`Could not prepare village terrain: ${asset}`);
+    const source = this.textures.get(getPhaserTextureKey(asset)).getSourceImage() as CanvasImageSource;
+    paintVillagePlane(context, source, width, height, isMap, scale);
+    const texture = this.textures.addCanvas(key, canvas);
+    if (!texture) throw new Error(`Could not register village terrain: ${asset}`);
+    texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    return projectedAsset;
+  }
+
   private renderWorld(snapshot: PhaserWorldSnapshot) {
-    if (!snapshot.codeVillage && !snapshot.groundedMovement) this.syncCameraViewport(snapshot);
+    if (!snapshot.codeVillage && !snapshot.groundedMovement && !snapshot.isometric) this.syncCameraViewport(snapshot);
 
     this.reconcileMapLayer(snapshot);
+    this.canopies = snapshot.entities.filter(sprite => sprite.canopyFade);
     this.reconcileSprites(this.collectSprites(snapshot));
     this.reconcileHints(snapshot.hints);
-    if (snapshot.codeVillage || snapshot.groundedMovement) this.syncCameraViewport(snapshot);
+    if (snapshot.codeVillage || snapshot.groundedMovement || snapshot.isometric) this.syncCameraViewport(snapshot);
   }
 
   private handleScaleResize() {
@@ -322,7 +366,7 @@ export class WorldScene extends Phaser.Scene {
   private syncCameraViewport(snapshot: PhaserWorldSnapshot) {
     const canvasWidth = Math.max(1, this.game.canvas.width);
     const canvasHeight = Math.max(1, this.game.canvas.height);
-    const renderedPlayer = snapshot.codeVillage || snapshot.groundedMovement ? this.spriteObjects.get(snapshot.player.id) : undefined;
+    const renderedPlayer = snapshot.codeVillage || snapshot.groundedMovement || snapshot.isometric ? this.spriteObjects.get(snapshot.player.id) : undefined;
     const footInset = snapshot.player.footInset ?? 8;
     const targetX = renderedPlayer
       ? renderedPlayer.x + renderedPlayer.displayWidth * (0.5 - renderedPlayer.originX)
@@ -348,12 +392,17 @@ export class WorldScene extends Phaser.Scene {
     });
     camera.setViewport(0, 0, canvasWidth, canvasHeight);
     camera.setOrigin(0.5, 0.5);
-    camera.setBounds(0, 0, snapshot.worldWidth, snapshot.worldHeight);
     camera.setZoom(nextCamera.zoom);
-    // The controller tracks the visible world's top-left. Phaser scroll uses
-    // the unzoomed viewport center, so cover zoom needs this projection offset.
-    const scrollOffsetX = nextCamera.mode === 'dead-zone-follow' ? (canvasWidth / nextCamera.zoom - canvasWidth) / 2 : 0;
-    const scrollOffsetY = nextCamera.mode === 'dead-zone-follow' ? (canvasHeight / nextCamera.zoom - canvasHeight) / 2 : 0;
+    if (nextCamera.mode === 'fit-center') {
+      // Phaser's bounds clamp anchors a small world at the top-left, which
+      // would collapse the near-side margin when the aspect ratios differ.
+      camera.useBounds = false;
+    } else {
+      camera.setBounds(0, 0, snapshot.worldWidth, snapshot.worldHeight);
+    }
+    // Convert the visible world origin to Phaser's unzoomed viewport origin.
+    const scrollOffsetX = (canvasWidth / nextCamera.zoom - canvasWidth) / 2;
+    const scrollOffsetY = (canvasHeight / nextCamera.zoom - canvasHeight) / 2;
     camera.setScroll(nextCamera.scrollX + scrollOffsetX, nextCamera.scrollY + scrollOffsetY);
     camera.roundPixels = true;
     const cameraViewChanged = !this.cameraInitialized
@@ -453,8 +502,8 @@ export class WorldScene extends Phaser.Scene {
         .setOrigin(sprite.originX ?? 0, sprite.originY ?? 0)
         .setDisplaySize(sprite.width, sprite.height)
         .setDepth(sprite.depth)
-        .setAlpha(sprite.alpha ?? 1)
         .setVisible(true);
+      if (!sprite.canopyFade) image.setAlpha(sprite.alpha ?? 1);
       image.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
 
       const smooth = this.shouldSmoothSprite(sprite.id);
@@ -506,6 +555,21 @@ export class WorldScene extends Phaser.Scene {
 
   private shouldSmoothSprite(id: string) {
     return id === 'player' || id.startsWith('entity-') || id.startsWith('animal-');
+  }
+
+  private updateCanopyOpacity(delta: number) {
+    if (!this.canopies.length || !this.snapshot) return;
+    const player = this.spriteObjects.get('player');
+    if (!player) return;
+    const step = (1 - OCCLUDED_CANOPY_ALPHA) * delta / CANOPY_FADE_MS;
+    for (const canopy of this.canopies) {
+      const image = this.spriteObjects.get(canopy.id);
+      if (!image) continue;
+      const target = getTreeCanopyAlpha(canopy, this.snapshot.player, player);
+      if (image.alpha !== target) {
+        image.setAlpha(image.alpha + Math.max(-step, Math.min(step, target - image.alpha)));
+      }
+    }
   }
 
   private reconcileCodeVillageMotion(sprite: PhaserSpriteSnapshot, image: Phaser.GameObjects.Image, smooth: boolean, dimensionsChanged: boolean) {
@@ -654,7 +718,7 @@ export class WorldScene extends Phaser.Scene {
   private reconcileHints(hints: PhaserHintSnapshot[]) {
     const liveIds = new Set(hints.map((hint) => hint.id));
     hints.forEach((hint) => {
-      const signature = [hint.x, hint.y, hint.width, hint.height, hint.depth, hint.tone, hint.label ?? ''].join(':');
+      const signature = [hint.x, hint.y, hint.width, hint.height, hint.depth, hint.tone, hint.label, hint.labelAt?.x, hint.labelAt?.y].join(':');
       if (this.hintSignatures.get(hint.id) === signature) return;
       this.destroyHint(hint.id);
       this.hintObjects.set(hint.id, this.createHint(hint));
@@ -677,18 +741,24 @@ export class WorldScene extends Phaser.Scene {
     const lineAlpha = hint.tone === 'nearby' ? 0.28 : 0.62;
     graphics.fillStyle(colors.fill, fillAlpha);
     graphics.lineStyle(3, colors.line, lineAlpha);
-    graphics.fillRect(hint.x, hint.y, hint.width, hint.height);
-    graphics.strokeRect(hint.x, hint.y, hint.width, hint.height);
+    if (hint.corners) {
+      const outline = hint.corners.map(p => new Phaser.Math.Vector2(p.x, p.y));
+      graphics.fillPoints(outline, true);
+      graphics.strokePoints(outline, true);
+    } else {
+      graphics.fillRect(hint.x, hint.y, hint.width, hint.height);
+      graphics.strokeRect(hint.x, hint.y, hint.width, hint.height);
+    }
     const objects: Phaser.GameObjects.GameObject[] = [graphics];
     if (hint.label) {
-      const label = this.add.text(hint.x + hint.width / 2, hint.y - 10, hint.label, {
+      const label = this.add.text(hint.labelAt?.x ?? hint.x + hint.width / 2, hint.labelAt?.y ?? hint.y - 10, hint.label, {
         color: '#3a2617',
         backgroundColor: '#fff19c',
         fontFamily: 'monospace',
         fontSize: '10px',
         fontStyle: 'bold',
         padding: { x: 5, y: 4 },
-      }).setOrigin(0.5, 1).setDepth(hint.depth + 1).setName(`${hint.id}-label`);
+      }).setOrigin(0.5, 1).setDepth(hint.corners ? 1000 : hint.depth + 1).setName(`${hint.id}-label`);
       objects.push(label);
     }
     return objects;

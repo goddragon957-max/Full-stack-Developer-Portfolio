@@ -58,6 +58,13 @@ export const FESTIVAL_INFO: Record<FestivalId, FestivalInfo> = {
 };
 
 export const FESTIVAL_INTERACTION_POSITION = { x: 18, y: 10 };
+export function isFestivalLanternPassage(asset: string | undefined, x: number, y: number): boolean {
+  const origin = FESTIVAL_INTERACTION_POSITION;
+  // The lantern's post and foot occupy the east column of its two-tile illustration.
+  return asset === FESTIVAL_INFO['starlight-festival'].propAsset
+    && x === origin.x && (y === origin.y || y === origin.y + 1);
+}
+
 export const FESTIVAL_NPC_POSITIONS = [
   { x: 16, y: 9 }, { x: 17, y: 9 }, { x: 19, y: 9 }, { x: 20, y: 10 }, { x: 16, y: 11 },
 ] as const;

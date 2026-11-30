@@ -33,6 +33,9 @@ export type MinimapPlayerMarkerDirection = `player-${WorldDirection}`;
 export type MinimapMarker = MinimapPoint & {
   id: string;
   kind: MinimapMarkerKind;
+  edge?: WorldDirection;
+  label?: string;
+  icon?: string;
   consumed?: boolean;
   reveal?: MinimapMarkerReveal;
 };

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import ts from 'typescript';
 import { buildMask } from './build-terrain-masks.mjs';
@@ -71,8 +71,8 @@ const source = readFileSync('src/game/openWorld.ts', 'utf8')
     `${minimapSource}\n`,
   )
   .replace(
-    /^import \{ FARM_VILLAGE_BUILDING_RECTS, FARM_VILLAGE_PATH_RECTS \} from '\.\/villageLayout';\r?\n/m,
-    `const FARM_VILLAGE_BUILDING_RECTS = ${JSON.stringify(villageLayout.FARM_VILLAGE_BUILDING_RECTS)};\nconst FARM_VILLAGE_PATH_RECTS = ${JSON.stringify(villageLayout.FARM_VILLAGE_PATH_RECTS)};\n`,
+    /^import \{ FARM_VILLAGE_COLLISION_RECTS, FARM_VILLAGE_NO_TILL_RECTS \} from '\.\/villageLayout';\r?\n/m,
+    `const FARM_VILLAGE_COLLISION_RECTS = ${JSON.stringify(villageLayout.FARM_VILLAGE_COLLISION_RECTS)};\nconst FARM_VILLAGE_NO_TILL_RECTS = ${JSON.stringify(villageLayout.FARM_VILLAGE_NO_TILL_RECTS)};\n`,
   )
   .replace(
     /import \{\s*MINE_CAVERN_COLLISION_RECTS,[\s\S]*?from '\.\/mineCavern';\r?\n/m,
@@ -102,6 +102,18 @@ const world = await import(`data:text/javascript;base64,${Buffer.from(compiled).
 const openingPosition = world.createInitialOpenWorldState().positions['farm-village'];
 const mailbox = villageLayout.VILLAGE_PROP_LAYOUT.mailbox;
 assert(!world.isRegionBlocked('farm-village', openingPosition.x, openingPosition.y), 'A new game must start on a walkable tile');
+const board = villageLayout.VILLAGE_PROP_LAYOUT.board;
+for (let x = board.x; x < board.x + board.w; x++) {
+  assert(canReachRegionCell('farm-village', openingPosition, { x, y: board.y + board.h }),
+    'The front of the board must connect to the public walking route');
+  for (let y = board.y; y < board.y + board.h; y++) {
+    assert(world.isRegionBlocked('farm-village', x, y) === (y === board.y + board.h - 1),
+      'Players can pass behind the notice board while its front posts remain solid');
+    const restored = world.getSafeRegionPosition('farm-village', { x, y, facing: 'up' });
+    assert(!world.isRegionBlocked('farm-village', restored.x, restored.y) && restored.facing === 'up',
+      'A player saved on the future board site must return to a clear tile');
+  }
+}
 assert(Math.hypot(openingPosition.x - mailbox.x, openingPosition.y - mailbox.y) <= 2 && openingPosition.facing === 'left', 'A new farmer must start close enough to face and inspect the mailbox');
 
 const visualGateChecks = [
@@ -207,8 +219,9 @@ for (const cell of blockedMineTerraces) {
 const openMineRoutes = [
   { x: 5, y: 14, label: 'west arrival path' },
   { x: 10, y: 14, label: 'western route' },
-  { x: 15, y: 13, label: 'central copper approach' },
-  { x: 17, y: 7, label: 'mine entrance approach' },
+  { x: 11, y: 15, label: 'southern copper approach' },
+  { ...mineCavern.MINE_CAVERN_RETURN.position, label: 'painted mine door approach and lift arrival' },
+  { x: 18, y: 9, label: 'previous lift arrival from an older save' },
   { x: 22, y: 14, label: 'eastern stone approach' },
   { x: 26, y: 13, label: 'crystal approach' },
   { x: 12, y: 19, label: 'south exit path' },
@@ -237,7 +250,9 @@ function canReachMineCell(target) {
       const next = { x: current.x + delta.x, y: current.y + delta.y };
       const key = `${next.x},${next.y}`;
       if (next.x < 0 || next.x >= world.WORLD_WIDTH || next.y < 0 || next.y >= world.WORLD_HEIGHT || visited.has(key)) continue;
-      if (world.isRegionBlocked('mine-foothill', next.x, next.y)) continue;
+      const gate = mineCavern.MINE_FOOTHILL_CAVERN_TRIGGER;
+      if (world.isRegionBlocked('mine-foothill', next.x, next.y)
+        || (next.x >= gate.x && next.x < gate.x + gate.w && next.y >= gate.y && next.y < gate.y + gate.h)) continue;
       visited.add(key);
       queue.push(next);
     }
@@ -253,10 +268,81 @@ const foragingSource = readFileSync('src/game/foragingLoop.ts', 'utf8')
   .replace(/import type \{ RegionId \} from '\.\/openWorld';/, '')
   .replace(/import \{ FORAGE_SPRITES, NPC_WALK_SPRITES, ORE_SPRITES \} from '\.\/animationCatalog';/, '');
 const compiledForaging = ts.transpileModule(
-  `const spriteProxy = new Proxy({}, { get: () => '' });\nconst FORAGE_SPRITES = spriteProxy;\nconst ORE_SPRITES = spriteProxy;\nconst NPC_WALK_SPRITES = new Proxy({}, { get: () => ({ down: ['', ''] }) });\n${foragingSource}`,
+  `${readFileSync('src/game/animationCatalog.ts', 'utf8')}\n${foragingSource}`,
   { compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 }, fileName: 'foragingLoop.ts' },
 ).outputText;
 const foraging = await import(`data:text/javascript;base64,${Buffer.from(compiledForaging).toString('base64')}`);
+
+for (const region of ['mine-foothill', 'mossbell-cavern']) {
+  const fresh = foraging.createInitialForagingState();
+  const nodes = foraging.getVisibleForageNodes(fresh, region);
+  const markers = state => foraging.getVisibleForageNodes(state, region).map(foraging.getForageMapMarker);
+  assert(new Set(markers(fresh).map(marker => marker.icon)).size === 4, `${region} must distinguish its four mineable materials`);
+  assert(!world.getVisibleMinimapMarkers(markers(fresh), []).length, 'Undiscovered ore must not appear on a floor map');
+  for (const node of nodes) {
+    const cells = [world.toMinimapCellId(node.x, node.y)];
+    const visible = state => world.getVisibleMinimapMarkers(markers(state), cells);
+    const item = foraging.FORAGE_ITEM_INFO[node.item];
+    const [marker] = visible(fresh);
+    assert(visible(fresh).length === 1 && marker.x === node.x + .5 && marker.y === node.y + .5
+      && marker.icon === item.asset && marker.label === item.label && existsSync(`public${marker.icon}`),
+    `${node.id} must show its actual icon and name at the explored mining tile`);
+    const mined = foraging.collectForageNode(fresh, node.id, 1, 'pickaxe').state;
+    assert(visible(foraging.normalizeForagingState(JSON.parse(JSON.stringify(mined)))).length === 0,
+      `${node.id} must stay off the map after mining and reloading`);
+    assert(visible(foraging.syncForagingDay(mined, 2)).length === 1,
+      `${node.id} must return to the explored map when it respawns`);
+  }
+}
+
+// Begin with an actual older save: crafting and wood were absent, other inventory and discoveries survive.
+const olderSave = foraging.createInitialForagingState();
+delete olderSave.crafted;
+delete olderSave.inventory.wood;
+olderSave.inventory.herb = 4;
+let materials = foraging.normalizeForagingState(olderSave);
+assert(materials.inventory.herb === 4 && materials.inventory.wood === 0 && !materials.crafted.length,
+  'An old foraging save should retain its inventory without granting new equipment');
+const forestWood = foraging.FORAGE_NODES.filter(node => node.region === 'whisper-forest' && node.item === 'wood');
+assert(forestWood.length === 2 && new Set(forestWood.map(n => `${n.x},${n.y}`)).size === 2,
+  'The forest must supply both pieces for the first basket in one day');
+for (const node of forestWood) {
+  const pickup = foraging.collectForageNode(materials, node.id, 1, 'hand');
+  assert(pickup.quantity === 1 && !foraging.collectForageNode(pickup.state, node.id, 1, 'hand').changed,
+    'Each fallen branch should be collectible once by hand each day');
+  materials = pickup.state;
+}
+const heldWood = { 'forage:wood': 1 };
+const offer = foraging.getCraftAvailability(materials, 'wood-basket', heldWood);
+assert(!offer.canCraft && offer.materials[0].available === 1 && offer.materials[0].reserved === 1,
+  'Crafting must exclude the piece reserved in the shipping box');
+assert(foraging.craftEquipment(materials, 'wood-basket', heldWood).state === materials,
+  'A rejected recipe must leave both equipment and inventory untouched');
+const basket = foraging.craftEquipment(materials, 'wood-basket', {}).state;
+assert(materials.inventory.wood === 2 && basket.inventory.wood === 0 && basket.crafted.includes('wood-basket'),
+  'Crafting the basket consumes exactly two pieces in the same snapshot as ownership');
+assert(foraging.craftEquipment(basket, 'wood-basket', {}).state === basket, 'A retry cannot duplicate equipment');
+for (const [id, expected] of [['forest-mushroom', 2], ['forest-herb', 2], ['forest-berry', 2], ['forest-fern', 2],
+  ['forest-moon-bloom', 1], [forestWood[0].id, 1], ['coast-wood', 1], ['mine-copper', 1]]) {
+  const node = foraging.FORAGE_NODES.find(n => n.id === id);
+  const pickup = foraging.collectForageNode(basket, id, 2, node.tool);
+  assert(pickup.quantity === expected && pickup.state.inventory[node.item] === basket.inventory[node.item] + expected,
+    `The basket must give the displayed and stored quantity ${expected} for ${id}`);
+}
+const regrown = foraging.collectForageNode(basket, forestWood[0].id, 2, 'hand');
+assert(!regrown.firstOfType && regrown.state.discovered.filter(item => item === 'wood').length === 1,
+  'Spending the last piece must not erase or duplicate its journal entry');
+assert(!foraging.collectForageNode(regrown.state, 'mine-copper', 2, 'hand').changed, 'Copper still needs a pickaxe');
+const mined = foraging.collectForageNode(regrown.state, 'mine-copper', 2, 'pickaxe').state;
+const heldCopper = { 'forage:copper-ore': 1 };
+assert(foraging.craftEquipment(mined, 'copper-bobber', heldCopper).state === mined,
+  'A copper reservation must block the whole recipe without spending wood');
+const craftedBobber = foraging.craftEquipment(mined, 'copper-bobber', {});
+const restoredEquipment = foraging.normalizeForagingState(JSON.parse(JSON.stringify(craftedBobber.state)));
+assert(craftedBobber.changed && restoredEquipment.inventory.wood === 0 && restoredEquipment.inventory['copper-ore'] === 0
+  && restoredEquipment.crafted.length === 2 && foraging.getCraftedBiteBonusMs(restoredEquipment) === 500
+  && foraging.getCraftedBiteBonusMs(basket) === 0, 'Both tools and their effects must survive Continue');
+assert(!foraging.createInitialForagingState().crafted.length, 'New games start without crafted equipment');
 
 const huntingSource = readFileSync('src/game/huntingLoop.ts', 'utf8')
   .replace(/import type \{ RegionId \} from '\.\/openWorld';/, '');
@@ -272,9 +358,13 @@ const hunting = await import(`data:text/javascript;base64,${Buffer.from(compiled
 for (const [propId, prop] of Object.entries(villageLayout.VILLAGE_PROP_LAYOUT)) {
   for (let offsetY = 0; offsetY < prop.h; offsetY += 1) {
     for (let offsetX = 0; offsetX < prop.w; offsetX += 1) {
+      const x = prop.x + offsetX, y = prop.y + offsetY;
+      const overlapsBuilding = villageLayout.FARM_VILLAGE_BUILDING_RECTS.some(rect =>
+        x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h);
       assert(
-        !world.isRegionBlocked('farm-village', prop.x + offsetX, prop.y + offsetY),
-        `${propId} must stand entirely on clear ground — cell (${prop.x + offsetX},${prop.y + offsetY}) is blocked`,
+        !overlapsBuilding && worldTerrain.REGION_TERRAIN_MASKS['farm-village'][y][x] === '.'
+          && !worldTerrain.isWorldWaterCell('farm-village', x, y),
+        `${propId} must stand entirely on clear ground at (${x},${y})`,
       );
     }
   }
@@ -444,7 +534,77 @@ for (const animalId of villageLife.ANIMAL_IDS) {
 // failure prints.
 // 2026-08-28: 17 painted forest path cells, including the lower bridge, restored.
 // Barn moved into clear pasture; shop narrowed without changing its door baseline.
-const COLLISION_FINGERPRINT = 'b6d5059a6b2e43ce7b695e8e95f578590673924e636107a214c9d26bf46454a0';
+// A farmer and Jun can use the mouth of the lane below the ranch. The next
+// row is painted tree crowns; a save made there returns to its adjacent grass.
+assert(!world.isRegionBlocked('farm-village', 10, 18), 'The ranch lane must remain walkable');
+assert(world.isRegionBlocked('farm-village', 9, 19) && world.isRegionBlocked('farm-village', 10, 19),
+  'The farmer must stop before entering the painted southern forest');
+const forestRecovery = world.getSafeRegionPosition('farm-village', { x: 9, y: 19, facing: 'down' });
+assert(!world.isRegionBlocked('farm-village', forestRecovery.x, forestRecovery.y)
+  && Math.abs(9 - forestRecovery.x) + Math.abs(19 - forestRecovery.y) === 1,
+  'A save on a former forest tile must recover to the neighboring clearing');
+// Only these seven fully transparent cells changed in the illustrated village.
+// Compare every grid cell with the old full-frame footprints, including the
+// artist previews, so a later resize cannot silently open a wall or market post.
+// Behind the barn-to-market sign, a villager's head can cover the next walking row.
+// The foot tile changes as the patrol crosses the middle of a column, including
+// Jun's half-tile lane and vertical steps. Other artwork uses its own silhouette.
+for (const id of ['villageKeeper', 'farmerHana', 'rancherJun']) {
+  for (const [x, y, footX, footY] of [[14, 9, 14, 10], [14.25, 9, 14, 10], [14.5, 9, 15, 10],
+    [14.75, 9, 15, 10], [11, 10.25, 11, 12], [10.5, 15.5, 11, 17]]) {
+    const resident = { id, x, y, w: 1, h: 2 };
+    const bounds = villageLayout.getVillageResidentWalkingBounds(null, resident);
+    assert(bounds.x === footX && bounds.y === footY && bounds.w === 1 && bounds.h === 1,
+      `${id} walking bounds should follow the illustrated boots at ${x},${y}`);
+    for (const mode of ['code', 'frontage']) {
+      assert(villageLayout.getVillageResidentWalkingBounds(mode, resident) === resident,
+        `${mode} uses its original resident collision`);
+    }
+  }
+}
+const travelPost = { id: 'farmTravelPost', x: 16, y: 8, w: 1, h: 1 };
+assert(villageLayout.getVillageResidentWalkingBounds(null, travelPost) === travelPost,
+  'The signpost keeps its base when a resident walks past it');
+
+const roofPassages = [[9,4], [20,3], [21,3], [22,3], [23,3], [6,9], [9,9]];
+const inAnyRect = (rects, x, y) => rects.some(r => x >= r.x && x < r.x+r.w && y >= r.y && y < r.y+r.h);
+for (const [mode, codeBarn] of [[null, false], [null, true], ['code', false], ['frontage', false]]) {
+  const solids = villageLayout.getVillageBuildingCollisionRects(mode, codeBarn);
+  for (let y = 0; y < world.WORLD_HEIGHT; y++) {
+    for (let x = 0; x < world.WORLD_WIDTH; x++) {
+      const passage = mode === null && roofPassages.some(([cx, cy]) => cx === x && cy === y && !(codeBarn && cy === 9));
+      const expected = inAnyRect(villageLayout.FARM_VILLAGE_BUILDING_RECTS, x, y) && !passage;
+      assert(inAnyRect(solids, x, y) === expected, `Building footprint: ${mode}, code barn=${codeBarn}, ${x},${y}`);
+    }
+  }
+}
+const propPassages = [[26,5], [27,5], [12,5], [13,5], [3,15], [4,15]];
+for (const mode of [null, 'code', 'frontage']) {
+  const solids = villageLayout.getVillageFixedPropCollisionRects(mode);
+  for (const rect of Object.values(villageLayout.VILLAGE_FIXED_PROPS)) {
+    for (let y = rect.y; y < rect.y + rect.h; y++) {
+      for (let x = rect.x; x < rect.x + rect.w; x++) {
+        const passBehind = mode === null && propPassages.some(([cx, cy]) => cx === x && cy === y);
+        assert(inAnyRect(solids, x, y) !== passBehind, `Prop footprint: ${mode}, ${x},${y}`);
+        if (mode === null) {
+          assert(world.isRegionBlocked('farm-village', x, y) !== passBehind, `Live prop footprint: ${x},${y}`);
+        }
+      }
+    }
+  }
+}
+assert(world.isRegionBlocked('farm-village', 30, 2) && world.isRegionBlocked('farm-village', 29, 1),
+  'The trees north and east of the northeastern footpath must stay solid');
+for (const [x, y] of [...roofPassages, ...propPassages, [29,2]]) {
+  const region = 'farm-village';
+  assert(!world.isRegionBlocked(region, x, y), `Illustrated passage must be walkable: ${x},${y}`);
+  assert(!world.isFarmVillageTillableTerrain(x, y), `The passage stays clear of crops: ${x},${y}`);
+  assert(canReachRegionCell(region, openingPosition, { x, y }), `Reachable from the village entrance: ${x},${y}`);
+  const saved = world.rememberRegionPosition(world.createInitialOpenWorldState(), { x, y, facing:'left' });
+  const restored = world.normalizeOpenWorldState(JSON.parse(JSON.stringify(saved))).positions[region];
+  assert(restored.x === x && restored.y === y && restored.facing === 'left', `Loading must keep a player in the passage: ${x},${y}`);
+}
+const COLLISION_FINGERPRINT = 'a456a6ddfaa57f8ddc02dcde0a4a395a973de43d8a16d96710d98352c7481bf0';
 const fingerprintLines = [];
 for (const region of world.REGION_IDS) {
   for (let y = 0; y < world.WORLD_HEIGHT; y += 1) {

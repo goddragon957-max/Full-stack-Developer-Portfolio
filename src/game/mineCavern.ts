@@ -2,11 +2,11 @@ export const MINE_CAVERN_REGION_ID = 'mossbell-cavern' as const;
 export const MINE_CAVERN_MAP_ASSET = '/assets/mine-cavern-v1/maps/mossbell-cavern.png';
 
 export const MINE_FOOTHILL_CAVERN_TRIGGER = {
-  x: 17,
-  y: 6,
+  x: 16,
+  y: 3,
   w: 2,
   h: 2,
-  range: 2.8,
+  range: 1.5,
 } as const;
 
 export const MINE_CAVERN_RETURN_TRIGGER = {
@@ -26,7 +26,7 @@ export const MINE_CAVERN_ENTRY = {
 
 export const MINE_CAVERN_RETURN = {
   region: 'mine-foothill' as const,
-  position: { x: 18, y: 9, facing: 'down' as const },
+  position: { x: 15, y: 5, facing: 'down' as const },
 } as const;
 
 export const MINE_CAVERN_COLLISION_RECTS = [

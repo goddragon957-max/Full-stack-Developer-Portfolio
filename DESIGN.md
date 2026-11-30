@@ -7,7 +7,7 @@ Mossbell Farm is a game-first cozy farming RPG. The first screen is the playable
 ## World
 
 - Every outdoor region uses a `32x22` logical grid and a `512x352` runtime map.
-- Farm Village is the hub for farming, ranching, and resident quests.
+- Farm Village is the hub for farming, ranching, and resident quests. Its first request takes the player from the mailbox to the seed shop and field, then to the market to stock three crates with the delivered crops.
 - Whisper Forest, River Coast, and Mine Foothill form a connected exploration loop.
 - Visible road approaches trigger region transitions and place the player on a safe arrival tile.
 - Mine Foothill keeps its enclosed cliff terraces decorative and non-walkable; saved positions inside blocked terrain recover to the nearest main route.
@@ -16,16 +16,16 @@ Mossbell Farm is a game-first cozy farming RPG. The first screen is the playable
 
 ## Visual Direction
 
-The opt-in `?village=code` comparison mode is authored entirely from code drawing
-commands for Farm Village terrain, buildings, residents, core props and crops.
-It uses the same game data and leaves the default image-based mode and intro
-unchanged. See `docs/code-village-spec.md` and `docs/code-village-verification.md`.
+Farm Village combines seasonal overhead paintings with an editable market street. Each cell in `scripts/market-lane.tiles` selects meadow, clay or paving from `public/assets/village-terrain/market-lane.png`. Running `python scripts/process-gpt-seasons-assets.py --farm-only` bakes the four seasonal maps and their adjoining path edges. Illustrated farmhouses, a seed shop and a red barn face south. Residents, livestock and crops use their authored sprite frames on the same rectangular grid. The `?village=code` preview uses the procedural sprites and interiors.
 
 - Crisp high-detail pixel art with warm saturated colors and soft dark outlines
-- Orthographic RPG perspective and consistent upper-left lighting
+- Farm Village draws the logical grid on horizontal and vertical axes and sorts upright sprites by their feet. Lighting comes from the upper left.
 - Nearest-neighbor scaling and `image-rendering: pixelated`
 - Transparent sprites with binary alpha, transparent RGB, and no white matte
-- GPT Image source artwork for runtime visuals; scripts only crop, normalize, validate, and assemble
+- Phaser and the DOM fallback use the same village painting and foreground artwork. The map preview uses the same seasonal ground. Buildings and props keep their own depth and interaction targets.
+- The six village entrances meet the dirt lanes through worn ground, small steps or paving and contact shadows registered to the painted building bases.
+- The wooded map edges supply their own trees. The three orchard trees on open ground share a seasonal sprite set. Their leaves fade when the farmer walks behind them and their trunks stay visible.
+- The noticeboard faces the street just east of the market. At the center of the plaza, the story bell stands on seasonal turf or snow. Both landmarks use their displayed positions for interaction and collision.
 
 ## Interface
 
@@ -33,7 +33,7 @@ unchanged. See `docs/code-village-spec.md` and `docs/code-village-verification.m
 - Desktop and touch viewports use the same closed-by-default BAG overlay drawer. No persistent inventory rail may reduce the playable world.
 - Dialogue stays in a bottom bar.
 - The gear menu contains MAP, CALENDAR, JOURNAL, AUDIO, SETUP, and RESET.
-- MAP reuses the active GPT seasonal region art for discovered-region thumbnails and the local position preview.
+- MAP uses the same seasonal paintings as the playable land regions for thumbnails and the local position preview.
 - CALENDAR shows all four seasons, a deterministic seven-day forecast, festivals, and preferred crops.
 - SETUP owns display and time controls; RESET contains only isolated farm, ranch, and fishing data resets.
 - The BAG drawer shows GOLD and remains a bounded single column over the world only while open. Commerce remains a compact in-game window.
@@ -43,8 +43,8 @@ unchanged. See `docs/code-village-spec.md` and `docs/code-village-verification.m
 - MAIN STORY lives inside the existing JOURNAL, MAP, CALENDAR, dialogue, and cutscene layers rather than opening a separate page.
 - Story destinations are highlighted on both the world map and local preview; short skippable cutscenes never block the right rail.
 - Landscape is the primary mobile layout: full-width readable world, left held D-pad, right contextual `E`, six quick tools, and a visible next-destination map button. Portrait is a fallback with a non-blocking rotation hint that disappears while a panel is open.
-- Touch controls and inventory use pointer-aware layout policy. A wide coarse-pointer phone gets touch controls, while a narrow mouse-driven desktop keeps keyboard controls; both use the gameplay cover/follow camera.
-- Gameplay cameras use cover/follow on desktop and touch so the world fills the viewport; map/menu previews remain the place for a whole-region overview.
+- Touch controls and inventory use pointer-aware layout policy. A wide coarse-pointer phone gets touch controls, while a narrow mouse-driven desktop keeps keyboard controls.
+- Desktop and touch fit the entire current land region inside the available viewport. Movement keeps the map centered. Resizing recalculates its scale and preserves its proportions. Special routes and interiors retain their own camera behavior.
 - Short landscape screens keep 44px gameplay targets through a two-row arrow cluster and three-column tools. Dialogue retains its text; duplicate pickup overlays yield to controls and menus.
 - Rotation changes layout, never player coordinates, quest progress, saves, or the active renderer. Held input stops on resize, blur, pointer cancellation, and blocking overlays.
 - Opening inventory blocks world input; closing it restores focus to BAG and makes the hidden controls inert.

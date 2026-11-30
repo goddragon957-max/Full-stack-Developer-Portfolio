@@ -1,38 +1,30 @@
-export type GameQuestStage =
-  | 'not-started'
-  | 'visit-seed-shop'
-  | 'harvest-village-crops'
-  | 'inspect-barn'
-  | 'return-to-board'
-  | 'complete';
+import { FIRST_QUEST_ORDER, type GameQuestStage } from './questGuide';
+import { normalizeLateMarketStage, type LateMarketStage } from './lateMarket';
+export type { GameQuestStage } from './questGuide';
 
 export type GameProgress = {
   version: 1;
   questStage: GameQuestStage;
+  lateMarketStage: LateMarketStage;
   harvestCount: number;
   journal: string[];
+  // New completions are backed by the receipt saved with the inventory debit.
+  marketReceiptRequired?: true;
 };
 
 export const GAME_PROGRESS_STORAGE_KEY = 'mossbell-progress-v1';
 export const GAME_STARTED_STORAGE_KEY = 'mossbell-started-v1';
 
-const QUEST_STAGES: GameQuestStage[] = [
-  'not-started',
-  'visit-seed-shop',
-  'harvest-village-crops',
-  'inspect-barn',
-  'return-to-board',
-  'complete',
-];
-
-const LEGACY_QUEST_STAGES: Record<string, GameQuestStage> = {
-  'visit-workshop': 'visit-seed-shop',
-  'harvest-project-crops': 'harvest-village-crops',
-  'inspect-server-barn': 'inspect-barn',
-};
+const LEGACY_QUEST_STAGES = new Map<string, GameQuestStage>([
+  ['visit-workshop', 'visit-seed-shop'],
+  ['harvest-project-crops', 'harvest-village-crops'],
+  ['inspect-server-barn', 'deliver-market'],
+  ['inspect-barn', 'deliver-market'],
+  ['return-to-board', 'deliver-market'],
+]);
 
 export function createInitialGameProgress(): GameProgress {
-  return { version: 1, questStage: 'not-started', harvestCount: 0, journal: [] };
+  return { version: 1, questStage: 'not-started', lateMarketStage: 'sign', harvestCount: 0, journal: [] };
 }
 
 export function normalizeGameProgress(value: unknown): GameProgress {
@@ -40,17 +32,21 @@ export function normalizeGameProgress(value: unknown): GameProgress {
   if (!value || typeof value !== 'object') return initial;
   const candidate = value as Partial<GameProgress>;
   const savedStage = String(candidate.questStage ?? '');
-  const questStage = QUEST_STAGES.includes(savedStage as GameQuestStage)
+  const mappedStage = FIRST_QUEST_ORDER.includes(savedStage as GameQuestStage)
     ? savedStage as GameQuestStage
-    : LEGACY_QUEST_STAGES[savedStage] ?? initial.questStage;
+    : LEGACY_QUEST_STAGES.get(savedStage) ?? initial.questStage;
+  const harvestCount = Math.max(0, Math.min(3, Math.floor(Number(candidate.harvestCount) || 0)));
+  const questStage = mappedStage === 'harvest-village-crops' && harvestCount === 3 ? 'deliver-market' : mappedStage;
   const journal = Array.isArray(candidate.journal)
     ? [...new Set(candidate.journal.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0))]
     : [];
   return {
     version: 1,
     questStage,
-    harvestCount: Math.max(0, Math.min(3, Math.floor(Number(candidate.harvestCount) || 0))),
+    lateMarketStage: normalizeLateMarketStage(candidate.lateMarketStage, questStage),
+    harvestCount: questStage === 'deliver-market' || questStage === 'complete' ? 3 : harvestCount,
     journal,
+    ...(questStage === 'complete' && candidate.marketReceiptRequired === true ? { marketReceiptRequired: true } : {}),
   };
 }
 

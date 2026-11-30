@@ -38,8 +38,8 @@ assert(game.includes('const OPEN_DIALOGUE_HEIGHT = 96;'), 'Paged dialogue must u
 assert(game.includes('const COMPACT_LANDSCAPE_DIALOGUE_HEIGHT = 64;'), 'Touch landscape dialogue must use a 64px focus ribbon');
 assert(game.includes('viewport.height <= 420'), '844x390 handheld landscape must use the compact dialogue contract');
 assert(game.includes("data-dialogue-height-mode=\"overlay-dynamic\""), 'Runtime diagnostics must identify the overlay dialogue contract');
-assert(game.includes('data-camera-mode="follow-player"'), 'Every gameplay viewport must use the readable follow camera');
-assert(!game.includes('fixed-overview'), 'Game-first layout must not restore the whole-map fixed overview');
+assert(game.includes("data-camera-mode={fullMapOverview ? 'fixed-overview' : 'follow-player'}"), 'The HUD must identify the overview on regular outdoor maps and the follow camera elsewhere');
+assert(game.includes('compactViewport: !fullMapOverview'), 'Regular outdoor maps must select the fit camera on both touch and desktop');
 assert(game.includes('const INVENTORY_DRAWER_MAX = 340;'), 'The shared inventory drawer must remain bounded');
 assert(game.includes('function getInventoryRailWidth()'), 'The removed desktop rail must have one explicit zero-width contract');
 assert(game.includes('const inventoryRailWidth = getInventoryRailWidth();'), 'Game chrome must never reserve a desktop rail');
@@ -48,7 +48,7 @@ assert(!game.includes('viewport.width - scaledWorldWidth'), 'Unused game width m
 assert(!game.includes('viewport.height - scaledWorldHeight'), 'Unused game height must not be absorbed by the dialogue bar');
 assert(game.includes('data-inventory-rail-width={inventoryRailWidth}'), 'Runtime diagnostics must expose the responsive inventory width');
 assert(game.includes('data-dialogue-bar-height={dialogueBarHeight}'), 'Runtime diagnostics must expose the responsive dialogue height');
-assert(game.includes('data-phaser-edge-fit="readable-follow"'), 'Gameplay must fill the canvas instead of exposing one-sided gutters');
+assert(game.includes("data-phaser-edge-fit={fullMapOverview ? 'contain' : 'readable-follow'}"), 'The fit policy must expose the entire map on regular outdoor scenes');
 assert(game.includes('data-inventory-layout="single-column"'), 'Desktop HUD must remain a single column at every width');
 assert(game.includes('data-inventory-mode="overlay-drawer"'), 'Every viewport must use the closed overlay drawer');
 assert(game.includes('data-layout-mode="full-screen-world-with-overlay-drawer"'), 'Runtime must expose the world-first layout');

@@ -82,6 +82,36 @@
 .farm-game[data-ui-theme="mossbell-shadcn"] :is(.open-world-map button.is-current, .open-world-map button.is-story-target) { border-color: var(--primary); }
 .farm-game[data-ui-theme="mossbell-shadcn"] .sea-route-map-card { border: 1px solid var(--border); border-radius: 6px; }
 .farm-game[data-ui-theme="mossbell-shadcn"] .mini-map { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.mini-map .local-map-exit-label {
+  position: absolute;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: var(--card);
+  color: var(--foreground);
+  font: 600 clamp(9px, 1.5vw, 11px)/1.2 var(--font-sans, sans-serif);
+  white-space: nowrap;
+}
+.mini-map [data-exit-edge="left"] .local-map-exit-label { left: 5px; top: 50%; translate: 0 -50%; }
+.mini-map [data-exit-edge="right"] .local-map-exit-label { right: 5px; top: 50%; translate: 0 -50%; }
+.mini-map [data-exit-edge="up"] .local-map-exit-label { top: 5px; left: 50%; translate: -50% 0; }
+.mini-map [data-exit-edge="down"] .local-map-exit-label { bottom: 5px; left: 50%; translate: -50% 0; }
+.mini-map .map-node[data-mine-passage] {
+  display: grid; place-items: center; width: 16px; height: 16px;
+  color: var(--primary-foreground); background: var(--primary); border: 1px solid var(--card);
+}
+.mini-map [data-mine-passage] svg { width: 12px; height: 12px; stroke-width: 2.5; }
+.mini-map [data-mine-passage] .local-map-exit-label { bottom: calc(100% + 2px); left: 50%; translate: -50% 0; }
+.mini-map [data-mine-passage="cavernReturnLift"] .local-map-exit-label { left: 0; translate: 0; }
+.mini-map[data-mine-floor="mine-foothill"] [data-exit-edge="left"] .local-map-exit-label {
+  left: 0; top: auto; bottom: calc(100% + 7px); translate: 0;
+}
+.map-local-heading[data-mine-heading] span { font: 700 12px/1.4 var(--font-sans, sans-serif); }
+.mine-map-ore-key {
+  display: flex; flex-wrap: wrap; gap: 3px 12px; margin: 5px 0 0; padding: 0;
+  list-style: none; color: var(--foreground); font: 600 11px/1.4 var(--font-sans, sans-serif);
+}
+.mine-map-ore-key li { display: inline-flex; align-items: center; gap: 4px; }
+.mine-map-ore-key img { width: 18px; height: 18px; object-fit: contain; image-rendering: pixelated; }
 .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.gear-button, .mobile-inventory-toggle, .game-objective-chip, .region-nameplate, .mobile-tool-strip) {
   color: var(--foreground);
   background: var(--card);
@@ -100,6 +130,77 @@
 .farm-game[data-ui-theme="mossbell-shadcn"] .game-objective-chip :is(small, .game-status-meta) { color: var(--muted-foreground); }
 .farm-game[data-ui-theme="mossbell-shadcn"] .game-objective-chip :is(strong, svg) { color: var(--foreground); }
 .farm-game[data-ui-theme="mossbell-shadcn"] .game-status-meta { border-left: 1px solid var(--border); }
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .game-objective-chip {
+  height: auto; min-height: 48px; line-height: 1.25;
+}
+.game-objective-copy { display: grid; gap: 3px; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .game-objective-copy :is(small, strong) {
+  white-space: normal; word-break: keep-all; overflow-wrap: anywhere;
+}
+.farm-game[data-ui-theme="mossbell-shadcn"] .game-objective-copy strong {
+  overflow: visible; font-size: 13px; line-height: 1.32;
+}
+.quest-guidance-layer .quest-waypoint {
+  display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border);
+  border-radius: 5px; padding: 3px 6px; min-height: 22px; color: var(--foreground);
+  background: var(--card); box-shadow: 0 1px 0 var(--border);
+  font: inherit; font-size: 11px; font-weight: 700; line-height: 1.1;
+  scale: clamp(.75, calc(1 / var(--world-scale)), 2.6); transform-origin: center bottom;
+}
+.quest-guidance-layer .quest-waypoint::after {
+  content: ''; position: absolute; bottom: -4px; left: calc(50% - 3px);
+  width: 6px; height: 6px; rotate: 45deg; background: inherit;
+  border: solid var(--border); border-width: 0 1px 1px 0;
+}
+.quest-guidance-layer .quest-waypoint svg { width: 13px; height: 13px; fill: none; stroke: var(--primary); }
+.quest-guidance-layer .quest-waypoint.is-reachable {
+  pointer-events: auto; cursor: pointer; color: var(--primary-foreground); background: var(--primary);
+  border-color: var(--primary);
+}
+.quest-guidance-layer .is-reachable::after { border-color: var(--primary); }
+.farm-game[data-dialogue-open="true"] .world-hint-layer.quest-guidance-layer:has(.market-stock-receipt) {
+  display: block;
+}
+.quest-guidance-layer .market-stock-receipt {
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border-color: var(--primary);
+  padding: 5px 8px;
+}
+.quest-guidance-layer .market-stock-receipt::after { border-color: var(--primary); }
+.quest-guidance-layer .market-stock-receipt svg { stroke: currentColor; }
+.commerce-window .commerce-notice {
+  margin: 0; padding: 8px 12px; background: var(--muted-surface);
+  color: var(--foreground); font-size: 12px; line-height: 1.4;
+}
+.commerce-notice:empty { display: none; }
+.quest-guidance-layer .quest-waypoint kbd, .dialogue-advance kbd {
+  font: 750 10px/1 monospace; border: 1px solid currentColor; border-radius: 3px; padding: 2px 3px;
+}
+.quest-guidance-layer [data-quest-waypoint="mailbox"] { translate: -20% -100%; transform-origin: 20% bottom; }
+.quest-guidance-layer [data-quest-waypoint="mailbox"]::after { left: 20%; }
+.farm-game[data-ui-theme="mossbell-shadcn"] .mobile-tool-strip [data-guide-tool]:not([aria-pressed="true"]) {
+  outline: 2px dashed var(--primary); outline-offset: -3px;
+}
+.dialogue-box .dialogue-advance {
+  position: absolute; right: 16px; bottom: 10px; display: inline-flex; align-items: center; gap: 5px;
+  min-height: 30px; padding: 3px 10px; background: var(--secondary); color: var(--foreground);
+  border: 1px solid var(--border); border-radius: 5px; font: inherit; font-size: 12px; font-weight: 700;
+  pointer-events: auto; cursor: pointer;
+}
+.farm-game .dialogue-box:has(.dialogue-advance) { padding-right: 104px; }
+.dialogue-box:has(.dialogue-advance) .dialogue-page-count { top: 8px; right: 18px; bottom: auto; }
+@media (max-width: 660px) {
+  .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .game-objective-chip {
+    left: max(8px, env(safe-area-inset-left)); right: auto;
+    top: max(8px, env(safe-area-inset-top)); bottom: auto;
+    width: calc(100% - 138px - env(safe-area-inset-left) - env(safe-area-inset-right)); max-width: 350px;
+    translate: none; gap: 6px; padding: 5px 8px;
+  }
+  .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .region-nameplate { display: none; }
+  .farm-game[data-ui-theme="mossbell-shadcn"] .game-status-meta { display: none; }
+  .farm-game[data-ui-theme="mossbell-shadcn"] .game-objective-copy strong { font-size: 12px; }
+}
 .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .mobile-tool-strip { padding: 4px; gap: 4px; }
 .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .mobile-tool-strip button {
   border: 0;
@@ -139,6 +240,26 @@
 .farm-game[data-ui-theme="mossbell-shadcn"] .inventory-empty { padding: 8px 20px 20px; color: var(--muted-foreground); font-size: 12px; line-height: 1.6; }
 .farm-game[data-ui-theme="mossbell-shadcn"] .inventory-extra { border-top: 1px solid var(--border); }
 .farm-game[data-ui-theme="mossbell-shadcn"] .inventory-extra > summary { padding: 14px 16px; cursor: pointer; color: var(--muted-foreground); font-size: 12px; font-weight: 600; }
+.craft-notebook { margin-top: 8px; }
+.craft-notebook .craft-sources, .craft-recipe p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.craft-notebook .craft-sources { padding: 0 16px 10px; }
+.craft-recipe { margin: 0 16px; padding: 10px 0; border-top: 1px solid var(--border); }
+.craft-recipe header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.craft-recipe strong { color: var(--foreground); font-size: 14px; }
+.craft-recipe ul { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; padding: 0; list-style: none; }
+.craft-recipe li { display: inline-flex; align-items: center; gap: 4px; color: var(--foreground); font-size: 12px; }
+.craft-recipe li img { width: 20px; height: 20px; object-fit: contain; image-rendering: pixelated; }
+.mini-map .map-node.material-marker {
+  display: grid; place-items: center; width: 16px; height: 16px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 50%;
+}
+.material-marker img { width: 14px; height: 14px; image-rendering: pixelated; }
 .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.quest-tracker, .farm-toolbelt, .fish-catalog, .ranch-ledger, .inventory-rail-journal, .farm-quality-ledger) { margin: 0; padding: 12px 16px; border: 0; border-top: 1px solid var(--border); color: var(--foreground); background: transparent; }
 .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.quest-tracker, .farm-toolbelt, .inventory-rail-journal) :is(strong, span, p, small) { color: inherit; }
 .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .dialogue-box.is-open { border-radius: var(--ui-radius) var(--ui-radius) 0 0; }

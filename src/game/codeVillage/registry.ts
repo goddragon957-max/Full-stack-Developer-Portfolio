@@ -2,11 +2,12 @@ import { P,Painter,type PixelArt } from './art';
 import { createActorArt,createAnimalArt } from './actors';
 import { createBuildingArt } from './buildings';
 import { createPropArt } from './props';
+import { createIslandNature } from './islandNature';
 import { createCropArt,createEffectArt } from './crops';
-import { createRoomTerrain,createSoilArt,createVillageTerrain } from './terrain';
+import { createRoomTerrain,createSoilArt } from './terrain';
+import { createVillageSoilArt } from './soil';
 import { createFurnitureArt,createItemArt } from './furniture';
 import { CODE_VILLAGE_PREFIX,isCodeVillageAsset } from './source';
-import type { Season } from '../seasonSystem';
 
 const artCache=new Map<string,PixelArt>();
 const uriCache=new Map<string,string>();
@@ -25,11 +26,13 @@ export function getCodeVillageArt(asset:string):PixelArt {
   const [family,kind,...rest]=asset.slice(CODE_VILLAGE_PREFIX.length).split(':');
   let art:PixelArt;
   switch(family) {
-    case 'map':art=createVillageTerrain(kind as Season);break;
     case 'room':art=createRoomTerrain(kind);break;
-    case 'building':art=createBuildingArt(kind);break;
+    case 'building':art=createBuildingArt(kind,rest);break;
     case 'prop':art=createPropArt(kind);break;
-    case 'soil':art=createSoilArt(kind);break;
+    case 'nature':art=createIslandNature(kind, rest[0], Number(rest[1] ?? 0));break;
+    case 'soil':
+      art = rest.length === 3 ? createVillageSoilArt(kind, Number(rest[0]), Number(rest[1]), Number(rest[2])) : createSoilArt(kind);
+      break;
     case 'crop':art=createCropArt(kind,rest[0]);break;
     case 'animal':art=createAnimalArt(kind,rest[0],Number(rest[1]??0));break;
     case 'actor':art=createActorArt(kind,rest[0] as 'up'|'down'|'left'|'right',rest[1]==='idle'?'idle':Number(rest[1]),rest[2]);break;
@@ -48,8 +51,8 @@ export function getCodeVillageArt(asset:string):PixelArt {
   artCache.set(asset,art);return art;
 }
 
-/** DOM/map-preview cache is drawn from the same commands, never from old PNGs. */
-export function codeVillageDataUrl(asset:string):string {
+/** Rasterize hand-drawn sprites once for DOM use. Map PNGs already have URLs. */
+export function getVillageImageUrl(asset:string):string {
   if(!isCodeVillageAsset(asset))return asset;
   const cached=uriCache.get(asset);if(cached)return cached;
   if(typeof document==='undefined')return '';
@@ -62,5 +65,5 @@ export function codeVillageDataUrl(asset:string):string {
 }
 
 export function codeFurnitureDataUrl(id:string,width:number,height:number):string {
-  return codeVillageDataUrl(`${CODE_VILLAGE_PREFIX}furniture:${id}:${Math.max(1,Math.round(width))}:${Math.max(1,Math.round(height))}`);
+  return getVillageImageUrl(`${CODE_VILLAGE_PREFIX}furniture:${id}:${Math.max(1,Math.round(width))}:${Math.max(1,Math.round(height))}`);
 }

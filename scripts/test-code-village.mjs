@@ -16,12 +16,19 @@ for(let y=0;y<22;y++)for(let x=0;x<32;x++) {
   if(!water)assert.equal(kind==='border',world.REGION_TERRAIN_MASKS['farm-village'][y][x]==='#');
 }
 assert.equal(types.size,5);
-for(const season of ['spring','summer','autumn','winter']) {
-  const art=registry.getCodeVillageArt('code-village:map:'+season);
-  assert.equal(art.width,512);assert.equal(art.height,352);
-  assert(art.rects.length>1000,'Terrain should include edges and authored detail');
-  assert.equal(registry.getCodeVillageArt('code-village:map:'+season),art,'Static art must cache');
+const seasonalMaps = [];
+for (const season of ['spring', 'summer', 'autumn', 'winter']) {
+  const url = `/assets/seasons-v1/maps/farm-village-${season}.png`;
+  assert.equal(source.codeAssetFromSource(url), url, 'Village sprites use the original seasonal backdrop');
+  assert.equal(registry.getVillageImageUrl(url), url, 'The DOM floor and minimap share the Phaser source');
+  const png = readFileSync('public' + url);
+  assert.equal(png.toString('ascii', 1, 4), 'PNG');
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [512, 352]);
+  assert(seasonalMaps.every(other => !png.equals(other)), 'Each season has distinct terrain artwork');
+  seasonalMaps.push(png);
 }
+const otherRegion = '/assets/seasons-v1/maps/whisper-forest-spring.png';
+assert.equal(registry.getVillageImageUrl(otherRegion), otherRegion);
 const sprite=(id,asset)=>({id,asset,x:32,y:64,width:48,height:64,depth:40});
 const snapshot={region:'farm-village',mapAsset:'/assets/seasons-v1/maps/farm-village-spring.png',environment:{season:{id:'spring'}},
   player:sprite('player','/assets/art-remaster-v2/runtime/player/right-0.png'),
@@ -34,10 +41,13 @@ const snapshot={region:'farm-village',mapAsset:'/assets/seasons-v1/maps/farm-vil
 const before=JSON.stringify(snapshot);
 const projected=source.projectCodeVillageSnapshot(snapshot,{player:{facing:'right',moving:true},'entity-villageKeeper':{facing:'down',moving:false}});
 assert.equal(JSON.stringify(snapshot),before,'Original snapshots must remain unchanged');
+assert.equal(projected.mapAsset, snapshot.mapAsset, 'Hand-drawn actors keep the original map');
 assert(projected.codeVillage);assert.equal(projected.player.frames.length,16);assert(projected.player.idleAsset.endsWith(':idle'));
 assert.equal(projected.entities[1].frames,undefined);
 for(const s of [projected.player,...projected.entities,...projected.fences,...projected.effects,...projected.plots.flatMap(p=>[p.ground,p.crop]),...projected.animals.flatMap(a=>[a.body,a.product])]) {
-  assert(s.asset.startsWith('code-village:'));assert(registry.getCodeVillageArt(s.asset).rects.length>0);
+  const art = registry.getCodeVillageArt(s.asset);
+  assert(s.asset.startsWith('code-village:'));assert(art.rects.length>0);
+  assert.equal(registry.getCodeVillageArt(s.asset), art, 'Sprite drawing commands are cached');
   assert.equal(s.depth,40);
 }
 const action=source.projectCodeVillageSnapshot(snapshot,{player:{facing:'left',moving:false,action:'hoe',frame:1}}).player;
@@ -46,4 +56,4 @@ assert.equal(projected.fences[0].width,32,'Generated fence fits one logical tile
 assert.equal(action.frames,undefined);assert.equal(action.idleAsset,undefined,'Action must not be overwritten by idle');
 assert.equal(registry.getCodeVillageArt(action.asset).width,32);
 for(const room of ['farmhouse','shop','barn','hana-cottage','jun-cottage'])assert.equal(registry.getCodeVillageArt('code-village:room:'+room).width,384);
-console.log('Code village passed:704 semantic terrain cells, cached artwork, generated core assets, unchanged snapshots and action preservation');
+console.log('Village art passed: 704 terrain cells, four original seasonal maps, cached pixel sprites and action preservation');

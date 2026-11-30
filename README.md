@@ -20,15 +20,15 @@ The primary handheld layout is `844x390`. Shorter/narrower landscape screens use
 
 ### First route
 
-1. Choose `NEW GAME` and inspect the mailbox beside the starting position.
-2. Follow the destination marker to the seed shop, inspect its shelf, and buy seeds with GOLD.
+1. Choose `NEW GAME` and read the market request in the mailbox beside the starting position.
+2. Enter the purple-roofed seed shop and inspect the shelf on the left. You can use the seeds already in your bag or buy more before leaving.
 3. Return to the field: hoe → seeds → watering can → harvest. Repeat until three village crops are harvested; the guide names the next action and target plot.
-4. Inspect the barn, then return to the village quest board to finish the first request.
+4. Bring three crops to the market stall and press `E`. The stall takes three unreserved crops from your bag and displays the varieties you delivered. The display stays stocked when you return or reload.
 5. Try next-day shipping, livestock care, pond fishing, and the connected exploration routes. Progress is restored through `CONTINUE` after a reload.
 
 The world contains four connected `32x22` regions:
 
-- Farm Village: crops, livestock, NPC quests, and five building interiors
+- Farm Village: a top-down village with crops, a market stall, livestock, NPC quests, and five building interiors
 - Whisper Forest: forage items and a forest quest
 - River Coast: river and coast fishing
 - Mine Foothill: ore, crystals, and a mining quest
@@ -58,11 +58,15 @@ The River Coast dock also leads to a sailing area, and Mine Foothill has a deepe
 
 ## Art
 
-Runtime maps, characters, animals, buildings, interiors, crops, fish, props, and effects use GPT Image source artwork processed into pixel-aligned PNG assets. The source files, runtime files, hashes, and provenance are recorded under `public/assets/art-remaster-v1/`.
+The four land regions use a fixed overhead view. The camera fits the entire current region on desktop and mobile, including after a screen rotation. Farm Village uses its original seasonal maps from `public/assets/seasons-v1/maps/`. The houses, barn, shop and villagers use illustrated sprites from `public/assets/art-remaster-v2/runtime/`. The market displays the three crops in the delivery record. Open `?village=code` to preview the procedural sprite set.
+
+For a new road, import the appropriate `{season}-paths.png` from `public/assets/village-terrain/` on a 32×32 pixel grid. All four seasons use the same 16 tiles for grass, straight stretches, bends, dead ends and junctions. Add the exit values (north 1, east 2, south 4, west 8) to get the tile index, counting from zero across each row. For example, tile 6 turns from east to south and tile 15 is a crossroads.
+
+The same folder holds the seasonal material sheets. Each `{season}-tiles.png` contains 16×16 pixel tiles in four columns. Rows 1–3 hold grass, 4–6 packed dirt and 7–9 pond water. To assemble an alternate layout, edit `TRAILS` in `scripts/build-village-ground.py` and run `python scripts/build-village-ground.py`. To resample the sheets from the original paintings, run `python scripts/build-village-tiles.py` first. Both scripts use Pillow.
 
 Seasonal GPT Image map edits, transparent fish, icons, particles, festival props, source files, and SHA-256 hashes are tracked in `public/assets/seasons-v1/manifest.json`.
 
-The five building interiors are `384x256`. Outdoor maps remain `512x352`. Transparent sprites use binary alpha and nearest-neighbor rendering.
+The five building interiors are `384x256`. Each base outdoor map uses a `512x352` painting on a rectangular `32x22` game grid. Buildings, crops and characters draw over it in foot-depth order. Transparent sprites use binary alpha and nearest-neighbor rendering.
 
 ## Development
 

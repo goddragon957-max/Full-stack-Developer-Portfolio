@@ -2,6 +2,7 @@ import type { PhaserSpriteSnapshot, PhaserWorldSnapshot } from '../phaser/bridge
 import { NPC_PATROL_TICK_MS } from '../npcMotion';
 export const CODE_VILLAGE_PREFIX = 'code-village:';
 export const isCodeVillageAsset=(asset:string)=>asset.startsWith(CODE_VILLAGE_PREFIX);
+
 export type ActorPose = { facing?:string; frame?:number; moving?:boolean; action?:string };
 export const codeActorAsset=(kind:string,facing:string,frame:number|'idle',action?:string)=>
   `${CODE_VILLAGE_PREFIX}actor:${kind}:${facing}:${frame}${action?`:${action}`:''}`;
@@ -27,7 +28,7 @@ export function codeAssetFromSource(source:string,id='',pose:ActorPose={}):strin
   if(actor)return codeActorAsset(actor,direction,pose.moving?frame%4:'idle');
   if(source==='procedural:barn-v1')return `${CODE_VILLAGE_PREFIX}building:barn`;
   if(source.includes('/buildings/'))return `${CODE_VILLAGE_PREFIX}building:${base}`;
-  if(source.includes('/maps/farm-village-'))return `${CODE_VILLAGE_PREFIX}map:${base.replace('farm-village-','')}`;
+  if(source.includes('/maps/farm-village-'))return source;
   if(base.endsWith('-interior'))return `${CODE_VILLAGE_PREFIX}room:${base.replace('-interior','')}`;
   if(source.includes('/tiles/soil/'))return `${CODE_VILLAGE_PREFIX}soil:${base}`;
   const crop=source.match(/\/crops\/([^/]+)\/([^/]+)\.png$/);
@@ -61,13 +62,13 @@ export function projectCodeVillageSnapshot(snapshot:PhaserWorldSnapshot,poses:Re
       result.height=48;result.y=sprite.y+sprite.height-48;
     } else if(asset===`${CODE_VILLAGE_PREFIX}building:shop`) {
       result.height=102;result.y=Math.round(sprite.y+sprite.height-102);
-    } else if(asset.startsWith(`${CODE_VILLAGE_PREFIX}prop:fence-`)||asset===`${CODE_VILLAGE_PREFIX}prop:ranch-gate`) {
+    } else if(asset.startsWith(`${CODE_VILLAGE_PREFIX}prop:fence-`)||asset.startsWith(`${CODE_VILLAGE_PREFIX}prop:ranch-gate`)) {
       result.x=sprite.x+(sprite.width-32)/2;result.y=sprite.y+(sprite.height-32)/2;
       result.width=32;result.height=32;
     }
     return result;
   };
-  return {...snapshot,codeVillage:true,mapAsset:`${CODE_VILLAGE_PREFIX}map:${snapshot.environment.season.id}`,
+  return {...snapshot,codeVillage:true,
     player:project(snapshot.player)!,entities:snapshot.entities.map(s=>project(s)!),
     fences:snapshot.fences.map(s=>project(s)!),effects:snapshot.effects.map(s=>project(s)!),
     plots:snapshot.plots.map(p=>({...p,ground:project(p.ground)!,crop:project(p.crop)})),

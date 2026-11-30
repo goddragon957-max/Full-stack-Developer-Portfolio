@@ -174,6 +174,36 @@ main[data-app="mossbell-farm"] {
   -webkit-user-drag: none;
   pointer-events: none;
 }
+.tile-world.village-fallback {
+  display: block;
+  width: var(--village-width);
+  height: var(--village-height);
+  background: var(--hud-dark);
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.iso-village-sprite, .iso-village-hint {
+  position: absolute;
+  left: var(--sprite-x, 0); top: var(--sprite-y, 0);
+  width: var(--sprite-width); height: var(--sprite-height);
+}
+.iso-village-sprite {
+  max-width: none;
+  z-index: var(--sprite-depth, 0);
+  opacity: var(--sprite-opacity, 1);
+  transform-origin: 0 0;
+  transform: var(--sprite-transform, none);
+}
+.iso-village-hint { text-align: center; }
+.iso-village-sprite[data-tree-canopy] { transition: opacity var(--canopy-fade-time) linear; }
+.iso-village-hint i { position: absolute; inset: 0; z-index: 300; background: var(--paper); opacity: .22; clip-path: var(--hint-shape); }
+.iso-village-hint kbd {
+  position: absolute;
+  z-index: 100000;
+  left: var(--hint-label-x, 50%); top: var(--hint-label-y, -10px);
+  transform: translate(-50%, -100%);
+  color: var(--ink); background: var(--paper); padding: 2px 4px;
+}
 .farm-game[data-camera-mode="fixed-overview"] .tile-world,
 .farm-game[data-camera-mode="fixed-overview"] .world-hint-layer {
   transition: none;
@@ -1443,7 +1473,7 @@ main[data-app="mossbell-farm"] {
 .gear-button {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
 }
-.dialogue-box.has-portrait {
+.dialogue-box.is-open.has-portrait {
   padding-left: 96px;
 }
 
@@ -1455,7 +1485,6 @@ main[data-app="mossbell-farm"] {
 [data-expanded-village="true"] .outside-world .entity-oldBell > .generated-sprite { width:80px;height:112px;max-width:none;max-height:none;position:absolute;left:8px;bottom:0;object-fit:contain; }
 [data-expanded-village="true"] .outside-world .player-sprite { translate:-8px -56px; }
 [data-expanded-village="true"] .outside-world .player-sprite.is-action { translate:-16px -56px; }
-[data-expanded-village="true"][data-current-region="farm-village"] :is(.mini-map-terrain,.mini-map-fog) { grid-template-columns:repeat(64,minmax(0,1fr));grid-template-rows:repeat(44,minmax(0,1fr)); }
 .expanded-scenery {position:absolute;pointer-events:none;image-rendering:pixelated;object-fit:contain;object-position:center bottom;}
 .dialogue-portrait {
   position: absolute;
@@ -2351,7 +2380,7 @@ main[data-app="mossbell-farm"] {
   box-shadow: inset 0 0 0 4px rgba(255,255,255,.12);
 }
 .mini-map-image,
-.mini-map-shade {
+.local-map-artwork {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -2363,45 +2392,19 @@ main[data-app="mossbell-farm"] {
   image-rendering: pixelated;
 }
 .dialogue-page-count { position: absolute; right: 12px; bottom: 9px; color: #8b642d; font-size: 9px; font-weight: 900; }
-.mini-map-shade {
-  z-index: 2;
+.local-map-artwork { pointer-events: none; }
+.local-map-artwork > [data-map-sprite] {
+  position: absolute;
   display: block;
-  background: rgba(30, 43, 27, .08);
-  box-shadow: inset 0 0 24px rgba(22, 13, 7, .25);
+  left: var(--map-x);
+  top: var(--map-y);
+  width: var(--map-w);
+  height: var(--map-h);
+  opacity: var(--map-alpha, 1);
+  image-rendering: pixelated;
 }
-.mini-map-terrain,
-.mini-map-fog {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: repeat(32, minmax(0, 1fr));
-  grid-template-rows: repeat(22, minmax(0, 1fr));
-  pointer-events: none;
-}
-.mini-map-terrain { z-index: 1; }
-.mini-map-tile.kind-ground { background: rgba(102, 142, 81, .06); }
-.mini-map-tile.kind-blocked { background: rgba(26, 22, 19, .42); box-shadow: inset 0 0 0 1px rgba(20, 14, 10, .16); }
-.mini-map-tile.kind-water { background: rgba(75, 161, 183, .34); }
-.mini-map-fog { z-index: 3; }
-.mini-map-fog > i { display: block; background: rgba(19, 28, 20, .86); box-shadow: inset 0 0 0 1px rgba(7, 12, 8, .16); }
-.mini-map-legend {
-  position: absolute;
-  right: 5px;
-  bottom: 4px;
-  z-index: 6;
-  display: flex;
-  gap: 3px;
-  align-items: center;
-  padding: 2px 4px;
-  color: #fff1b8;
-  background: rgba(34, 26, 17, .72);
-  border: 1px solid rgba(255, 241, 184, .32);
-  font: 950 5px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
-}
-.mini-map-legend > i { width: 5px; height: 5px; display: block; border: 1px solid #2d2114; }
-.mini-map-legend .legend-exit { background: #ffd770; }
-.mini-map-legend .legend-resource { background: #9cff82; }
-.mini-map-legend .legend-trail { background: #b895e9; }
+.local-map-artwork > span > svg { display: block; width: 100%; height: 100%; }
+
 .map-road {
   position: absolute;
   display: block;
@@ -2451,18 +2454,27 @@ main[data-app="mossbell-farm"] {
   box-shadow: 0 0 0 4px rgba(156,255,130,.45);
 }
 .mini-map.is-detailed .map-player {
-  width: 0;
-  height: 0;
-  background: transparent;
-  border: 0;
-  border-style: solid;
-  border-radius: 0;
-  box-shadow: 0 0 0 3px rgba(45, 33, 20, .5);
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--primary-foreground);
+  border-radius: 50%;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  box-shadow: 0 1px 2px var(--foreground);
 }
-.mini-map.is-detailed .map-player.player-up { border-width: 0 6px 11px; border-color: transparent transparent #fff19c; }
-.mini-map.is-detailed .map-player.player-down { border-width: 11px 6px 0; border-color: #fff19c transparent transparent; }
-.mini-map.is-detailed .map-player.player-left { border-width: 6px 11px 6px 0; border-color: transparent #fff19c transparent transparent; }
-.mini-map.is-detailed .map-player.player-right { border-width: 6px 0 6px 11px; border-color: transparent transparent transparent #fff19c; }
+.mini-map.is-detailed .map-player::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 98% 96%, 50% 73%, 2% 96%);
+}
+.mini-map .player-right::after { rotate: 90deg; }
+.mini-map .player-down::after { rotate: 180deg; }
+.mini-map .player-left::after { rotate: -90deg; }
 .map-panel p,
 .journal-panel p,
 .settings-panel p {
@@ -3597,7 +3609,7 @@ main[data-app="mossbell-farm"] {
     height: var(--dialogue-bar-height);
     padding: 11px 10px 10px;
   }
-  .dialogue-box.has-portrait { padding-left: 82px; }
+  .dialogue-box.is-open.has-portrait { padding-left: 82px; }
   .dialogue-portrait {
     left: 8px;
     bottom: 12px;
@@ -4401,6 +4413,9 @@ main[data-app="mossbell-farm"] {
 .farm-game[data-inventory-mode="overlay-drawer"] .game-viewport {
     bottom: calc(var(--dialogue-bar-height) + var(--mobile-controls-height));
     height: auto;
+}
+.farm-game[data-camera-mode="fixed-overview"] .game-viewport {
+  bottom: 0;
 }
   .farm-game[data-inventory-mode="overlay-drawer"] .touch-pad { pointer-events: none; }
   .farm-game[data-control-layout="touch-landscape"] .touch-pad,

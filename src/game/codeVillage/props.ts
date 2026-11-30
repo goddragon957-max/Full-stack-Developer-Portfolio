@@ -25,14 +25,14 @@ function mailbox(): PixelArt {
   p.rect(6, 13, 2, 8, P.woodLight);
   p.rect(5, 21, 6, 1, P.stone);
   p.polygon([[4, 4], [11, 4], [14, 7], [14, 13], [2, 13], [2, 7]], P.inkSoft);
-  p.polygon([[5, 5], [10, 5], [12, 7], [12, 12], [3, 12], [3, 7]], P.blue);
-  p.rect(4, 6, 6, 1, P.blueLight);
-  p.rect(3, 8, 7, 4, P.blueDark);
-  p.rect(4, 8, 5, 3, P.blue);
+  p.polygon([[5, 5], [10, 5], [12, 7], [12, 12], [3, 12], [3, 7]], P.red);
+  p.rect(4, 6, 6, 1, P.redLight);
+  p.rect(3, 8, 7, 4, P.redDark);
+  p.rect(4, 8, 5, 3, P.red);
   p.rect(5, 9, 3, 1, P.ink);
-  p.rect(11, 8, 1, 3, P.stoneLight);
+  p.rect(11, 8, 1, 3, P.goldLight);
   p.rect(13, 3, 1, 7, P.woodDark);
-  p.rect(11, 3, 3, 2, P.redLight);
+  p.rect(11, 3, 3, 2, P.gold);
   return p.finish();
 }
 
@@ -129,32 +129,93 @@ function fencePost(p: Painter, x: number, y: number, h: number) {
   p.rect(x + 1, y + h - 3, 1, 1, P.inkSoft);
 }
 
-function fence(kind: string): PixelArt {
+// NESW bits also describe corners and T-junctions in player-edited enclosures.
+const fenceNeighbors = [[0, -1, 1], [1, 0, 2], [0, 1, 4], [-1, 0, 8]] as const;
+
+export function getVillageFenceJoint(pieces: readonly { x: number; y: number }[], x: number, y: number, gate = false): string {
+  let mask = 0;
+  for (const [dx, dy, bit] of fenceNeighbors) {
+    if (pieces.some(piece => piece.x === x + dx && piece.y === y + dy)) mask |= bit;
+  }
+  if (gate && (mask === 0 || mask === 10)) return 'ranch-gate';
+  return `fence-${gate ? 'gate' : 'joint'}-${mask}`;
+}
+
+function fence(mask: number, gate = false): PixelArt {
   const p = new Painter(16, 16);
-  if (kind === 'fence-vertical') {
-    p.rect(6, 4, 5, 10, P.ink, 0.12);
-    p.rect(7, 1, 2, 14, P.woodDark);
-    p.rect(7, 1, 1, 14, P.woodLight);
-    p.rect(10, 2, 1, 13, P.wood);
-    fencePost(p, 6, 1, 6);
-    fencePost(p, 6, 9, 6);
-  } else {
-    p.rect(1, 14, 14, 1, P.ink, 0.12);
+  p.rect(6, 14, 6, 1, P.ink, 0.12);
+  if (mask & 5) {
+    const top = mask & 1 ? 0 : 8;
+    const bottom = mask & 4 ? 16 : 8;
+    p.rect(7, top, 3, bottom - top, P.woodDark);
+    p.rect(7, top, 1, bottom - top, P.woodLight);
+  }
+  if (mask & 10) {
+    const left = mask & 8 ? 0 : 8;
+    const right = mask & 2 ? 16 : 8;
     for (const y of [5, 10]) {
-      p.rect(0, y, 16, 3, P.woodDark);
-      p.rect(0, y, 16, 1, P.woodLight);
-      p.rect(1, y + 1, 14, 1, P.wood);
+      p.rect(left, y, right - left, 3, P.woodDark);
+      p.rect(left, y, right - left, 1, P.woodLight);
+      p.rect(left, y + 1, right - left, 1, P.wood);
     }
-    if (kind === 'ranch-gate') {
-      // Straight rectangular top and diagonal brace match the existing gate shape.
-      p.rect(3, 4, 10, 1, P.woodLight);
-      p.line(3, 11, 12, 6, P.woodDark);
-      p.line(3, 10, 12, 5, P.creamShade);
-      p.rect(11, 7, 2, 2, P.stoneDark);
-    }
+  }
+  if (gate && !(mask & 10)) {
+    // Seen edge-on, the gate has two short uprights and a brass hinge.
+    fencePost(p, 6, 1, 5);
+    fencePost(p, 6, 9, 5);
+    p.rect(8, 6, 2, 3, P.wood);
+    p.rect(9, 7, 2, 1, P.goldLight);
+  } else if (gate) {
+    p.rect(3, 4, 10, 1, P.woodLight);
+    p.line(3, 11, 12, 6, P.woodDark);
+    p.line(3, 10, 12, 5, P.creamShade);
+    p.rect(11, 7, 2, 2, P.stoneDark);
     fencePost(p, 1, 2, 13);
     fencePost(p, 12, 2, 13);
+  } else {
+    fencePost(p, 6, 2, 13);
   }
+  return p.finish();
+}
+
+function islandFencePost(): PixelArt {
+  const p = new Painter(3,9);
+  p.rect(0,1,3,7,P.woodDark);
+  p.rect(0,1,1,6,P.woodLight);
+  p.rect(1,1,1,8,P.wood);
+  p.rect(1,0,1,1,P.creamShade);
+  p.rect(1,3,1,1,P.inkSoft);
+  p.rect(1,6,1,1,P.woodDark);
+  return p.finish();
+}
+
+function islandRail(east: boolean): PixelArt {
+  const p = new Painter(16,17);
+  for (const y of [2,6]) {
+    const start = east ? y : y+7, end = east ? y+7 : y;
+    p.line(0,start+1,15,end+1,P.woodDark);
+    p.line(0,start,15,end,east ? P.woodLight : P.wood);
+    p.rect(3,east ? start+1 : start-1,1,1,east ? P.creamShade : P.woodLight);
+  }
+  return p.finish();
+}
+
+function islandGate(): PixelArt {
+  const p = new Painter(16,21);
+  // The closed gate occupies half a cell on both sides of its logical centre.
+  // Parallel ledges slope down to the right, with daylight between the slats.
+  p.line(1,12,14,18,P.inkSoft);
+  p.line(2,6,13,11,P.woodDark,2);
+  p.line(2,5,13,10,P.woodLight);
+  p.line(2,11,13,16,P.woodDark,2);
+  p.line(2,10,13,15,P.woodLight);
+  p.line(3,11,12,10,P.woodDark);
+  p.line(3,10,12,9,P.creamShade);
+  p.stamp(islandFencePost(),0,4);
+  p.stamp(islandFencePost(),13,11);
+  p.rect(2,6,2,1,P.stoneDark);
+  p.rect(2,10,2,1,P.stoneDark);
+  p.rect(12,10,2,1,P.goldLight);
   return p.finish();
 }
 
@@ -341,15 +402,21 @@ function flowers(): PixelArt {
 
 /** All dimensions are native art pixels; contact shadows are included in bounds. */
 export function createPropArt(kind: string): PixelArt {
+  const joint = /^fence-(joint|gate)-([0-9]|1[0-5])$/.exec(kind);
+  if (joint) return fence(Number(joint[2]), joint[1] === 'gate');
   switch (kind) {
     case 'mailbox': return mailbox();
     case 'board': return board();
     case 'shipping-box': return shippingBox();
     case 'old-bell': return oldBell();
     case 'travel-sign': return travelSign();
-    case 'fence-horizontal':
-    case 'fence-vertical':
-    case 'ranch-gate': return fence(kind);
+    case 'iso-post': return islandFencePost();
+    case 'iso-rail-east': return islandRail(true);
+    case 'iso-rail-south': return islandRail(false);
+    case 'iso-gate': return islandGate();
+    case 'fence-horizontal': return fence(10);
+    case 'fence-vertical': return fence(5);
+    case 'ranch-gate': return fence(10, true);
     case 'bed': return bed();
     case 'counter': return counter();
     case 'shelf': return shelf();

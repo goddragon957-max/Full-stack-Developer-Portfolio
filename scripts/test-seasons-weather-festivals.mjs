@@ -107,6 +107,15 @@ assert(!fishing.getFishingPool(false, 'river', 'winter').includes('blossom-dace'
 assert(festival.getActiveFestival({ year: 1, season: 'autumn', day: 7 })?.id === 'harvest-night', 'Autumn 7 must host Harvest Night');
 assert(festival.getActiveFestival({ year: 1, season: 'winter', day: 7 })?.id === 'starlight-festival', 'Winter 7 must host Starlight Festival');
 assert(festival.getActiveFestival({ year: 1, season: 'summer', day: 7 }) === null, 'Other season endings must not create a festival');
+for (const id of ['harvest-night', 'starlight-festival']) {
+  const asset = festival.FESTIVAL_INFO[id].propAsset;
+  const { x, y } = festival.FESTIVAL_INTERACTION_POSITION;
+  for (const col of [-1, 0, 1, 2]) for (const row of [-1, 0, 1, 2]) {
+    assert(festival.isFestivalLanternPassage(asset, x + col, y + row)
+      === (id === 'starlight-festival' && col === 0 && (row === 0 || row === 1)),
+      `Only the open side of the winter lantern is a passage (${id}, ${col}, ${row})`);
+  }
+}
 let festivalState = festival.createInitialFestivalState();
 const firstFestival = festival.completeFestival(festivalState, 'harvest-night', 1);
 assert(firstFestival.changed && firstFestival.rewardId === 'harvest-ribbon', 'First annual festival completion must grant its souvenir');

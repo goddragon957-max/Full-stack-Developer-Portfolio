@@ -4,10 +4,15 @@ import hashlib
 import json
 import os
 import shutil
+import argparse
 from collections import deque
+from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter, ImageStat
+from village_ground_finish import finish_village_ground
+from village_frontages import add_village_frontages
+from village_market_lane import paint_market_lane
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +36,10 @@ WORLD_REGION_QUADRANTS = {
     "whisper-forest": (0, MAP_SIZE[1], MAP_SIZE[0], WORLD_MASTER_SIZE[1]),
     "farm-village": (MAP_SIZE[0], MAP_SIZE[1], WORLD_MASTER_SIZE[0], WORLD_MASTER_SIZE[1]),
 }
+GENERATION_POLICY = ("Seasonal surfaces are cropped from GPT Image world masters. Farm grass and clay motifs are sampled "
+                     "from art-remaster-v1/source/terrain-grass-path.png and remapped to the local material colors. "
+                     "The editable market street uses village-terrain/market-lane.png and scripts/market-lane.tiles. "
+                     "The village also uses hand-placed frontages. Sprites are cropped from the source sheets.")
 
 SHEET_SOURCES = {
     "season-weather-fish-festival-sheet.png": "exec-29143b92-e508-426e-9521-221a534b899e.png",
@@ -79,6 +88,46 @@ def fit_world_master(source: Image.Image) -> Image.Image:
         top = (source.height - crop_height) // 2
         source = source.crop((0, top, source.width, top + crop_height))
     return source.resize(WORLD_MASTER_SIZE, Image.Resampling.NEAREST)
+
+
+def align_village_paths(farm: Image.Image) -> Image.Image:
+    """Keep the field lane clear of the interactive plots and connect both southern doorsteps."""
+    output = farm.copy()
+    left, right = 374, 416
+    for y in range(140, 225):
+        progress = min(1, (y - 139) / 36, (225 - y) / 18)
+        shift = round(18 * progress**2 * (3 - 2 * progress))
+        if shift:
+            # Roll intact scanlines through grass on either bank. No stretching
+            # of the native pixels, junctions, neighboring fields, or map edges.
+            output.paste(farm.crop((left, y, right - shift, y + 1)), (left + shift, y))
+            output.paste(farm.crop((right - shift, y, right, y + 1)), (left, y))
+
+    # The foot trail uses fine broken banks and the earth from this season's
+    # main lane. Its centre runs north of the fence, joining the pond lane at
+    # (200, 222). The slightly wider worn bend lies where both footsteps meet.
+    routes = (
+        [(47, 219), (48, 224), (52, 227), (58, 228), (67, 228), (77, 225),
+         (86, 222), (98, 220), (109, 220), (121, 219), (130, 217), (142, 215),
+         (154, 215), (168, 217), (181, 220), (191, 222), (200, 222)],
+        [(123, 204), (123, 209), (124, 213), (127, 217)],
+    )
+    mask = Image.new("L", farm.size)
+    brush = ImageDraw.Draw(mask)
+    for width, coverage in ((9, 34), (7, 80), (5, 150), (3, 211)):
+        for route in routes:
+            brush.line(route, fill=coverage, width=width, joint="curve")
+    for y in range(201, 234):
+        for x in range(42, 205):
+            coverage = mask.getpixel((x, y))
+            if not coverage:
+                continue
+            grain = ((x * 1973 ^ y * 9277) * 26699) >> 8 & 63
+            alpha = max(0, min(255, coverage + grain - 31)) / 255
+            grass = farm.getpixel((x, y))
+            earth = farm.getpixel((202 + (x + y // 3) % 6, 161 + (x // 3 + y) % 25))
+            output.putpixel((x, y), tuple(round(g + (d - g) * alpha) for g, d in zip(grass, earth)))
+    return output
 
 
 def color_distance_squared(first: tuple[int, int, int], second: tuple[int, int, int]) -> int:
@@ -263,7 +312,42 @@ def save_asset(image: Image.Image, relative_path: str, source: str, cell: tuple[
     })
 
 
-def process_maps(sources: list[dict]) -> list[dict]:
+@lru_cache(maxsize=1)
+def spring_material_reference():
+    path = ensure_source(Path("world-composition/mossbell-world-spring-gpt.png"), WORLD_MASTER_SOURCES["spring"])
+    with Image.open(path) as source:
+        return align_village_paths(fit_world_master(source).crop(WORLD_REGION_QUADRANTS["farm-village"]))
+
+
+def clear_plaza_for_bell(ground: Image.Image) -> Image.Image:
+    """Lift the painted stone well out of the grass island shared by all four masters."""
+    # The separate story sprite owns this site. The market road, flower border
+    # and seasonal island silhouette are all outside the stone and its shadow.
+    box = (185, 98, 226, 139)
+    mask = Image.new("L", (box[2] - box[0], box[3] - box[1]))
+    stone = [(188, 118), (191, 110), (198, 105), (202, 101), (210, 102),
+             (215, 109), (219, 111), (223, 118), (224, 126), (221, 132),
+             (213, 134), (207, 137), (197, 134), (190, 132), (187, 127)]
+    ImageDraw.Draw(mask).polygon([(x - box[0], y - box[1]) for x, y in stone], fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(1))
+    meadow = ground.crop((237, 45, 237 + mask.width, 45 + mask.height))
+    target = ImageStat.Stat(ground.crop((180, 113, 188, 124))).median
+    offset = [int(a - b) for a, b in zip(target, ImageStat.Stat(meadow).median)]
+    grass = Image.merge("RGB", [band.point(lambda v: v + shift)
+                                 for band, shift in zip(meadow.split(), offset)])
+    result = ground.copy()
+    result.paste(grass, box, mask)
+    return result
+
+
+def prepare_village_map(image, season):
+    aligned = clear_plaza_for_bell(align_village_paths(image))
+    finished = finish_village_ground(aligned, season, spring_material_reference())
+    street = paint_market_lane(finished, season, spring_material_reference())
+    return add_village_frontages(street, season)
+
+
+def process_maps(sources: list[dict], farm_only=False) -> list[dict]:
     maps: list[dict] = []
     for season, generated_name in WORLD_MASTER_SOURCES.items():
         relative_source = Path("world-composition") / f"mossbell-world-{season}-gpt.png"
@@ -271,9 +355,14 @@ def process_maps(sources: list[dict]) -> list[dict]:
         master = fit_world_master(Image.open(source))
         sources.append({"path": f"source/{relative_source.as_posix()}", "sha256": sha256(source)})
         for region, crop_box in WORLD_REGION_QUADRANTS.items():
+            if farm_only and region != "farm-village":
+                continue
             output = ASSET_ROOT / "maps" / f"{region}-{season}.png"
             output.parent.mkdir(parents=True, exist_ok=True)
-            master.crop(crop_box).save(output, optimize=True)
+            image = master.crop(crop_box)
+            if region == "farm-village":
+                image = prepare_village_map(image, season)
+            image.save(output, optimize=True)
             maps.append({
                 "region": region,
                 "season": season,
@@ -285,7 +374,7 @@ def process_maps(sources: list[dict]) -> list[dict]:
                 "source_policy": (
                     "GPT Image 2x2 world master; code only center-crops the master, nearest-neighbor normalizes once, "
                     "then crops the canonical region quadrant so reciprocal road seams share one source geometry"
-                ),
+                ) + ("; align village lanes, clear the bell site, finish meadow and clay, assemble the editable market street, then integrate six building thresholds" if region == "farm-village" else ""),
                 "sha256": sha256(output),
             })
     return maps
@@ -335,7 +424,20 @@ def validate_alpha(assets: list[dict]) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--farm-only", action="store_true", help="Rebuild just the four farm paintings and their manifest entries")
+    args = parser.parse_args()
     ASSET_ROOT.mkdir(parents=True, exist_ok=True)
+    manifest_path = ASSET_ROOT / "manifest.json"
+    if args.farm_only:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        farms = {entry["season"]: entry for entry in process_maps([], farm_only=True)}
+        manifest["maps"] = [farms[entry["season"]] if entry["region"] == "farm-village" else entry
+                            for entry in manifest["maps"]]
+        manifest["generation"]["policy"] = GENERATION_POLICY
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print("wrote four seasonal farm paintings and their manifest entries")
+        return
     sources: list[dict] = []
     assets: list[dict] = []
     maps = process_maps(sources)
@@ -347,7 +449,7 @@ def main() -> None:
         "theme": "Mossbell Farm seasons, weather, and festivals",
         "generation": {
             "model": "gpt-image",
-            "policy": "All visual pixels originate in GPT Image outputs; scripts only copy, crop, chroma-key, resize, assemble, and validate.",
+            "policy": GENERATION_POLICY,
         },
         "runtime_map_size": {"width": MAP_SIZE[0], "height": MAP_SIZE[1]},
         "sources": sources,

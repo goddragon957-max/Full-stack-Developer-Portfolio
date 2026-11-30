@@ -72,6 +72,11 @@ assert(Object.keys(settled.state.entries).length === 0 && settled.state.lastSett
 assert(shipping.settleShipment(settled.state, 5, economy.getShippingUnitPrice).settlement === null, 'The same day must never pay twice');
 assert(economy.getShippingUnitPrice('product:golden-egg') > economy.getShippingUnitPrice('product:egg'), 'Golden egg must have premium value');
 assert(economy.getShippingUnitPrice('forage:star-crystal') > economy.getShippingUnitPrice('forage:stone'), 'Rare crystal must have premium value');
+const queuedWood = shipping.addToShipment(shipping.createInitialShippingState(1), 'forage:wood', 1, 2).state;
+const restoredWood = shipping.normalizeShippingState(JSON.parse(JSON.stringify(queuedWood)));
+assert(restoredWood.entries['forage:wood'] === 1, 'A saved wood shipment must remain reserved for settlement');
+const woodReceipt = shipping.settleShipment(restoredWood, 2, economy.getShippingUnitPrice).settlement;
+assert(woodReceipt?.lines[0]?.itemId === 'forage:wood' && woodReceipt.total > 0, 'Delivered wood must have a valid shipping price');
 
 const inventorySources = {
   farm: {

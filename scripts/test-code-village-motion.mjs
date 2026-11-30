@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import * as movementInput from '../src/game/movementInput.ts';
+import * as treeCanopy from '../src/game/treeCanopy.ts';
 import * as cameraController from '../src/game/phaser/cameraController.ts';
 
 // Execute production scene/bridge code. Only the browser engine and artwork
@@ -20,6 +21,7 @@ function loadModule(path, dependencies = {}) {
 }
 const bridgeModule = loadModule('src/game/phaser/bridge.ts');
 const { WorldScene } = loadModule('src/game/phaser/scenes/WorldScene.ts', {
+  '../../isometricVillage': loadModule('src/game/isometricVillage.ts'),
   phaser: { default: {
     Scene: class {},
     Math: { Distance: { Between: (x, y, a, b) => Math.hypot(a - x, b - y) } },
@@ -30,6 +32,7 @@ const { WorldScene } = loadModule('src/game/phaser/scenes/WorldScene.ts', {
   '../cameraController': cameraController,
   '../worldRegions': { PHASER_TILE_SIZE: 32 },
   '../../movementInput': movementInput,
+  '../../treeCanopy': treeCanopy,
 });
 const key = bridgeModule.getPhaserTextureKey;
 const frames = direction => [0, 1, 2, 3].map(phase => `${direction}-walk-${phase}`);
@@ -63,7 +66,8 @@ function makeScene(codeVillage = true, player = actor(), viewport = [390, 390]) 
     setDisplaySize(displayWidth, displayHeight) { Object.assign(this, { displayWidth, displayHeight }); return this; },
     setOrigin(originX, originY) { Object.assign(this, { originX, originY }); return this; },
     setDepth(depth) { this.depth = depth; return this; },
-    setName() { return this; }, setAlpha() { return this; }, setVisible() { return this; }, destroy() {},
+    alpha: 1, setAlpha(alpha) { this.alpha = alpha; return this; },
+    setName() { return this; }, setVisible() { return this; }, destroy() {},
     getBounds() { return { x: this.x - this.displayWidth * this.originX, y: this.y - this.displayHeight * this.originY, width: this.displayWidth, height: this.displayHeight }; },
   }; } };
   let snapshot = {
@@ -73,6 +77,7 @@ function makeScene(codeVillage = true, player = actor(), viewport = [390, 390]) 
   };
   function publish(nextPlayer, updates = {}) {
     snapshot = { ...snapshot, ...updates, player: nextPlayer };
+    bridge.publishSnapshot(snapshot);
     scene.snapshot = snapshot;
     scene.renderWorld(snapshot);
   }
@@ -86,6 +91,26 @@ function makeScene(codeVillage = true, player = actor(), viewport = [390, 390]) 
 
 const cases = [];
 function test(name, run) { cases.push({ name, run }); }
+
+test('only the overlapping crown fades, following visible movement and recovering in front', () => {
+  const trunk = { id: 'tree-base', asset: 'wood', x: 163, y: 230, width: 77, height: 77, depth: 106 };
+  const leaves = { ...trunk, id: 'tree-leaves', asset: 'leaves', canopyFade: { bounds: { x: .1, y: .1, width: .8, height: .6 } } };
+  const start = actor({ x: 80, y: 216, depth: 105 });
+  const behind = { ...start, x: 184 };
+  const { scene, publish, tick } = makeScene(false, start);
+  publish(behind, { entities: [trunk, leaves] });
+  const crownImage = scene.spriteObjects.get(leaves.id);
+  tick(16);
+  assert.equal(crownImage.alpha, 1, 'Still outside the crown despite a destination behind it');
+  for (let frame = 0; frame < 80; frame++) tick(16);
+  close(crownImage.alpha, treeCanopy.OCCLUDED_CANOPY_ALPHA, 'Farmer visible through the leaves');
+  assert.equal(scene.spriteObjects.get(trunk.id).alpha, 1);
+  publish(behind);
+  close(crownImage.alpha, treeCanopy.OCCLUDED_CANOPY_ALPHA, 'Refreshing the scene does not flash the leaves');
+  publish({ ...behind, y: 248, depth: 115 });
+  for (let frame = 0; frame < 50; frame++) tick(16);
+  assert.equal(crownImage.alpha, 1, 'Restored when feet pass in front of the trunk');
+});
 
 test('bridge preloads player and NPC idle assets alongside ordered frames', () => {
   const { scene } = makeScene();

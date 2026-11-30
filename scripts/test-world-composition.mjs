@@ -76,8 +76,8 @@ function loadOpenWorldModule() {
           `${minimapSource}\n`,
         )
         .replace(
-          /^import \{ FARM_VILLAGE_BUILDING_RECTS, FARM_VILLAGE_PATH_RECTS \} from '\.\/villageLayout';\r?\n/m,
-          `const FARM_VILLAGE_BUILDING_RECTS = ${JSON.stringify(villageLayout.FARM_VILLAGE_BUILDING_RECTS)};\nconst FARM_VILLAGE_PATH_RECTS = ${JSON.stringify(villageLayout.FARM_VILLAGE_PATH_RECTS)};\n`,
+          /^import \{ FARM_VILLAGE_COLLISION_RECTS, FARM_VILLAGE_NO_TILL_RECTS \} from '\.\/villageLayout';\r?\n/m,
+          `const FARM_VILLAGE_COLLISION_RECTS = ${JSON.stringify(villageLayout.FARM_VILLAGE_COLLISION_RECTS)};\nconst FARM_VILLAGE_NO_TILL_RECTS = ${JSON.stringify(villageLayout.FARM_VILLAGE_NO_TILL_RECTS)};\n`,
         )
         .replace(
           /import \{\s*MINE_CAVERN_COLLISION_RECTS,[\s\S]*?from '\.\/mineCavern';\r?\n/m,

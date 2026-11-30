@@ -62,6 +62,35 @@ for (let index = 0; index < poses.length; index += 1) {
 }
 
 const { farmhouse, workshop, hanaCottage, market, barn, junCottage } = layout.VILLAGE_BUILDING_LAYOUT;
+const scenery = await import(typeScriptUrl('src/game/villageScenery.ts', {
+  './villageLayout': typeScriptUrl('src/game/villageLayout.ts'),
+  './animationCatalog': typeScriptUrl('src/game/animationCatalog.ts'),
+}));
+for (const season of ['spring', 'summer', 'autumn', 'winter']) {
+  const trees = scenery.getVillageTrees(season, 32);
+  const trunks = trees.filter(tree => !tree.canopyFade);
+  assert(trunks.length > 0 && trees.length === trunks.length * 2, 'Each orchard tree needs one trunk and one fading crown');
+  for (const trunk of trunks) {
+    const x = Math.floor((trunk.x + trunk.width / 2) / 32);
+    const y = Math.floor((trunk.y + trunk.height) / 32);
+    assert(!terrain.isTerrainMaskBlocked('farm-village', x, y), `${trunk.id} must not duplicate a tree on the painted forest boundary`);
+    const crown = trees.find(sprite => sprite.id === trunk.id + '-canopy');
+    assert(crown?.canopyFade && crown.asset.endsWith(`/${season}-canopy.png`)
+      && trunk.asset.endsWith(`/${season}-trunk.png`), 'The seasonal orchard uses matching, independently fading artwork');
+    assert(crown.x === trunk.x && crown.y === trunk.y && crown.depth === trunk.depth, 'Crown and trunk must stay aligned');
+  }
+}
+const workyard = scenery.getVillageFarmLandmarks(32).filter(sprite => sprite.id.startsWith('workyard-'));
+assert(workyard.length === 4, 'Both village workyards must use the illustrated tools');
+for (const tool of workyard) {
+  const rect = { x: tool.x / 32, y: tool.y / 32, w: tool.width / 32, h: tool.height / 32 };
+  const building = [workshop, barn].find(b => rect.x >= b.x && rect.y >= b.y
+    && rect.x + rect.w <= b.x + b.w && rect.y + rect.h <= b.y + b.h);
+  assert(building, `${tool.id} must stay inside the existing building footprint`);
+  assert(!intersects(rect, { x: building.x + 1.5, y: building.y + building.h - 1, w: 1, h: 1 }),
+    `${tool.id} must leave the door visible`);
+  assert(readFileSync(`public${tool.asset}`).toString('ascii', 1, 4) === 'PNG', `${tool.id} needs a painted sprite`);
+}
 const topRow = [farmhouse, workshop, hanaCottage, market];
 assert(topRow.every((building) => building.y + building.h === 7), 'All northern village frontages must share the y=7 bottom baseline');
 assert(workshop.x + workshop.w <= 11 && hanaCottage.x >= 14, 'The northern buildings must frame the three-tile mine avenue');
@@ -99,6 +128,19 @@ const renderedFences = defaultFences.map((piece) => {
 });
 const waterRects = terrain.getWorldWaterCells('farm-village').map((cell) => ({ ...cell, w: 1, h: 1 }));
 const terrainRows = terrain.REGION_TERRAIN_MASKS['farm-village'];
+
+const board = layout.VILLAGE_PROP_LAYOUT.board;
+const boardVerge = { x: board.x - 1, y: board.y - 1, w: board.w + 2, h: board.h + 2 };
+assert(!waterRects.some(water => intersects(boardVerge, water)),
+  'The board and the grass immediately around all four edges must clear the shoreline');
+const { getNearestEntity } = await import(typeScriptUrl('src/game/interactionTarget.ts'));
+for (let x = board.x; x < board.x + board.w; x++) {
+  const reader = { x, y: board.y + board.h, facing: 'up' };
+  const target = getNearestEntity(reader, [
+    { id: 'market', ...market, range: 3 }, { id: 'board', ...board, range: 3 },
+  ], 'market');
+  assert(target?.id === 'board', 'The board must be readable on both sides even during market delivery');
+}
 
 for (const [npcId, phases] of Object.entries(layout.VILLAGE_NPC_PATROLS)) {
   for (const [phase, patrol] of Object.entries(phases)) {

@@ -4,6 +4,7 @@ import { Button } from '../ui/button';
 
 type Props = {
   disabled: boolean;
+  isometric?: boolean;
   actionDisabled?: boolean;
   actionLabel: string;
   onMove: (direction: MovementDirection) => void;
@@ -12,13 +13,13 @@ type Props = {
 };
 
 const directions = [
-  { direction: 'up', symbol: '↑', label: '위로 이동' },
-  { direction: 'left', symbol: '←', label: '왼쪽으로 이동' },
-  { direction: 'right', symbol: '→', label: '오른쪽으로 이동' },
-  { direction: 'down', symbol: '↓', label: '아래로 이동' },
+  { direction: 'up', symbol: '↑', label: '위로 이동', diagonal: '↗', diagonalLabel: '오른쪽 위로 이동' },
+  { direction: 'left', symbol: '←', label: '왼쪽으로 이동', diagonal: '↖', diagonalLabel: '왼쪽 위로 이동' },
+  { direction: 'right', symbol: '→', label: '오른쪽으로 이동', diagonal: '↘', diagonalLabel: '오른쪽 아래로 이동' },
+  { direction: 'down', symbol: '↓', label: '아래로 이동', diagonal: '↙', diagonalLabel: '왼쪽 아래로 이동' },
 ] as const;
 
-export function TouchControls({ disabled, actionDisabled = disabled, actionLabel, onMove, onStop, onInteract }: Props) {
+export function TouchControls({ disabled, isometric = false, actionDisabled = disabled, actionLabel, onMove, onStop, onInteract }: Props) {
   const timer = useRef<number | null>(null);
   const pointer = useRef<number | null>(null);
   const callbacks = useRef({ onMove, onStop });
@@ -59,8 +60,8 @@ export function TouchControls({ disabled, actionDisabled = disabled, actionLabel
   return (
     <nav className="touch-pad" aria-label="Mobile game controls" data-touch-controls="held-dpad">
       <div className="touch-directions">
-        {directions.map(({ direction, symbol, label }) => (
-          <Button key={direction} control="direction" variant="secondary" size="icon" data-direction={direction} aria-label={label} disabled={disabled}
+        {directions.map(({ direction, symbol, label, diagonal, diagonalLabel }) => (
+          <Button key={direction} control="direction" variant="secondary" size="icon" data-direction={direction} aria-label={isometric ? diagonalLabel : label} disabled={disabled}
             onPointerDown={event => start(event, direction)} onPointerUp={release}
             onPointerCancel={release} onLostPointerCapture={release}
             onClick={event => {
@@ -70,7 +71,7 @@ export function TouchControls({ disabled, actionDisabled = disabled, actionLabel
               callbacks.current.onMove(direction);
               timer.current = window.setTimeout(stop, MOVE_INTERVAL_MS);
             }}>
-            {symbol}
+            {isometric ? diagonal : symbol}
           </Button>
         ))}
       </div>

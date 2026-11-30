@@ -1,4 +1,4 @@
-import { FARM_VILLAGE_BUILDING_RECTS, FARM_VILLAGE_PATH_RECTS } from './villageLayout';
+import { FARM_VILLAGE_COLLISION_RECTS, FARM_VILLAGE_NO_TILL_RECTS } from './villageLayout';
 import { EXPANDED_VILLAGE_ENABLED, EXPANDED_VILLAGE_MAP, EXPANDED_VILLAGE_SIZE, EXPANDED_VILLAGE_START } from './villageExpansion';
 import { normalizeExploredCellsByRegion, revealExploredCellsByRegion, type MinimapCellId } from './minimap';
 import {
@@ -193,10 +193,9 @@ export const FAST_TRAVEL_ARRIVALS: Record<WorldRegionId, WorldPosition> = Object
 
 // Terrain collision now lives entirely in REGION_TERRAIN_MASKS (regenerate with
 // scripts/build-terrain-masks.mjs). What stays here is collision that is *not*
-// terrain: building footprints, which derive from villageLayout so buildings can
-// be moved, and the sea route's reef rects.
+// terrain: village buildings and fixed props, and the sea route's reef rects.
 export const REGION_COLLISION_RECTS: Record<RegionId, Array<{ x: number; y: number; w: number; h: number }>> = {
-  'farm-village': [...FARM_VILLAGE_BUILDING_RECTS],
+  'farm-village': FARM_VILLAGE_COLLISION_RECTS,
   'whisper-forest': [],
   'river-coast': [],
   'mine-foothill': [],
@@ -401,7 +400,7 @@ export function isFarmVillageTillableTerrain(x: number, y: number) {
   // The old scenery rects (map borders) were also listed here, but every one of
   // their cells is blocked terrain, so the guard above already rejects them.
   if (isRegionBlocked('farm-village', x, y)) return false;
-  return !FARM_VILLAGE_PATH_RECTS.some((rect) => (
+  return !FARM_VILLAGE_NO_TILL_RECTS.some((rect) => (
     x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h
   ));
 }

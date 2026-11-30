@@ -3,7 +3,7 @@
   "theme": "Mossbell Farm seasons, weather, and festivals",
   "generation": {
     "model": "gpt-image",
-    "policy": "All visual pixels originate in GPT Image outputs; scripts only copy, crop, chroma-key, resize, assemble, and validate."
+    "policy": "Seasonal surfaces are cropped from GPT Image world masters. Farm grass and clay motifs are sampled from art-remaster-v1/source/terrain-grass-path.png and remapped to the local material colors. The editable market street uses village-terrain/market-lane.png and scripts/market-lane.tiles. The village also uses hand-placed frontages. Sprites are cropped from the source sheets."
   },
   "runtime_map_size": {
     "width": 512,
@@ -97,8 +97,8 @@
       },
       "width": 512,
       "height": 352,
-      "source_policy": "GPT Image 2x2 world master; code only center-crops the master, nearest-neighbor normalizes once, then crops the canonical region quadrant so reciprocal road seams share one source geometry",
-      "sha256": "1aff3ff0fb6c5e497cce3912a3b38899ebdb4b73ff66eb78fa2e0d351a11d6e0"
+      "source_policy": "GPT Image 2x2 world master; code only center-crops the master, nearest-neighbor normalizes once, then crops the canonical region quadrant so reciprocal road seams share one source geometry; align village lanes, clear the bell site, finish meadow and clay, assemble the editable market street, then integrate six building thresholds",
+      "sha256": "1558f967dd187a74aaf86b5e92b4f05b80e864e6fd72f874b91761978083c446"
     },
     {
       "region": "river-coast",
@@ -161,8 +161,8 @@
       },
       "width": 512,
       "height": 352,
-      "source_policy": "GPT Image 2x2 world master; code only center-crops the master, nearest-neighbor normalizes once, then crops the canonical region quadrant so reciprocal road seams share one source geometry",
-      "sha256": "e8efff4337b51514e82419bb67518f7551cf1e603daea0aa912947a49c9aa943"
+      "source_policy": "GPT Image 2x2 world master; code only center-crops the master, nearest-neighbor normalizes once, then crops the canonical region quadrant so reciprocal road seams share one source geometry; align village lanes, clear the bell site, finish meadow and clay, assemble the editable market street, then integrate six building thresholds",
+      "sha256": "a51f1765d2cfbc2135912e706ec4a3bdc46d03d6dd8e698a9afa3162a9d4615a"
     },
     {
       "region": "river-coast",
@@ -225,8 +225,8 @@
       },
       "width": 512,
       "height": 352,
-      "source_policy": "GPT Image 2x2 world master; code only center-crops the master, nearest-neighbor normalizes once, then crops the canonical region quadrant so reciprocal road seams share one source geometry",
-      "sha256": "6ae7d35a70dfe01ca6c4404f71b3f80df917c48492b1adeb20001c09f13043ed"
+      "source_policy": "GPT Image 2x2 world master; code only center-crops the master, nearest-neighbor normalizes once, then crops the canonical region quadrant so reciprocal road seams share one source geometry; align village lanes, clear the bell site, finish meadow and clay, assemble the editable market street, then integrate six building thresholds",
+      "sha256": "7e1f0e9db7124d2a40c12cfc21e65c7cfbc5911c4792daa71aac0249195c6fd1"
     },
     {
       "region": "river-coast",
@@ -289,8 +289,8 @@
       },
       "width": 512,
       "height": 352,
-      "source_policy": "GPT Image 2x2 world master; code only center-crops the master, nearest-neighbor normalizes once, then crops the canonical region quadrant so reciprocal road seams share one source geometry",
-      "sha256": "6ed6c54dbc6bc802bfb3a81344dcbe08448fada51f34b7f0622a60b3efb9722a"
+      "source_policy": "GPT Image 2x2 world master; code only center-crops the master, nearest-neighbor normalizes once, then crops the canonical region quadrant so reciprocal road seams share one source geometry; align village lanes, clear the bell site, finish meadow and clay, assemble the editable market street, then integrate six building thresholds",
+      "sha256": "c89bbc0898c5164a84bf5b076673e0dae09f121a37814eba08dd69d908b513ef"
     }
   ],
   "assets": [

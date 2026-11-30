@@ -1,12 +1,10 @@
 # Mossbell Farm Verification
 
-## Code village comparison mode
+## First village pixel artwork
 
-The `codex/code-village` branch adds `?village=code`. Original assets and default
-mode are preserved. Code and original routes each passed22 browser checks on
-desktop1440x900 and touch844x390. Code-mode movement has610 actual sampled frames
-plus16 Scene/bridge simulations. Detailed requirements, commands, artifacts and
-limits are recorded in `docs/code-village-verification.md`.
+Run `python scripts/test-ranch-enclosure.py` after editing the default village ground. It checks the four seasonal maps against their master paintings, including village paths, entrance detailing and the edges shared with neighboring regions. For the reusable isometric terrain kit, `python scripts/build-village-ground.py --check` checks the generated maps and 256 compatible tile pairs against the checked-in assets.
+
+Run `node scripts/test-browser-code-village-art.mjs` with the production preview on port 4193 and `PLAYWRIGHT_MODULE_PATH` set. It checks the default illustrated buildings, props, residents and livestock as well as the separate `?village=code` sprite set in Phaser and the DOM fallback. It verifies the four map corners before and after movement, the seasonal minimap thumbnail, the farmhouse footprint and mailbox interaction. The viewport cases include desktop, portrait and touch landscape.
 
 ## 2026-09-07 Original Background and Overlap Fix
 
@@ -107,8 +105,8 @@ node scripts/test-browser-playability.mjs --full --soak
 ```
 
 - Default: lifecycle and touch-layout gates, including `844x390`, `568x256`, `480x320`, `768x1024`, and `390x844`; open dialogue, 44px gameplay targets, no overlap/occlusion/clipping, rotation, held-input release, drawer Escape/scrim/Tab behavior, and console checks.
-- Desktop also uses a zero-width inventory rail and closed BAG drawer; the full-width canvas must use cover/follow without showing touch controls.
-- `--full`: adds NEW GAME → mailbox → paid seed purchase → till/seed/water → three harvests → barn → first quest completion on desktop and landscape touch. It continues through shipping/rest, animal products, fishing, forest/coast/mine, sea/cavern, wildlife observations, all five interiors, menus, and reload persistence.
+- Desktop uses a zero-width inventory rail and closed BAG drawer. Its fixed camera must show the entire current land map with keyboard controls.
+- `--full`: follows NEW GAME → mailbox → paid seed purchase → till/seed/water → three harvests → market delivery on desktop and landscape touch. Check that the stall displays the delivered crops, the bag loses exactly three items, and reloading or interacting again preserves both. The tour continues through shipping/rest, animal products, fishing, forest/coast/mine, sea/cavern, wildlife observations, all five interiors, menus, and reload persistence.
 - `--soak`: keeps the mobile session active for at least ten minutes through actual purchases, planting, harvesting, fishing, shipping, rest, and periodic reloads. It records elapsed time and real movement/interaction counts, without idle padding or save/state injection. Used alone it runs the mobile tour; combined with `--full` it includes desktop too.
 - Edge is the default browser channel. `PLAYWRIGHT_CHANNEL` and `MOSSBELL_TEST_URL` can point to another installed Chromium channel or an existing local preview.
 - Each run uses isolated browser contexts, never a person's browser profile or saved game. Source collision data only plans routes; all progression uses ordinary keyboard or touch input.

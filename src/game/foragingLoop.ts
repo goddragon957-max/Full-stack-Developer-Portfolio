@@ -1,9 +1,32 @@
 import type { DayPhase } from './villagePulse';
 import type { RegionId } from './openWorld';
+import type { MinimapMarker } from './minimap';
+import type { ShippingState } from './shippingLoop';
 import { FORAGE_SPRITES, NPC_WALK_SPRITES, ORE_SPRITES } from './animationCatalog';
 
-export type ForageItemId = 'mushroom' | 'herb' | 'wild-berry' | 'fern' | 'moon-bloom' | 'stone' | 'copper-ore' | 'iron-ore' | 'star-crystal';
-export type ForageNodeId = 'forest-mushroom' | 'forest-herb' | 'forest-berry' | 'forest-fern' | 'forest-moon-bloom' | 'coast-berry' | 'mine-stone-a' | 'mine-stone-b' | 'mine-copper' | 'mine-iron' | 'mine-crystal' | 'cavern-stone-a' | 'cavern-copper' | 'cavern-iron' | 'cavern-crystal';
+export type ForageItemId = 'mushroom' | 'herb' | 'wild-berry' | 'fern' | 'moon-bloom' | 'wood' | 'stone' | 'copper-ore' | 'iron-ore' | 'star-crystal';
+export type ForageNodeId = 'forest-mushroom' | 'forest-herb' | 'forest-berry' | 'forest-fern' | 'forest-moon-bloom' | 'forest-wood-a' | 'forest-wood-b' | 'coast-wood' | 'coast-berry' | 'mine-stone-a' | 'mine-stone-b' | 'mine-copper' | 'mine-iron' | 'mine-crystal' | 'cavern-stone-a' | 'cavern-copper' | 'cavern-iron' | 'cavern-crystal';
+export const CRAFT_IDS = ['wood-basket', 'copper-bobber'] as const;
+export type CraftId = typeof CRAFT_IDS[number];
+
+type CraftRecipe = {
+  label: string;
+  description: string;
+  materials: { item: 'wood' | 'copper-ore'; quantity: number }[];
+};
+
+export const CRAFT_RECIPES: Record<CraftId, CraftRecipe> = {
+  'wood-basket': {
+    label: '나무 바구니',
+    description: '버섯, 약초, 야생 베리, 고사리를 한 개씩 더 담아요.',
+    materials: [{ item: 'wood', quantity: 2 }],
+  },
+  'copper-bobber': {
+    label: '구리 찌',
+    description: '물고기가 물었을 때 낚싯줄을 당길 시간이 0.5초 늘어나요.',
+    materials: [{ item: 'wood', quantity: 1 }, { item: 'copper-ore', quantity: 1 }],
+  },
+};
 export type OpenWorldNpcId = 'forest-guide' | 'mine-keeper';
 export type ExplorationQuestStatus = 'available' | 'active' | 'ready' | 'complete';
 
@@ -28,6 +51,7 @@ export type ForagingState = {
   spawnedDay: number;
   collectedNodeIds: ForageNodeId[];
   inventory: Record<ForageItemId, number>;
+  crafted: CraftId[];
   discovered: ForageItemId[];
   forageQuest: ExplorationQuest;
   mineQuest: ExplorationQuest;
@@ -38,6 +62,7 @@ export type ForageInteractionResult = {
   state: ForagingState;
   changed: boolean;
   item: ForageItemId | null;
+  quantity: number;
   firstOfType: boolean;
   rare: boolean;
   message: string;
@@ -46,7 +71,7 @@ export type ForageInteractionResult = {
 export const FORAGING_STORAGE_KEY = 'portfolio-foraging-loop-v1';
 export const FORAGING_SAVE_VERSION = 1;
 
-export const FORAGE_ITEM_IDS: ForageItemId[] = ['mushroom', 'herb', 'wild-berry', 'fern', 'moon-bloom', 'stone', 'copper-ore', 'iron-ore', 'star-crystal'];
+export const FORAGE_ITEM_IDS: ForageItemId[] = ['mushroom', 'herb', 'wild-berry', 'fern', 'moon-bloom', 'wood', 'stone', 'copper-ore', 'iron-ore', 'star-crystal'];
 
 export const FORAGE_ITEM_INFO: Record<ForageItemId, {
   label: string;
@@ -61,6 +86,7 @@ export const FORAGE_ITEM_INFO: Record<ForageItemId, {
   'wild-berry': { label: '야생 베리', shortLabel: 'BERRY', description: '숲 가장자리에서 익은 붉은 열매 한 줌.', category: 'forest', rare: false, asset: FORAGE_SPRITES['wild-berry'] },
   fern: { label: '고사리 잎', shortLabel: 'FERN', description: '오래된 돌다리 근처에서 발견한 부드러운 잎.', category: 'forest', rare: false, asset: FORAGE_SPRITES.fern },
   'moon-bloom': { label: '달빛꽃', shortLabel: 'MOON', description: '하루에 한 번 숲 깊은 곳에서 피어나는 희귀 꽃.', category: 'forest', rare: true, asset: FORAGE_SPRITES['moon-bloom'] },
+  wood: { label: '목재', shortLabel: 'WOOD', description: '숲길에 떨어지거나 강둑에 떠내려온 나무. 바구니와 낚시찌를 만들 때 사용해요.', category: 'forest', rare: false, asset: '/assets/art-remaster-v1/items/fallen-wood.png' },
   stone: { label: '단단한 돌', shortLabel: 'STONE', description: '광산 길을 정리하며 얻은 단단한 석재.', category: 'mine', rare: false, asset: ORE_SPRITES.stone },
   'copper-ore': { label: '구리 광석', shortLabel: 'COPPER', description: '따뜻한 주황빛 광맥이 박힌 광석.', category: 'mine', rare: false, asset: ORE_SPRITES['copper-ore'] },
   'iron-ore': { label: '철 광석', shortLabel: 'IRON', description: '푸른 회색 결이 선명한 무거운 광석.', category: 'mine', rare: false, asset: ORE_SPRITES['iron-ore'] },
@@ -74,9 +100,12 @@ export const FORAGE_NODES: ForageNode[] = [
   { id: 'forest-fern', region: 'whisper-forest', x: 14, y: 15, item: 'fern', tool: 'hand' },
   { id: 'forest-moon-bloom', region: 'whisper-forest', x: 26, y: 12, item: 'moon-bloom', tool: 'hand' },
   { id: 'coast-berry', region: 'river-coast', x: 16, y: 10, item: 'wild-berry', tool: 'hand' },
+  { id: 'forest-wood-a', region: 'whisper-forest', x: 26, y: 8, item: 'wood', tool: 'hand' },
+  { id: 'forest-wood-b', region: 'whisper-forest', x: 21, y: 11, item: 'wood', tool: 'hand' },
+  { id: 'coast-wood', region: 'river-coast', x: 10, y: 9, item: 'wood', tool: 'hand' },
   { id: 'mine-stone-a', region: 'mine-foothill', x: 5, y: 14, item: 'stone', tool: 'pickaxe' },
   { id: 'mine-stone-b', region: 'mine-foothill', x: 22, y: 14, item: 'stone', tool: 'pickaxe' },
-  { id: 'mine-copper', region: 'mine-foothill', x: 15, y: 13, item: 'copper-ore', tool: 'pickaxe' },
+  { id: 'mine-copper', region: 'mine-foothill', x: 11, y: 15, item: 'copper-ore', tool: 'pickaxe' },
   { id: 'mine-iron', region: 'mine-foothill', x: 17, y: 11, item: 'iron-ore', tool: 'pickaxe' },
   { id: 'mine-crystal', region: 'mine-foothill', x: 26, y: 13, item: 'star-crystal', tool: 'pickaxe' },
   { id: 'cavern-stone-a', region: 'mossbell-cavern', x: 6, y: 13, item: 'stone', tool: 'pickaxe' },
@@ -114,6 +143,7 @@ export function createInitialForagingState(day = 1): ForagingState {
     spawnedDay: Math.max(1, Math.floor(day)),
     collectedNodeIds: [],
     inventory: emptyInventory(),
+    crafted: [],
     discovered: [],
     forageQuest: { status: 'available', target: 'herb', progress: 0, amount: 1 },
     mineQuest: { status: 'available', target: 'copper-ore', progress: 0, amount: 1 },
@@ -148,6 +178,7 @@ export function normalizeForagingState(value: unknown): ForagingState {
     spawnedDay: Math.max(1, Math.floor(Number(candidate.spawnedDay) || 1)),
     collectedNodeIds,
     inventory,
+    crafted: CRAFT_IDS.filter(id => Array.isArray(candidate.crafted) && candidate.crafted.includes(id)),
     discovered,
     forageQuest: normalizeQuest(candidate.forageQuest, initial.forageQuest),
     mineQuest: normalizeQuest(candidate.mineQuest, initial.mineQuest),
@@ -174,6 +205,29 @@ export function persistForagingState(state: ForagingState) {
   }
 }
 
+export function getCraftAvailability(state: ForagingState, id: CraftId, entries: ShippingState['entries']) {
+  const owned = state.crafted.includes(id);
+  const materials = CRAFT_RECIPES[id].materials.map(material => {
+    const total = state.inventory[material.item];
+    const reserved = Math.min(total, Math.max(0, entries[`forage:${material.item}`] ?? 0));
+    return { ...material, available: total - reserved, reserved };
+  });
+  return { owned, materials, canCraft: !owned && materials.every(material => material.available >= material.quantity) };
+}
+
+export function craftEquipment(state: ForagingState, id: CraftId, entries: ShippingState['entries']) {
+  const { owned, materials, canCraft } = getCraftAvailability(state, id, entries);
+  if (owned) return { state, changed: false, message: '이미 만들어 사용하고 있어요.' };
+  if (!canCraft) return { state, changed: false, message: '제작에 쓸 수 있는 재료가 부족해요.' };
+  const inventory = { ...state.inventory };
+  for (const { item, quantity } of materials) inventory[item] -= quantity;
+  return { state: { ...state, inventory, crafted: [...state.crafted, id] }, changed: true, message: `${CRAFT_RECIPES[id].label} 제작 완료` };
+}
+
+export function getCraftedBiteBonusMs(state: ForagingState) {
+  return state.crafted.includes('copper-bobber') ? 500 : 0;
+}
+
 export function syncForagingDay(state: ForagingState, day: number): ForagingState {
   if (state.spawnedDay === day) return state;
   const refreshQuest = (quest: ExplorationQuest, target: ForageItemId): ExplorationQuest => (
@@ -194,6 +248,18 @@ export function getVisibleForageNodes(state: ForagingState, region: RegionId) {
   return FORAGE_NODES.filter((node) => node.region === region && !state.collectedNodeIds.includes(node.id));
 }
 
+export function getForageMapMarker(node: ForageNode): MinimapMarker {
+  const item = FORAGE_ITEM_INFO[node.item];
+  return {
+    id: `forage-${node.id}`,
+    kind: 'resource',
+    label: item.label,
+    icon: node.tool === 'pickaxe' || node.item === 'wood' ? item.asset : undefined,
+    x: node.x + 0.5,
+    y: node.y + 0.5,
+  };
+}
+
 export function getNearestForageNode(state: ForagingState, region: RegionId, player: { x: number; y: number }, range = 1.55) {
   return getVisibleForageNodes(state, region)
     .map((node) => ({ node, distance: Math.hypot(player.x - node.x, player.y - node.y) }))
@@ -210,17 +276,18 @@ export function collectForageNode(state: ForagingState, nodeId: ForageNodeId, da
   const synced = syncForagingDay(state, day);
   const node = FORAGE_NODES.find((candidate) => candidate.id === nodeId);
   if (!node || synced.collectedNodeIds.includes(nodeId)) {
-    return { state: synced, changed: false, item: null, firstOfType: false, rare: false, message: '오늘은 이미 비어 있는 채집 자리입니다.' };
+    return { state: synced, changed: false, item: null, quantity: 0, firstOfType: false, rare: false, message: '오늘은 이미 비어 있는 채집 자리입니다.' };
   }
   if (node.tool === 'pickaxe' && tool !== 'pickaxe') {
-    return { state: synced, changed: false, item: null, firstOfType: false, rare: false, message: '단단한 광맥입니다. 곡괭이 [5]를 선택하세요.' };
+    return { state: synced, changed: false, item: null, quantity: 0, firstOfType: false, rare: false, message: '단단한 광맥입니다. 곡괭이 [5]를 선택하세요.' };
   }
   const item = node.item;
-  const firstOfType = synced.inventory[item] === 0;
+  const firstOfType = !synced.discovered.includes(item);
+  const quantity = synced.crafted.includes('wood-basket') && ['mushroom', 'herb', 'wild-berry', 'fern'].includes(item) ? 2 : 1;
   const nextState: ForagingState = {
     ...synced,
     collectedNodeIds: [...synced.collectedNodeIds, nodeId],
-    inventory: { ...synced.inventory, [item]: synced.inventory[item] + 1 },
+    inventory: { ...synced.inventory, [item]: synced.inventory[item] + quantity },
     discovered: firstOfType ? [...synced.discovered, item] : synced.discovered,
     forageQuest: progressQuest(synced.forageQuest, item),
     mineQuest: progressQuest(synced.mineQuest, item),
@@ -229,9 +296,10 @@ export function collectForageNode(state: ForagingState, nodeId: ForageNodeId, da
     state: nextState,
     changed: true,
     item,
+    quantity,
     firstOfType,
     rare: FORAGE_ITEM_INFO[item].rare,
-    message: `${FORAGE_ITEM_INFO[item].label}을(를) 얻었습니다.`,
+    message: `${FORAGE_ITEM_INFO[item].label} ${quantity}개를 얻었습니다.`,
   };
 }
 

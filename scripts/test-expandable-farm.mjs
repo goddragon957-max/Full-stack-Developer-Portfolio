@@ -38,6 +38,20 @@ assert(
   'Ground outside the playable world must never be tillable',
 );
 
+const standing = { x: 5, y: 4, facing: 'right' };
+const ripe = { id: 'potatoes', x: 5, y: 4, stage: 'ready', crop: 'potato', wateredAt: 0 };
+const adjacent = { id: 'spare', x: 6, y: 4, stage: 'untilled', crop: null, wateredAt: null };
+const ripeFarm = { ...initial, selectedTool: 'hoe', plots: [ripe] };
+assert(!farm.getFarmBuildTarget(standing, ripeFarm.plots), 'standing on a ripe crop should offer harvest before creating a bed beside it');
+const harvestTarget = farm.getFarmInteractionTarget(standing, ripeFarm.plots);
+assert(harvestTarget?.id === ripe.id, 'a player standing on a ripe crop can harvest while facing bare ground');
+assert(farm.getFarmInteractionTarget(standing, [adjacent, ripe])?.id === ripe.id, 'the ripe crop underfoot also wins over existing untilled soil ahead');
+assert(farm.getFarmInteractionTarget(standing, [ripe, { ...ripe, id: 'other', x: 6 }])?.id === 'other', 'another ripe crop explicitly faced is harvestable');
+const harvested = farm.interactWithFarmPlot(ripeFarm, harvestTarget.id);
+assert(harvested.harvestedCrop === 'potato' && harvested.state.inventory.potato === 1, 'the same action with a hoe equipped puts the potato in the bag');
+assert(farm.getFarmBuildTarget(standing, harvested.state.plots)?.x === 6, 'deliberate adjacent tilling is immediately available after the harvest');
+assert(farm.getFarmInteractionTarget(standing, harvested.state.plots)?.id === ripe.id, 'selecting seeds while still standing here finds the harvested bed again');
+
 const created = farm.createFarmPlotAt(initial, 5, 4, allowOpenGround);
 assert(created.changed, 'Hoeing valid open ground must create a plot');
 assert(created.state.plots.length === 7, 'Creating one field tile must append exactly one plot');

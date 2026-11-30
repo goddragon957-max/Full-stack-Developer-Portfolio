@@ -16,6 +16,7 @@ export const P = {
   stone:0x89836b, stoneLight:0xaaa38a, stoneDark:0x615e4c,
   skin:0xdfad79, skinLight:0xf0c58f, skinShade:0xb37d53,
   hair:0x674432, blue:0x547f87, blueLight:0x7b9b9e, blueDark:0x36575e,
+  plumDark:0x54425b, plum:0x806180, plumLight:0xaa8199, plumGlint:0xc99fa8,
   gold:0xd1ae54, goldLight:0xe6cd7b, white:0xf0e2c3,
 } as const;
 

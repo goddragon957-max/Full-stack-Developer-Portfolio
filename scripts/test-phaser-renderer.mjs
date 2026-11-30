@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import * as movementInput from '../src/game/movementInput.ts';
+import * as treeCanopy from '../src/game/treeCanopy.ts';
+import * as villageProjection from '../src/game/isometricVillage.ts';
 import * as codeBarn from '../src/game/codeBarn.ts';
 import { NPC_WALK_SPRITES, PLAYER_WALK_SPRITES, getNpcSprite } from '../src/game/animationCatalog.ts';
 import { getNpcPatrolPose, NPC_PATROL_TICK_MS } from '../src/game/npcMotion.ts';
@@ -74,10 +76,10 @@ assert(component.includes('frames: player.walking'), 'The player snapshot must h
 assert(villageScene.includes('Phaser.Scale.Events.RESIZE'), 'FarmVillageScene must respond when the RESIZE scale mode changes the canvas');
 assert(villageScene.includes('syncCameraViewport'), 'FarmVillageScene must synchronize its camera viewport with the resized canvas');
 assert(villageScene.includes('setViewport(0, 0, canvasWidth, canvasHeight)'), 'Phaser camera viewport must fill the complete canvas without dark gutters');
-assert(villageScene.includes('camera.setOrigin(0.5, 0.5)'), 'Phaser camera must use its centered projection origin so bounded fit zoom centers the region inside the canvas');
+assert(villageScene.includes('camera.setOrigin(0.5, 0.5)'), 'Phaser camera must use its centered projection origin');
 assert(villageScene.includes('camera.setZoom(nextCamera.zoom)'), 'WorldScene must use the controller zoom for both rendering and camera telemetry');
 assert(villageScene.includes('updateDeadZoneCamera'), 'WorldScene must resolve its camera through the shared controller');
-assert(villageScene.includes('camera.setBounds(0, 0, snapshot.worldWidth, snapshot.worldHeight)'), 'Bounds must let Phaser center a region smaller than the canvas into a neutral letterbox');
+assert(villageScene.includes('camera.setBounds(0, 0, snapshot.worldWidth, snapshot.worldHeight)'), 'Follow mode must stay inside the region bounds');
 assert(!villageScene.includes('snapshot.camera.zoom'), 'React snapshots must not dictate Phaser zoom');
 assert(!villageScene.includes('snapshot.camera.left'), 'React snapshots must not dictate Phaser horizontal scroll');
 assert(!villageScene.includes('snapshot.camera.top'), 'React snapshots must not dictate Phaser vertical scroll');
@@ -166,19 +168,46 @@ for (const [canvasWidth, canvasHeight] of [[390, 652], [390, 576], [320, 568], [
     }
   }
 }
-for (const [canvasWidth, canvasHeight] of [[621, 652], [844, 390], [1120, 900], [1920, 1080]]) {
+for (const [canvasWidth, canvasHeight] of [[390, 844], [621, 652], [844, 390], [1120, 900], [1920, 1080]]) {
   const input = { ...mobileInput, compactViewport: false, canvasWidth, canvasHeight, previousScrollX: 400, previousScrollY: 52, initialized: true };
-  const desktop = updateDeadZoneCamera(input);
-  assert(desktop.zoom === getFitCameraZoom(canvasWidth, canvasHeight, input.worldWidth, input.worldHeight), `${canvasWidth}px: desktop must retain exact fit zoom`);
-  assert(Math.abs(desktop.visibleWidth - input.worldWidth) < 1e-9 && Math.abs(desktop.visibleHeight - input.worldHeight) < 1e-9, `${canvasWidth}px: resizing from mobile must restore the whole region`);
-  assert(desktop.scrollX === 0 && desktop.scrollY === 0, `${canvasWidth}px: desktop must clear mobile follow scroll`);
-  const movedPlayer = updateDeadZoneCamera({ ...input, previousScrollX: desktop.scrollX, previousScrollY: desktop.scrollY, targetX: 1000, targetY: 680 });
-  assert(!movedPlayer.moved && movedPlayer.scrollX === 0 && movedPlayer.scrollY === 0, `${canvasWidth}px: desktop must remain still as the player crosses the region`);
+  const overview = updateDeadZoneCamera(input);
+  assert(overview.zoom === Math.min(canvasWidth / input.worldWidth, canvasHeight / input.worldHeight), `${canvasWidth}px: overview must fit both axes`);
+  assert(overview.visibleWidth === input.worldWidth && overview.visibleHeight === input.worldHeight, `${canvasWidth}px: resizing must keep the whole region visible`);
+  const left = -overview.scrollX * overview.zoom;
+  const top = -overview.scrollY * overview.zoom;
+  assert(Math.abs(2 * left + input.worldWidth * overview.zoom - canvasWidth) < 1e-9, `${canvasWidth}px: left and right margins must match`);
+  assert(Math.abs(2 * top + input.worldHeight * overview.zoom - canvasHeight) < 1e-9, `${canvasWidth}px: top and bottom margins must match`);
+  const movedPlayer = updateDeadZoneCamera({ ...input, previousScrollX: overview.scrollX, previousScrollY: overview.scrollY, targetX: 1000, targetY: 680 });
+  assert(!movedPlayer.moved && movedPlayer.scrollX === overview.scrollX && movedPlayer.scrollY === overview.scrollY, `${canvasWidth}px: walking across the map must leave the overview fixed`);
 }
 
 // Execute the real scene methods with a small engine boundary double; Phaser's
 // full browser renderer is not needed to verify zoom ownership or interpolation.
 const sceneModule = {};
+// The render projection must leave saved grid coordinates and other regions untouched.
+const logicalVillage = { region: 'farm-village', isometric: true, worldWidth: 1024, worldHeight: 704,
+  player: { id: 'player', asset: 'farmer', x: 24, y: 24, width: 48, height: 64, depth: 25 },
+  entities: [], effects: [], fences: [], animals: [], hints: [
+    { id: 'plot-hint', x: 32, y: 64, width: 32, height: 32, depth: 99, tone: 'nearby' },
+  ], plots: [{ id: 'bed', ground: { id: 'soil', asset: 'earth', x: 32, y: 64, width: 32, height: 32, depth: 20 } }],
+};
+const projectedVillage = villageProjection.projectVillageSnapshot(logicalVillage);
+const tileFoot = villageProjection.projectVillagePoint(48, 80, 704);
+const projectedSoil = projectedVillage.plots[0].ground;
+assert(projectedSoil.width === 64 && projectedSoil.height === 32, 'Farm soil must occupy a 64×32 projected diamond');
+assert(projectedSoil.x + 32 === tileFoot.x && projectedSoil.y + 16 === tileFoot.y, 'Soil must stay centered on its logical grid tile');
+assert(projectedVillage.player.x + 24 === tileFoot.x && projectedVillage.player.y + 56 === tileFoot.y, 'Visible player feet must coincide with the tile center');
+assert(projectedVillage.hints[0].corners.length === 4 && projectedVillage.hints[0].corners[0].y === projectedSoil.y, 'Action hints must follow the same ground plane');
+assert(logicalVillage.player.x === 24 && logicalVillage.worldWidth === 1024, 'Rendering may not mutate logical save coordinates');
+const logicalForest = { ...logicalVillage, region: 'whisper-forest' };
+assert(villageProjection.projectVillageSnapshot(logicalForest) === logicalForest, 'Other regions retain their own projection');
+const stall = { id: 'entity-market', asset: 'code-village:building:market-stall', x: 640, y: 96, width: 128, height: 128, depth: 80 };
+const marketView = villageProjection.projectVillageSnapshot({ ...logicalVillage, entities: [stall],
+  hints: [{ ...stall, id: 'nearby-market', tone: 'nearby', label: 'E' }] });
+assert(marketView.hints[0].labelAt.x === marketView.entities[0].x + marketView.entities[0].width / 2,
+  'The interaction label must be centered on the upright stall, not behind its isometric footprint');
+assert(marketView.hints[0].width === 32 && marketView.hints[0].height === 16,
+  'The market should mark its doorstep without outlining the entire property');
 const sceneImages = [];
 const phaserStub = {
   Scene: class {},
@@ -192,6 +221,8 @@ const sceneDependencies = {
   '../cameraController': { getFitCameraZoom, updateDeadZoneCamera },
   '../worldRegions': { PHASER_TILE_SIZE: 32 },
   '../../movementInput': movementInput,
+  '../../treeCanopy': treeCanopy,
+  '../../isometricVillage': villageProjection,
   '../../codeBarn': codeBarn,
   '../../codeVillage/source': {isCodeVillageAsset:asset=>asset.startsWith('code-village:')},
   '../../codeVillage/registry': {},
@@ -213,7 +244,7 @@ for (const canvasHeight of [652, 576, 844]) {
   const camera = {
     setViewport(_x, _y, width, height) { Object.assign(this, { width, height }); },
     setOrigin(x, y) { Object.assign(this, { originX: x, originY: y }); },
-    setBounds() {},
+    setBounds() { this.useBounds = true; },
     setZoom(zoom) { this.zoom = zoom; },
     setScroll(scrollX, scrollY) { Object.assign(this, { scrollX, scrollY }); },
   };
@@ -228,12 +259,25 @@ for (const canvasHeight of [652, 576, 844]) {
   const viewY = camera.scrollY + camera.height / 2 - camera.height / (2 * camera.zoom);
   assert(Math.abs(viewX - expected.scrollX) < 1e-9 && Math.abs(viewY - expected.scrollY) < 1e-9, `390x${canvasHeight}: the rendered viewport must follow the controller's world coordinates`);
   assert(scene.game.canvas.dataset.phaserCameraMode !== 'fit-center', `390x${canvasHeight}: mobile diagnostics must identify the following camera`);
+  scene.syncCameraViewport({ ...snapshot, compactViewport: false });
+  assert(!camera.useBounds, 'Follow bounds must not clamp the centered overview after switching regions');
+  const originX = camera.scrollX + camera.width / 2 - camera.width / (2 * camera.zoom);
+  const originY = camera.scrollY + camera.height / 2 - camera.height / (2 * camera.zoom);
+  assert(Math.abs(originX - reportedCamera.scrollX) < 1e-9 && Math.abs(originY - reportedCamera.scrollY) < 1e-9,
+    `390x${canvasHeight}: Phaser and HUD overlays must agree on the overview origin including the letterbox`);
+  scene.syncCameraViewport(snapshot);
+  assert(camera.useBounds, 'Returning to a follow scene restores its bounds');
 }
 
 const motionScene = new sceneModule.WorldScene({});
 const movementIntents = [];
-const inputScene = new sceneModule.WorldScene({ emitInputIntent: (intent) => movementIntents.push(intent) });
-inputScene.snapshot = { inputEnabled: true };
+const inputState = { inputEnabled: true };
+const inputScene = new sceneModule.WorldScene({
+  getSnapshot: () => inputState,
+  emitInputIntent: (intent) => movementIntents.push(intent),
+});
+// Texture loading may leave the last painted scene one commit behind the controls.
+inputScene.snapshot = { inputEnabled: false };
 inputScene.cameras = { main: {} };
 inputScene.time = { now: 1000 };
 inputScene.handleKeyDown({ code: 'ArrowRight', repeat: false, preventDefault() {} });
@@ -252,6 +296,21 @@ assert(movementIntents.length === 4 && movementIntents[3].direction === 'right',
 inputScene.handleKeyUp({ code: 'ArrowRight' });
 inputScene.update(2000, 0);
 assert(movementIntents.length === 5 && movementIntents[4].type === 'stop-moving', 'Final release must stop movement without a queued extra step');
+
+const dismissLetter = { code: 'KeyE', repeat: false, preventDefault() {} };
+const tapRight = { code: 'ArrowRight', repeat: false, preventDefault() {} };
+const releaseRight = { code: 'ArrowRight' };
+inputState.inputEnabled = false;
+inputScene.handleKeyDown(dismissLetter);
+inputState.inputEnabled = true;
+inputScene.handleKeyDown(tapRight);
+inputScene.handleKeyDown(dismissLetter);
+inputScene.handleKeyDown(tapRight);
+inputScene.handleKeyUp(releaseRight);
+inputScene.handleKeyUp(releaseRight);
+assert(movementIntents.length === 7 && movementIntents[5].type === 'move' && movementIntents[5].direction === 'right'
+    && movementIntents[6].type === 'stop-moving',
+  'Replaying the keyboard queue after closing the letter must move one tile and keep the letter closed');
 
 motionScene.cameras = { main: { worldView: { x: 500, y: 0, width: 390, height: 704 } } };
 function makeMotionImage() {
@@ -495,7 +554,7 @@ assert(component.includes('handleGameInputIntent'), 'Keyboard and touch controls
 assert(component.includes("if (intent.type === 'move') movePlayerRef.current(intent.direction)"), 'Phaser movement must reuse the existing React movement and collision path');
 assert(component.includes('resolveMovementKeyRelease'), 'DOM movement must immediately reuse an older held direction when the active key is released.');
 assert(villageScene.includes('resolveMovementKeyRelease'), 'Phaser movement must immediately reuse an older held direction when the active key is released.');
-assert(component.includes('<TouchControls disabled={!gameplayInputEnabled || (usePhaserOutdoor && !phaserReady)}'), 'The held D-pad must respect both the shared input gate and renderer readiness');
+assert(/<TouchControls\b[^>]*\bdisabled=\{!gameplayInputEnabled \|\| \(usePhaserOutdoor && !phaserReady\)\}/.test(component), 'The held D-pad must respect both the shared input gate and renderer readiness');
 assert(component.includes("onMove={direction => handleGameInputIntent({ type: 'move', direction })}"), 'Held mobile movement must use the same input bridge as the keyboard');
 assert(component.includes("onStop={() => handleGameInputIntent({ type: 'stop-moving' })}"), 'Releasing the mobile D-pad must stop walking through the shared input bridge');
 assert(touchControls.includes('window.setInterval(() => callbacks.current.onMove(direction), MOVE_INTERVAL_MS)'), 'Holding a direction must repeat at the existing movement cadence');

@@ -16,6 +16,8 @@ function game(file){file=resolve(file);if(modules.has(file))return modules.get(f
 }
 const world=game('src/game/openWorld.ts'),layout=game('src/game/villageLayout.ts'),life=game('src/game/villageLife.ts'),rooms=game('src/game/interiorWorld.ts'),expansion=game('src/game/villageExpansion.ts');
 const plannedRoads=createWalkable(expansion.EXPANDED_VILLAGE_PLAN);
+const expandedBounds=world.getRegionWorldSize('farm-village');
+const projectedBounds=game('src/game/isometricVillage.ts').getVillageProjectionSize(expandedBounds.width*32,expandedBounds.height*32);
 const directions={up:[0,-1,'ArrowUp'],down:[0,1,'ArrowDown'],left:[-1,0,'ArrowLeft'],right:[1,0,'ArrowRight']};
 const read=page=>page.locator('[data-ui-pass="mossbell-farm-game"]').evaluate(el=>({...el.dataset}));
 async function assertQuiet(page,context){
@@ -51,7 +53,7 @@ function route(state,x,y,avoided,roadsOnly){const queue=[{x:Number(state.playerX
 }
 async function sampleCamera(page,report){if(!(await page.locator('[data-phaser-host]').count()))return;
   const sample=await page.locator('[data-phaser-host]').evaluate(host=>{const key=Object.keys(host).find(k=>k.startsWith('__reactFiber$'));for(let f=host[key];f;f=f.return)for(let h=f.memoizedState;h;h=h.next){const g=h.memoizedState?.current;if(!g?.scene?.getScene)continue;const s=g.scene.getScene('WorldScene'),p=s.children.getByName('player');return {x:p.x,y:p.y,w:p.displayWidth,h:p.displayHeight,depth:p.depth,texture:p.texture.key,cameraX:Number(g.canvas.dataset.phaserCameraTargetX),cameraY:Number(g.canvas.dataset.phaserCameraTargetY),width:s.snapshot.worldWidth,height:s.snapshot.worldHeight,zoom:g.scene.getScene('WorldScene').cameras.main.zoom};}});
-  assert(sample);assert.equal(sample.width,2048);assert.equal(sample.height,1408);
+  assert(sample);assert.equal(sample.width,projectedBounds.width);assert.equal(sample.height,projectedBounds.height);
   assert(Math.abs(sample.cameraX-(sample.x+sample.w/2))<.05);assert(Math.abs(sample.cameraY-(sample.y+sample.h-2))<.05);
   report.samples.push(sample);
 }
@@ -81,14 +83,14 @@ try{
    if(visualOnly){
      await walk(page,mobile,10,13,report);await walk(page,mobile,33,13,report);await walk(page,mobile,34,19,report);await move(page,mobile,'up',report);await shot(page,`${name}-bell`);
      await walk(page,mobile,39,26,report);await press(page,mobile,'.gear-button');await page.getByRole('button',{name:'MAP',exact:true})[mobile?'tap':'click']();
-     assert.equal(await page.locator('.mini-map-terrain > i').count(),2816);
-     const mapInfo=await page.locator('.mini-map-terrain').evaluate(el=>({columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,rows:getComputedStyle(el).gridTemplateRows.split(' ').length}));
-     assert.deepEqual(mapInfo,{columns:64,rows:44});
-     const currentFog=await page.locator('.mini-map-fog > i').evaluateAll(nodes=>nodes.some(n=>n.style.gridColumnStart==='40'&&n.style.gridRowStart==='27'));
-     assert.equal(currentFog,false,'The explored cell beyond the old map bounds must be visible');await shot(page,`${name}-map`);await press(page,mobile,'.settings-close');
+     const mapInfo=await page.locator('.local-map-artwork').evaluate(el=>({width:Number(el.dataset.worldWidth),height:Number(el.dataset.worldHeight)}));
+     assert.deepEqual(mapInfo,{width:64*32,height:44*32});
+     const position=await page.locator('.mini-map .map-player').evaluate(el=>[parseFloat(el.style.left),parseFloat(el.style.top)]);
+     assert(Math.abs(position[0]-39.5/64*100)<.001 && Math.abs(position[1]-26.5/44*100)<.001, 'The player marker must align beyond the original map bounds');
+     assert(await page.locator('[data-map-sprite="entity-market"]').isVisible());await shot(page,`${name}-map`);await press(page,mobile,'.settings-close');
      await page.goto('http://127.0.0.1:4194/',{waitUntil:'networkidle'});await page.waitForURL('**/?village=expanded');
      await page.getByRole('button',{name:'CONTINUE',exact:true})[mobile?'tap':'click']();await page.locator('[data-phaser-status="ready"]').waitFor();assert.equal((await read(page)).playerX,'39');assert.equal((await read(page)).playerY,'26');assert.equal((await read(page)).mapGrid,'64x44');
-     report.checkpoints.push('street-walk','expanded-minimap-fog','bare-origin-save-protection');
+     report.checkpoints.push('street-walk','expanded-local-map','bare-origin-save-protection');
    }else{
    await walk(page,mobile,9,11,report);await move(page,mobile,'left',report);assert.equal((await read(page)).nearbyObject,'mailbox');await action(page,mobile,report);assert.equal((await read(page)).questStage,'visit-seed-shop');await dismiss(page,mobile,report);report.checkpoints.push('mailbox');
    await walk(page,mobile,10,10,report);await move(page,mobile,'up',report);assert.equal((await read(page)).playerY,'10','House wall blocks input');await enter(page,mobile,'farmhouse',report);await leave(page,mobile,report);report.checkpoints.push('farmhouse-entry-return');
@@ -114,11 +116,14 @@ try{
    // The plot is off the road network. Walk across its grass verge before
    // resuming the road-only demonstration route to the barn.
    await walk(page,mobile,19,27,report,false);
-   await walk(page,mobile,10,31,report);await move(page,mobile,'up',report);await enter(page,mobile,'barn',report);assert.equal((await read(page)).questStage,'return-to-board');await leave(page,mobile,report);
-   await walk(page,mobile,39,26,report);await move(page,mobile,'up',report);assert.equal((await read(page)).nearbyObject,'board');await action(page,mobile,report);assert.equal((await read(page)).questStage,'complete');await dismiss(page,mobile,report);await shot(page,`${name}-quest-complete`);report.checkpoints.push('first-quest-complete');
-   await page.reload({waitUntil:'networkidle'});await page.getByRole('button',{name:'CONTINUE',exact:true})[mobile?'tap':'click']();await page.locator('[data-phaser-status="ready"]').waitFor();assert.equal((await read(page)).questStage,'complete');assert.equal((await read(page)).playerX,'39');report.checkpoints.push('expanded-save-restored');
+   await walk(page,mobile,10,31,report);await move(page,mobile,'up',report);await enter(page,mobile,'barn',report);assert.equal((await read(page)).questStage,'deliver-market');await leave(page,mobile,report);
+   const [marketX,marketY]=expansion.EXPANDED_VILLAGE_PLAN.buildings.find(building=>building.id==='market').door;
+   await walk(page,mobile,marketX,marketY,report);await move(page,mobile,'up',report);assert.equal((await read(page)).nearbyObject,'market');
+   assert.equal((await read(page)).marketStock,'0');await action(page,mobile,report);assert.equal((await read(page)).questStage,'complete');assert.equal((await read(page)).marketStock,'3');
+   await dismiss(page,mobile,report);await shot(page,`${name}-quest-complete`);report.checkpoints.push('first-quest-complete');
+   await page.reload({waitUntil:'networkidle'});await page.getByRole('button',{name:'CONTINUE',exact:true})[mobile?'tap':'click']();await page.locator('[data-phaser-status="ready"]').waitFor();assert.equal((await read(page)).questStage,'complete');assert.equal((await read(page)).marketStock,'3');assert.equal(Number((await read(page)).playerX),marketX);report.checkpoints.push('expanded-save-restored');
    }
-   if(mobile){await page.setViewportSize({width:390,height:844});await page.waitForTimeout(170);await page.setViewportSize(viewport);await page.waitForTimeout(220);assert.equal((await read(page)).playerX,'39');report.checkpoints.push('rotation');}
+   if(mobile){const beforeRotate=await read(page);await page.setViewportSize({width:390,height:844});await page.waitForTimeout(170);await page.setViewportSize(viewport);await page.waitForTimeout(220);assert.equal((await read(page)).playerX,beforeRotate.playerX);report.checkpoints.push('rotation');}
    await original.reload({waitUntil:'networkidle'});await original.getByRole('button',{name:'CONTINUE',exact:true}).click();await original.locator('[data-phaser-status="ready"]').waitFor();const originalAfter=await read(original);
    for(const key of ['playerX','playerY','questStage','harvestCount'])assert.equal(originalAfter[key],originalBefore[key],`Original origin state changed: ${key}`);assert.equal(originalAfter.mapGrid,'32x22');report.checkpoints.push('original-origin-preserved');
    if(!visualOnly){

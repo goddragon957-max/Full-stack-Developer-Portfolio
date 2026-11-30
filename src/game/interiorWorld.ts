@@ -17,6 +17,7 @@ export type InteriorActor = {
   h: number;
   range: number;
   spriteKind: 'lumi' | 'hana' | 'jun' | 'chicken' | 'cow';
+  animalPose?: 'idle';
   facing: 'up' | 'down' | 'left' | 'right';
 };
 
@@ -174,6 +175,8 @@ export const INTERIOR_INFO: Record<InteriorId, InteriorInfo> = {
   },
 };
 
+type TileRect = Pick<InteriorInteraction, 'x' | 'y' | 'w' | 'h'>;
+
 const COMMON_BLOCKED_RECTS = [
   { x: 0, y: 0, w: 24, h: 2 },
   { x: 0, y: 2, w: 2, h: 14 },
@@ -181,6 +184,26 @@ const COMMON_BLOCKED_RECTS = [
   { x: 0, y: 15, w: 10, h: 1 },
   { x: 14, y: 15, w: 8, h: 1 },
 ];
+
+// Exposed floor inside the interaction rectangles on the painted 24 × 16 room maps.
+const PAINTED_FLOOR: Partial<Record<InteriorInteractionId, TileRect[]>> = {
+  shopSeedShelf: [{ x: 3, y: 6, w: 7, h: 1 }],
+  shopSackShelf: [{ x: 4, y: 12, w: 2, h: 1 }],
+  farmhouseChest: [{ x: 2, y: 11, w: 4, h: 1 }],
+  farmhouseHearth: [{ x: 13, y: 5, w: 4, h: 2 }],
+  farmhouseKitchen: [{ x: 18, y: 6, w: 4, h: 1 }],
+  barnStalls: [{ x: 5, y: 6, w: 14, h: 1 }],
+  barnFeedBin: [{ x: 20, y: 5, w: 2, h: 1 }],
+  barnProductShelf: [{ x: 3, y: 10, w: 3, h: 2 }, { x: 5, y: 12, w: 1, h: 1 }],
+  hanaStove: [{ x: 18, y: 10, w: 2, h: 1 }],
+  junHearth: [{ x: 14, y: 5, w: 1, h: 1 }, { x: 14, y: 6, w: 5, h: 1 }],
+  junRanchShelf: [{ x: 19, y: 8, w: 1, h: 3 }, { x: 20, y: 12, w: 1, h: 1 }],
+  junTable: [{ x: 14, y: 9, w: 5, h: 1 }, { x: 14, y: 10, w: 1, h: 1 }, { x: 18, y: 10, w: 1, h: 1 }],
+};
+
+function containsTile(rect: TileRect, x: number, y: number) {
+  return x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h;
+}
 
 const DEFAULT_OUTDOOR: InteriorSave['lastOutdoor'] = {
   region: 'farm-village',
@@ -190,7 +213,7 @@ const DEFAULT_OUTDOOR: InteriorSave['lastOutdoor'] = {
 const SHOP_KEEPER: InteriorActor = {
   id: 'shopKeeper', kind: 'npc', name: '루미', label: 'SHOPKEEPER',
   prompt: '루미가 씨앗 진열대를 정리하고 있다.',
-  dialogue: ['어서 와요. 왼쪽 씨앗 진열대에서 E를 누르면 GOLD로 씨앗과 도구를 살 수 있어요.', '첫 의뢰에는 감자, 딸기, 당근 중 세 개를 수확해 주세요. 씨앗을 심은 뒤 물뿌리개로 물을 주면 자랍니다.'],
+  dialogue: ['어서 와요. 왼쪽 진열대에서 씨앗과 도구를 살 수 있어요.', '장터에는 어떤 작물이든 세 개면 돼요. 씨앗을 심고 물을 준 뒤, 수확물을 가판대로 가져가세요.'],
   x: 15, y: 7, w: 1, h: 2, range: 2.2, spriteKind: 'lumi', facing: 'down',
 };
 
@@ -208,18 +231,38 @@ const JUN_HOME: InteriorActor = {
   x: 11, y: 8, w: 1, h: 2, range: 2.2, spriteKind: 'jun', facing: 'down',
 };
 
+const JUN_AT_TROUGH: InteriorActor = {
+  ...JUN_HOME, x: 17, y: 7, facing: 'right',
+  prompt: '준이 여물통 옆에서 송아지를 기다리고 있다.',
+};
+
+const NOEUL: InteriorActor = {
+  id: 'indoorCow2', kind: 'animal', name: '노을', label: 'SLEEPING', prompt: '소가 깨끗한 우리에서 쉬고 있다.',
+  dialogue: ['내일 아침이면 다시 목장으로 나갈 준비를 마칠 것이다.'],
+  x: 18, y: 9, w: 2, h: 2, range: 2, spriteKind: 'cow', facing: 'right',
+};
+const NOEUL_AT_TROUGH: InteriorActor = {
+  ...NOEUL, y: 7, animalPose: 'idle', label: '송아지',
+  prompt: '노을이가 여물통에 턱을 괴고 있다.',
+  dialogue: ['노을이가 천천히 여물을 씹는다. 준의 빈 바가지는 그 옆에 놓여 있다.'],
+};
+
 const BARN_ANIMALS: InteriorActor[] = [
   { id: 'indoorChicken1', kind: 'animal', name: '병아리콩', label: 'SLEEPING', prompt: '닭이 짚 위에서 잠들어 있다.', dialogue: ['작은 날갯죽지가 숨결에 맞춰 천천히 움직인다.'], x: 7, y: 8, w: 1, h: 1, range: 1.8, spriteKind: 'chicken', facing: 'down' },
   { id: 'indoorChicken2', kind: 'animal', name: '보리', label: 'SLEEPING', prompt: '닭이 짚 위에서 잠들어 있다.', dialogue: ['오늘도 배불리 먹은 듯 편안한 표정이다.'], x: 9, y: 9, w: 1, h: 1, range: 1.8, spriteKind: 'chicken', facing: 'left' },
   { id: 'indoorChicken3', kind: 'animal', name: '메밀', label: 'SLEEPING', prompt: '닭이 짚 위에서 잠들어 있다.', dialogue: ['꼬리깃이 살짝 흔들리다 이내 고요해진다.'], x: 11, y: 8, w: 1, h: 1, range: 1.8, spriteKind: 'chicken', facing: 'right' },
   { id: 'indoorCow1', kind: 'animal', name: '구름', label: 'SLEEPING', prompt: '소가 깨끗한 우리에서 쉬고 있다.', dialogue: ['따뜻한 숨이 짚 냄새와 섞여 포근하게 번진다.'], x: 15, y: 8, w: 2, h: 2, range: 2, spriteKind: 'cow', facing: 'left' },
-  { id: 'indoorCow2', kind: 'animal', name: '노을', label: 'SLEEPING', prompt: '소가 깨끗한 우리에서 쉬고 있다.', dialogue: ['내일 아침이면 다시 목장으로 나갈 준비를 마칠 것이다.'], x: 18, y: 9, w: 2, h: 2, range: 2, spriteKind: 'cow', facing: 'right' },
+  NOEUL,
 ];
 
-export function getInteriorActors(interiorId: InteriorId, phase: InteriorDayPhase): InteriorActor[] {
+export function getInteriorActors(interiorId: InteriorId, phase: InteriorDayPhase, meetingJun = false): InteriorActor[] {
   if (interiorId === 'shop' && phase !== 'night') return [SHOP_KEEPER];
   if (interiorId === 'hana-cottage' && (phase === 'dawn' || phase === 'night')) return [HANA_HOME];
-  if (interiorId === 'jun-cottage' && (phase === 'dawn' || phase === 'night')) return [JUN_HOME];
+  if (interiorId === 'jun-cottage' && (meetingJun || phase === 'dawn' || phase === 'night')) return [JUN_HOME];
+  if (interiorId === 'barn' && meetingJun) {
+    const animals = phase === 'night' ? BARN_ANIMALS.map((animal) => animal.id === NOEUL.id ? NOEUL_AT_TROUGH : animal) : [NOEUL_AT_TROUGH];
+    return [JUN_AT_TROUGH, ...animals];
+  }
   if (interiorId === 'barn' && phase === 'night') return BARN_ANIMALS;
   return [];
 }
@@ -228,11 +271,12 @@ export function getInteriorIdForBuilding(buildingId: string) {
   return BUILDING_INTERIORS[buildingId] ?? null;
 }
 
-export function isInteriorBlocked(interiorId: InteriorId, x: number, y: number) {
-  if (COMMON_BLOCKED_RECTS.some((rect) => x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h)) return true;
-  return INTERIOR_INFO[interiorId].interactions.some((interaction) => interaction.solid
-    && x >= interaction.x && x < interaction.x + interaction.w
-    && y >= interaction.y && y < interaction.y + interaction.h);
+export function isInteriorBlocked(interiorId: InteriorId, x: number, y: number, illustratedFurniture = true) {
+  if (COMMON_BLOCKED_RECTS.some((rect) => containsTile(rect, x, y))) return true;
+  return INTERIOR_INFO[interiorId].interactions.some((item) => {
+    if (!item.solid || !containsTile(item, x, y)) return false;
+    return !(illustratedFurniture && PAINTED_FLOOR[item.id]?.some((floor) => containsTile(floor, x, y)));
+  });
 }
 
 export function normalizeInteriorSave(value: unknown): InteriorSave {

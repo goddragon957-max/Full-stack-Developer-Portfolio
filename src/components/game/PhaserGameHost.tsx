@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type Phaser from 'phaser';
 import {
   PhaserBridge,
@@ -119,7 +119,7 @@ export function PhaserGameHost({ snapshot, onInputIntent, onReady, onError, onCa
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     bridgeRef.current?.publishSnapshot(snapshot);
   }, [snapshot]);
 

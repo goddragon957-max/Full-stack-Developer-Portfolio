@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
+import { build } from 'vite';
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -62,5 +63,56 @@ assert(!('frontend' in migrated.inventory) && !('backend' in migrated.inventory)
 const initial = farm.createInitialFarmState();
 assert(initial.selectedSeed === 'potato', 'New games must begin with potato selected');
 assert(Object.keys(initial.inventory).length === 6, 'New games must keep exactly six crops');
+
+// Bundle the actual migration with the same terrain and occupancy APIs used in play.
+const recoveryBuild = await build({ configFile: false, logLevel: 'silent', build: {
+  write: false, minify: false, lib: { entry: 'src/game/villagePlacementRecovery.ts', formats: ['es'] },
+} });
+const recoveryUrl = 'data:text/javascript;base64,' + Buffer.from(recoveryBuild[0].output[0].code).toString('base64');
+const { recoverVillagePlacements } = await import(recoveryUrl);
+const forestCrop = { id: 'field-10-19', x: 10, y: 19, stage: 'watered', crop: 'carrot', wateredAt: 84721 };
+const boardBed = { ...forestCrop, id: 'field-27-5', x: 27, y: 5 };
+const neighbor = { ...forestCrop, id: 'field-10-18', x: 10, y: 18 };
+const legacyFarm = { ...initial, plots: [...initial.plots, forestCrop, boardBed, neighbor] };
+const fixedRail = { id: 'ranch-fence-27-4', x: 27, y: 4, kind: 'fence' };
+const legacyLife = { fencePieces: [{ id: 'ranch-fence-26-5', x: 26, y: 5, kind: 'gate' }, fixedRail] };
+const restored = recoverVillagePlacements(legacyFarm, legacyLife);
+const [movedCrop, movedBoardBed, unmoved] = restored.farm.plots.slice(-3);
+const [gate, rail] = restored.life.fencePieces;
+for (const bed of [movedCrop, movedBoardBed]) {
+  assert(bed.stage === 'watered' && bed.wateredAt === 84721 && bed.crop === 'carrot', 'Growing crops keep their clocks');
+  assert(bed.id === `field-${bed.x}-${bed.y}`, 'Moved crop IDs follow their saved coordinates');
+}
+assert(movedCrop.y !== 19 && movedBoardBed.id !== boardBed.id && gate.id !== 'ranch-fence-26-5'
+  && gate.kind === 'gate' && gate.id === `ranch-fence-${gate.x}-${gate.y}`, 'Covered crop and gate cells must be salvaged');
+const slots = [...restored.farm.plots, ...restored.life.fencePieces].map(p => `${p.x},${p.y}`);
+assert(new Set(slots).size === legacyFarm.plots.length + legacyLife.fencePieces.length, 'Salvaged placements cannot collide with other saves');
+assert(unmoved === neighbor && rail === fixedRail, 'Other player placements stay exactly where they were');
+const unchanged = recoverVillagePlacements(restored.farm, restored.life);
+assert(unchanged.farm === restored.farm && unchanged.life === restored.life, 'Repeat loads leave valid saved states untouched');
+const normalizedAgain = farm.normalizeFarmState(JSON.parse(JSON.stringify(restored.farm)));
+assert(normalizedAgain.plots.some(plot => plot.id === movedCrop.id && plot.wateredAt === 84721), 'Relocated crop persists through normal farm save loading');
+
+const packed = [];
+for (let y = 1; y <= 20; y++) {
+  for (let x = 1; x <= 30; x++) {
+    if ((x === 2 && y === 18) || (y === 19 && x >= 3 && x <= 16) || (x >= 26 && x <= 27 && y >= 5 && y <= 6)) continue;
+    packed.push({ ...neighbor, id: `field-${x}-${y}`, x, y });
+  }
+}
+const fullLife = { fencePieces: [] };
+const fullFarm = { ...initial, plots: [...packed, forestCrop] };
+assert(recoverVillagePlacements(fullFarm, fullLife).farm.plots.at(-1) === forestCrop, 'A full map must never discard a growing crop');
+const freedShoulder = { ...fullFarm, plots: fullFarm.plots.filter(p => p.id !== 'field-20-9') };
+assert(recoverVillagePlacements(freedShoulder, fullLife).farm.plots.at(-1).id === 'field-20-9',
+  'A later load can rescue the overflow crop onto a newly opened grassy shoulder');
+globalThis.window = { location: { hostname: 'localhost', port: '4194', search: '?village=expanded' } };
+try {
+  const expandedRecovery = await import(recoveryUrl + '#expanded');
+  const expanded = expandedRecovery.recoverVillagePlacements(legacyFarm, legacyLife);
+  assert(expanded.farm === legacyFarm && expanded.life === legacyLife, 'Expanded-village saves use their own layout');
+} finally {
+  delete globalThis.window;
+}
 
 console.log('farm migration test passed: legacy crops, plots, quantities, quality, and progress convert to pure-game IDs');

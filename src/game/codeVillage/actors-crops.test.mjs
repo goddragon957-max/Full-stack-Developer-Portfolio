@@ -20,11 +20,33 @@ async function load(name) {
 const { P } = await import(artUrl);
 const { createActorArt, createAnimalArt } = await load('actors');
 const { createCropArt, createEffectArt } = await load('crops');
+const { getVillageSoilAsset, createVillageSoilArt } = await load('soil');
 const palette = new Set(Object.values(P));
 const directions = ['up', 'down', 'left', 'right'];
 const residents = ['player', 'hana', 'lumi', 'jun', 'sera', 'doyun'];
 const stages = ['planted', 'watered', 'growing-1', 'growing-2', 'ready'];
 const crops = ['potato', 'strawberry', 'carrot', 'tomato', 'corn', 'pumpkin'];
+
+test('farm beds join at active neighbors and taper into grass only on their outer banks', () => {
+  const west = { x: 22, y: 11, stage: 'untilled' };
+  const east = { x: 23, y: 11, stage: 'watered' };
+  const south = { x: 22, y: 12, stage: 'ready' };
+  const plots = [west, east, south];
+  assert.equal(getVillageSoilAsset(plots, west), 'code-village:soil:untilled:6:22:11');
+  assert.equal(getVillageSoilAsset(plots, east), 'code-village:soil:watered:8:23:11');
+  assert.equal(getVillageSoilAsset(plots, south), 'code-village:soil:tilled:1:22:12');
+
+  const joined = createVillageSoilArt('untilled', 6, 22, 11);
+  const alpha = (x, y) => joined.rects.find(rect => rect[0] === x && rect[1] === y)?.[5] ?? 0;
+  for (let i = 5; i <= 10; i++) {
+    assert.equal(alpha(15, i), 1);
+    assert.equal(alpha(i, 15), 1);
+    assert(alpha(0, i) < 1 && alpha(i, 0) < 1);
+  }
+  const worked = createVillageSoilArt('tilled', 6, 22, 11);
+  assert.notDeepEqual(raster(joined), raster(worked), 'Hoeing opens visible furrows');
+  assert.notDeepEqual(raster(worked), raster(createVillageSoilArt('watered', 6, 22, 11)), 'Watering darkens the ground');
+});
 
 function raster(art) {
   const pixels = Array(art.width * art.height).fill(null);

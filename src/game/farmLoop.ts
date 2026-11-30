@@ -26,6 +26,7 @@ export type FarmState = {
   selectedSeed: CropType;
   inventory: FarmInventory;
   qualityInventory: FarmQualityInventory;
+  marketDelivery: CropType[];
   wateringStreak: number;
   firstHarvested: boolean;
 };
@@ -212,6 +213,7 @@ export function createInitialFarmState(): FarmState {
     selectedSeed: 'potato',
     inventory,
     qualityInventory,
+    marketDelivery: [],
     wateringStreak: 0,
     firstHarvested: false,
   };
@@ -307,6 +309,8 @@ export function normalizeFarmState(value: unknown): FarmState {
     selectedSeed: migrateLegacyCropId(candidate.selectedSeed) ?? initial.selectedSeed,
     inventory,
     qualityInventory: normalizeQualityInventory(candidate.qualityInventory, inventory),
+    marketDelivery: Array.isArray(candidate.marketDelivery) && candidate.marketDelivery.length === 3
+      && candidate.marketDelivery.every(crop => cropSet.has(crop)) ? [...candidate.marketDelivery] : [],
     wateringStreak: Math.max(0, Math.min(99, Math.floor(Number(candidate.wateringStreak) || 0))),
     firstHarvested: Boolean(candidate.firstHarvested),
   };
@@ -377,6 +381,30 @@ export function takeOneHarvestForFestival(state: FarmState): HarvestSubmissionRe
   };
 }
 
+/** Commit the first market display and its inventory debit in one farm snapshot. */
+export function deliverMarketCrops(
+  state: FarmState,
+  reserved: Partial<Record<`crop:${CropType}:${CropQuality}`, number>> = {},
+): FarmState | null {
+  if (state.marketDelivery.length > 0) return null;
+  const inventory = { ...state.inventory };
+  const qualityInventory = { ...state.qualityInventory };
+  const marketDelivery: CropType[] = [];
+  // Use lower grades first and leave the shipping box's reserved produce alone.
+  for (const quality of CROP_QUALITIES) {
+    for (const crop of FARM_CROPS) {
+      const available = qualityInventory[crop][quality] - (reserved[`crop:${crop}:${quality}`] ?? 0);
+      const count = Math.min(3 - marketDelivery.length, inventory[crop], available);
+      if (count <= 0) continue;
+      inventory[crop] -= count;
+      qualityInventory[crop] = { ...qualityInventory[crop], [quality]: qualityInventory[crop][quality] - count };
+      for (let item = 0; item < count; item++) marketDelivery.push(crop);
+      if (marketDelivery.length === 3) return { ...state, inventory, qualityInventory, marketDelivery };
+    }
+  }
+  return null;
+}
+
 export function loadFarmState(): FarmState {
   if (typeof window === 'undefined') return createInitialFarmState();
   try {
@@ -397,7 +425,12 @@ export function persistFarmState(state: FarmState): void {
   }
 }
 
-export function clearFarmState(): FarmState {
+export function clearFarmState(marketDelivery: CropType[] = []): FarmState {
+  if (marketDelivery.length === 3) {
+    const reset = { ...createInitialFarmState(), marketDelivery };
+    persistFarmState(reset);
+    return reset;
+  }
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.removeItem(FARM_STORAGE_KEY);
@@ -428,8 +461,12 @@ export function getFarmBuildTarget(
   const x = Math.round(player.x + deltaX);
   const y = Math.round(player.y + deltaY);
   if (!isFarmCoordinateWithinWorld(x, y) || !canBuildAt(x, y)) return null;
-  if (plots.some((plot) => plot.x === x && plot.y === y)) return null;
+  if (plots.some((plot) => (plot.x === x && plot.y === y) || (plot.stage === 'ready' && isUnderfoot(plot, player)))) return null;
   return { id: `field-${x}-${y}`, x, y };
+}
+
+function isUnderfoot(plot: FarmPlot, player: { x: number; y: number }): boolean {
+  return plot.x === Math.round(player.x) && plot.y === Math.round(player.y);
 }
 
 export function getFarmInteractionTarget(
@@ -440,8 +477,11 @@ export function getFarmInteractionTarget(
   const [deltaX, deltaY] = farmFacingDelta[player.facing];
   const targetX = Math.round(player.x + deltaX);
   const targetY = Math.round(player.y + deltaY);
-  return plots.find((plot) => plot.x === targetX && plot.y === targetY)
-    ?? getNearestFarmPlot(player, plots, maxDistance);
+  const facingPlot = plots.find((plot) => plot.x === targetX && plot.y === targetY);
+  if (facingPlot?.stage === 'ready') return facingPlot;
+  const underfoot = plots.find((plot) => isUnderfoot(plot, player));
+  if (underfoot?.stage === 'ready') return underfoot;
+  return facingPlot ?? underfoot ?? getNearestFarmPlot(player, plots, maxDistance);
 }
 
 export function getFarmGroundAsset(stage: FarmPlotStage): string {

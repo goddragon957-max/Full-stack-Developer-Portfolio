@@ -28,6 +28,14 @@ assert(cavern.MINE_CAVERN_ENTRY.region === 'mossbell-cavern', 'Mine Foothill cav
 assert(cavern.MINE_CAVERN_RETURN.region === 'mine-foothill', 'The cavern return route must land back in Mine Foothill');
 assert(!cavern.isMineCavernBlocked(cavern.MINE_CAVERN_ENTRY.position.x, cavern.MINE_CAVERN_ENTRY.position.y), 'The cavern arrival tile must be walkable');
 assert(!cavern.isMineCavernBlocked(cavern.MINE_CAVERN_RETURN_APPROACH.x, cavern.MINE_CAVERN_RETURN_APPROACH.y), 'The return approach tile must be walkable');
+const gate = cavern.MINE_FOOTHILL_CAVERN_TRIGGER;
+const gateCenter = { x: (gate.x + gate.w / 2) * 16, y: (gate.y + gate.h / 2) * 16 };
+assert(gateCenter.x >= 255 && gateCenter.x <= 283 && gateCenter.y >= 48 && gateCenter.y <= 73,
+  'The surface map and interaction must point inside the timber doorway shared by the four season paintings');
+const arrival = cavern.MINE_CAVERN_RETURN.position;
+const doorDistance = Math.hypot(Math.max(0, gate.x - arrival.x, arrival.x - (gate.x + gate.w - 1)),
+  Math.max(0, gate.y - arrival.y, arrival.y - (gate.y + gate.h - 1)));
+assert(doorDistance > 0 && doorDistance <= gate.range, 'Return from the lift onto the dirt outside the door, in range to re-enter');
 for (const rect of cavern.MINE_CAVERN_COLLISION_RECTS) {
   assert(cavern.isMineCavernBlocked(rect.x, rect.y), `Cavern obstacle ${rect.x},${rect.y} must block movement`);
 }
@@ -53,9 +61,10 @@ assert(component.includes("id: 'cavernReturnLift'"), 'Mossbell Cavern needs an i
 assert(component.includes('MINE_CAVERN_ENTRY.region'), 'Cave entry must use the persisted special-region route');
 assert(component.includes('MINE_CAVERN_RETURN.region'), 'Cave return must use the persisted special-region route');
 assert(component.includes('const interactWithSpecialRegionGate = useCallback'), 'Special-region gates need an explicit interaction path');
+const gateAction = component.indexOf('&& interactWithSpecialRegionGate()) return;');
+const forageAction = component.indexOf('&& interactWithNearbyForage()) return;');
 assert(
-  component.indexOf("if (scene === 'outside' && interactWithSpecialRegionGate()) return;")
-    < component.indexOf("if (scene === 'outside' && interactWithNearbyForage()) return;"),
+  gateAction >= 0 && forageAction > gateAction,
   'Special-region gates must take priority over nearby forage so an entry cannot be intercepted by ore',
 );
 

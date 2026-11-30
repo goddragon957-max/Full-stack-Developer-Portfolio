@@ -90,6 +90,7 @@ const PRODUCT_SHIPPING_PRICES: Record<RanchProduct, number> = {
 };
 
 const FORAGE_SHIPPING_PRICES: Record<ForageItemId, number> = {
+  wood: 12,
   mushroom: 28,
   herb: 24,
   'wild-berry': 32,

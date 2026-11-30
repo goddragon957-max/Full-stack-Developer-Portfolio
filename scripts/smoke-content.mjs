@@ -54,7 +54,7 @@ const required = [
   'const OPEN_DIALOGUE_HEIGHT = 96;',
   'data-dialogue-height-mode="overlay-dynamic"',
   'data-mobile-fit-mode="camera-fullscreen-safe-area"',
-  'data-camera-mode="follow-player"',
+  "data-camera-mode={fullMapOverview ? 'fixed-overview' : 'follow-player'}",
   'data-map-grid={`${sceneWorldWidth}x${sceneWorldHeight}`}',
   'data-collision-mode="entity-and-water-bounds"',
   'data-depth-sorting="y-axis-feet"',
@@ -173,7 +173,7 @@ const required = [
   'data-foraging-loop="v1"',
   'data-foraging-storage="localStorage"',
   'data-foraging-storage-key',
-  'data-forage-node-count="15"',
+  'data-forage-node-count={FORAGE_NODES.length}',
   'data-forage-inventory-total',
   'data-forage-quest',
   'data-mine-quest',
@@ -272,8 +272,7 @@ const required = [
   'settings-window',
   'mini-map',
   'data-minimap="detailed-v1"',
-  'mini-map-terrain',
-  'mini-map-fog',
+  '<LocalMapArtwork world={phaserSnapshot}',
   'data-minimap-marker',
   'data-minimap-player-direction',
   'map-player',
@@ -293,12 +292,13 @@ const required = [
   'WASD',
   'visit-seed-shop',
   'harvest-village-crops',
-  'inspect-barn',
-  'return-to-board',
+  'deliver-market',
+  'data-market-crops',
   'complete',
   'data-journal-count',
   'data-harvest-count',
-  'data-generated-assets="gpt-image-remaster-packs"',
+  'data-generated-assets=',
+  "'pixel-drawing'",
   'MossbellFarmGame',
   'game-sprites',
   'generated-sheets/farmhouse-interior-room.png',
@@ -661,6 +661,11 @@ if (wrongDisplayImageSizes.length) {
 const terrainTilesetSizes = [
   ['public/assets/pixellab/terrain/grass-path-flat/tileset.png', 64, 64],
   ['public/assets/pixellab/terrain/grass-soil-flat-v2/tileset.png', 64, 64],
+  ...['spring', 'summer', 'autumn', 'winter'].flatMap(season => [
+    [`public/assets/village-terrain/${season}-tiles.png`, 64, 144],
+    [`public/assets/village-terrain/${season}-paths.png`, 128, 128],
+  ]),
+  ['public/assets/village-terrain/transitions.png', 64, 64],
 ];
 
 const wrongTerrainTilesetSizes = terrainTilesetSizes
@@ -671,7 +676,7 @@ if (wrongTerrainTilesetSizes.length) {
   const details = wrongTerrainTilesetSizes
     .map(({ path, width, height, actual }) => `${path} expected ${width}x${height}, got ${actual.width}x${actual.height}`)
     .join('; ');
-  console.error(`PixelLab terrain tileset dimensions changed: ${details}`);
+  console.error(`Terrain tileset dimensions changed: ${details}`);
   process.exit(1);
 }
 

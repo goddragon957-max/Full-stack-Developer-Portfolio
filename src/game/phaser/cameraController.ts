@@ -38,25 +38,32 @@ function alignToPhysicalPixel(value: number, zoom: number) {
 }
 
 export function getFitCameraZoom(canvasWidth: number, canvasHeight: number, worldWidth: number, worldHeight: number) {
-  // Fit (contain) the whole region inside the canvas so nothing is cropped.
-  // The looser dimension is centered by Phaser's bounds clamp, producing a
-  // neutral letterbox instead of cutting off edge buildings.
-  return Math.max(
-    Math.min(
-      Math.max(1, canvasWidth) / Math.max(1, worldWidth),
-      Math.max(1, canvasHeight) / Math.max(1, worldHeight),
-    ),
-    0.01,
+  return Math.min(
+    Math.max(1, canvasWidth) / Math.max(1, worldWidth),
+    Math.max(1, canvasHeight) / Math.max(1, worldHeight),
   );
 }
 
 export function updateDeadZoneCamera(input: DeadZoneCameraInput): DeadZoneCameraResult {
-  const mode = input.compactViewport ? 'dead-zone-follow' : 'fit-center';
-  // Preserve the desktop overview. Mobile keeps 32px logical tiles readable
-  // and covers tall canvases without introducing empty space around the map.
-  const zoom = mode === 'dead-zone-follow'
-    ? Math.max(Number.isFinite(input.minimumZoom)?Math.max(1,input.minimumZoom!):1, input.canvasWidth / Math.max(1, input.worldWidth), input.canvasHeight / Math.max(1, input.worldHeight))
-    : getFitCameraZoom(input.canvasWidth, input.canvasHeight, input.worldWidth, input.worldHeight);
+  if (!input.compactViewport) {
+    const { canvasWidth, canvasHeight, worldWidth, worldHeight } = input;
+    const zoom = getFitCameraZoom(canvasWidth, canvasHeight, worldWidth, worldHeight);
+    return {
+      mode: 'fit-center', zoom,
+      // The HUD and the renderer both position objects from this world-space origin.
+      scrollX: (worldWidth - canvasWidth / zoom) / 2,
+      scrollY: (worldHeight - canvasHeight / zoom) / 2,
+      visibleWidth: worldWidth, visibleHeight: worldHeight,
+      deadZoneWidth: worldWidth, deadZoneHeight: worldHeight, moved: false,
+    };
+  }
+
+  const mode = 'dead-zone-follow';
+  const zoom = Math.max(
+    Number.isFinite(input.minimumZoom) ? Math.max(1, input.minimumZoom!) : 1,
+    input.canvasWidth / Math.max(1, input.worldWidth),
+    input.canvasHeight / Math.max(1, input.worldHeight),
+  );
   const visibleWidth = Math.min(input.worldWidth, input.canvasWidth / zoom);
   const visibleHeight = Math.min(input.worldHeight, input.canvasHeight / zoom);
   // Round the far bounds inward so pixel alignment cannot expose a blank edge.

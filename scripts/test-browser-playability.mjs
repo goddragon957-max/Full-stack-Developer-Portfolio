@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
+import { getPhaserScene } from './browser-phaser-scene.mjs';
 
 // Use an already installed Playwright runtime; no project dependency is added.
 const runtime = process.env.PLAYWRIGHT_MODULE_PATH;
@@ -19,8 +20,8 @@ const checkpoints = [];
 const sessions = [];
 const activity = { moves: 0, interactions: 0 };
 
-// Domain data is used only to plan safe walking routes. All gameplay changes
-// below go through real keyboard/touch input; no save or React state is injected.
+// Fresh-game runs use domain data to plan safe walking routes and progress through
+// keyboard/touch input. Legacy-save checks use a separate, disposable browser context.
 const modules = new Map();
 function gameModule(path) {
   const filename = resolve(path);
@@ -71,6 +72,34 @@ async function createPage(mobile = false, record = false) {
 
 const read = page => page.locator('[data-ui-pass="mossbell-farm-game"]').evaluate(element => ({ ...element.dataset }));
 const ready = page => page.locator('[data-phaser-host][data-phaser-status="ready"]').waitFor({ state: 'visible' });
+
+async function assertMarketDisplay(page, crops) {
+  const scene = await getPhaserScene(page);
+  try {
+    const result = await page.waitForFunction(([world, expected]) => {
+      const stall = world.children.getByName('entity-market');
+      const crate = world.children.getByName('market-crate');
+      const front = world.children.getByName('market-crate-front');
+      const display = world.children.getChildren()
+        .filter(sprite => sprite.name.startsWith('market-display-'))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      return stall?.texture?.key === 'mossbell:/assets/market/empty-stall.png'
+        && crate?.texture?.key === 'mossbell:/assets/market/produce-crate.png'
+        && front?.texture?.key === 'mossbell:/assets/market/produce-crate-front.png'
+        && display.length === expected.length
+        && display.every((sprite, i) => sprite.name === 'market-display-' + (i + 1)
+          && sprite.texture.key === (expected[i] === 'potato'
+            ? 'mossbell:/assets/market/crate-potato-' + (i + 1) + '.png'
+            : 'mossbell:/assets/art-remaster-v1/items/crops/' + expected[i] + '.png')
+          && sprite.visible && sprite.depth > crate.depth && sprite.depth < front.depth
+          && sprite.x >= crate.x && sprite.x < crate.x + crate.displayWidth
+          && sprite.y >= crate.y && sprite.y < crate.y + crate.displayHeight);
+    }, [scene, crops], { timeout: 3000 });
+    await result.dispose();
+  } finally {
+    await scene.dispose();
+  }
+}
 async function tap(page, selector) {
   const target = typeof selector === 'string' ? page.locator(selector) : selector;
   await target.scrollIntoViewIfNeeded();
@@ -84,6 +113,17 @@ async function move(page, mobile, direction) {
   if (mobile) await tap(page, `.touch-pad [data-direction="${direction}"]`);
   else await page.keyboard.press(directions[direction][2]);
   await page.waitForTimeout(MOVE_INTERVAL_MS + 30);
+}
+async function assertVillageCamera(page) {
+  const camera = await page.locator('[data-phaser-canvas]').evaluate(canvas => ({
+    width: canvas.width, height: canvas.height,
+    mode: canvas.dataset.phaserCameraMode, zoom: Number(canvas.dataset.phaserCameraZoom),
+    visibleWidth: Number(canvas.dataset.phaserCameraVisibleWidth), visibleHeight: Number(canvas.dataset.phaserCameraVisibleHeight),
+  }));
+  assert.equal(camera.mode, 'fit-center');
+  assert(Math.abs(camera.zoom - Math.min(camera.width / 1024, camera.height / 704)) < .001, JSON.stringify(camera));
+  assert(Math.abs(camera.visibleWidth - 1024) < .01 && Math.abs(camera.visibleHeight - 704) < .01, JSON.stringify(camera));
+  return camera;
 }
 async function assertTouchTargets(page, width, height) {
   const boxes = await page.locator('.touch-directions button, .touch-action, .mobile-tool-strip button, .mobile-inventory-toggle, .gear-button, .mobile-quest-guide').evaluateAll(elements => elements.filter(element => {
@@ -110,6 +150,28 @@ async function action(page, mobile) {
   else await page.keyboard.press('e');
   await page.waitForTimeout(80);
 }
+
+async function assertFirstDayInstruction(page, text, { tool, progress, waypoint } = {}) {
+  const instruction = page.locator('.game-objective-copy [data-quest-instruction]');
+  await instruction.waitFor({ state: 'visible' });
+  assert.match(await instruction.innerText(), text);
+  const card = await instruction.locator('xpath=ancestor::button').boundingBox();
+  assert(card && card.height <= 96, 'The quest card should leave the map visible, including after rotation');
+  const fits = await instruction.evaluate(node => {
+    const frame = node.closest('button').getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return Array.from(range.getClientRects()).every(rect => rect.width > 0 && rect.height > 0
+      && rect.x >= frame.x - 1 && rect.right <= frame.right + 1
+      && rect.y >= frame.y - 1 && rect.bottom <= frame.bottom + 1)
+      && node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1;
+  });
+  assert(fits, `First-day instruction is clipped: ${await instruction.innerText()}`);
+  if (progress) assert.match(await page.locator('.game-objective-copy small').innerText(), progress);
+  if (tool) assert(await page.locator(`[data-guide-tool="${tool}"]:visible`).count() > 0, `Missing visible suggested tool: ${tool}`);
+  if (waypoint) await page.locator(`[data-quest-waypoint="${waypoint}"]`).waitFor({ state: 'visible' });
+}
+
 async function dismissDialogue(page, mobile) {
   for (let pageIndex = 0; pageIndex < 12; pageIndex++) {
     if (Number((await read(page)).dialoguePageCount) === 0) return;
@@ -287,47 +349,105 @@ async function firstQuest(mobile) {
   try {
     if (mobile) await tap(page, '.intro-start:not(.is-continue)'); else await page.locator('.intro-start:not(.is-continue)').click();
     await ready(page);
-    await action(page, mobile);
+    assert.equal((await read(page)).worldProjection, 'orthographic', 'New games start in the top-down village');
+    await page.locator('canvas[data-phaser-projection="orthographic"]').waitFor({ state: 'visible' });
+    await assertVillageCamera(page);
+    assert.equal((await read(page)).marketStock, '0');
+    await assertFirstDayInstruction(page, /우편함.*여세요/, { waypoint: 'mailbox' });
+    await page.screenshot({ path: `${output}/${mode}-first-letter.png` });
+    if (mobile) await action(page, true);
+    else await page.locator('button[data-quest-waypoint="mailbox"]').click();
     assert.equal((await read(page)).questStage, 'visit-seed-shop');
+    await dismissDialogue(page, mobile);
+    await assertFirstDayInstruction(page, /보라색.*가게.*들어/, { waypoint: 'workshop' });
     await walk(page, mobile, 8, 7); await move(page, mobile, 'up'); await enterRoom(page, mobile, 'shop', `${mode}-shop-entry`);
     assert.equal((await read(page)).currentInterior, 'shop');
+    await dismissDialogue(page, mobile);
+    await assertFirstDayInstruction(page, /선반.*씨앗/, { waypoint: 'shopSeedShelf' });
+    await page.screenshot({ path: `${output}/${mode}-seed-shelf.png` });
     await walk(page, mobile, 7, 8); await action(page, mobile);
     const buy = '[data-shop-seed="potato"] .buy-button';
     if (mobile) await tap(page, buy); else await page.locator(buy).click();
     assert.equal(await page.locator('.inventory-gold').getAttribute('data-gold'), '340');
+    const receipt = page.getByRole('dialog', { name: 'Seed shop' }).getByRole('status');
+    assert(await receipt.isVisible(), 'The purchase receipt should be shown inside the open shop');
+    assert.match(await receipt.innerText(), /감자 씨앗 1개를 샀어요.*5개/);
     if (mobile) await tap(page, '.commerce-close'); else await page.locator('.commerce-close').click();
+    assert.equal((await read(page)).gameInputEnabled, 'true', 'Closing the seed shop must immediately return movement to the player');
+    await assertFirstDayInstruction(page, /문.*나가/, { waypoint: 'exitDoor' });
     await walk(page, mobile, 11, 14); await action(page, mobile); await ready(page);
-    assert.equal((await read(page)).playerX, '8', 'Shop exit must return to the actual entrance');
+    await page.locator('[data-ui-pass][data-current-scene="outside"][data-interior-transition="idle"]').waitFor();
+    const outsideShop = await read(page);
+    assert.equal(outsideShop.playerX, '8', 'Shop exit must return to the actual entrance');
+    assert.equal(outsideShop.dialogueOpen, 'false', 'Returning from the seed shop must not open an exit dialogue');
+    assert.equal(outsideShop.gameInputEnabled, 'true', 'The player should be able to walk straight to the field');
+    await assertFirstDayInstruction(page, /괭이/, { tool: 'hoe', progress: /수확\s*0\s*\/\s*3/, waypoint: 'cropPatch' });
     await checkpoint(page, `${mode}-seed-purchase`);
 
     await walk(page, mobile, 22, 10); await move(page, mobile, 'down');
     await tool(page, mobile, 'hoe'); await action(page, mobile);
     assert.equal((await read(page)).farmActionFeedback, 'till');
+    await dismissDialogue(page, mobile);
+    await assertFirstDayInstruction(page, /씨앗.*심으세요/, { tool: 'seeds' });
     await page.screenshot({ path: `${output}/${mode}-farm-till.png` });
     const growAndHarvest = async () => {
       await tool(page, mobile, 'seeds'); await action(page, mobile);
-      assert.equal((await read(page)).farmActionFeedback, 'plant');
+      const planted = await read(page);
+      assert.equal(planted.farmActionFeedback, 'plant');
+      assert.equal(planted.interactionFocus, 'farm');
+      await dismissDialogue(page, mobile);
+      if ((await read(page)).questStage === 'harvest-village-crops') {
+        await assertFirstDayInstruction(page, /물뿌리개.*물/, { tool: 'watering-can' });
+      }
       await page.screenshot({ path: `${output}/${mode}-farm-plant.png` });
       await tool(page, mobile, 'watering-can'); await action(page, mobile);
       assert.equal((await read(page)).farmActionFeedback, 'water');
+      const harvestQuest = planted.questStage === 'harvest-village-crops';
+      const fieldAction = page.locator('button[data-quest-waypoint="cropPatch"]');
+      if (harvestQuest) {
+        await assertFirstDayInstruction(page, /감자.*자라/, { waypoint: 'cropPatch' });
+        assert.equal(await fieldAction.isVisible(), false, 'The ripening crop must not offer a premature harvest action');
+      }
       await page.screenshot({ path: `${output}/${mode}-farm-water.png` });
       await page.waitForFunction(() => Number(document.querySelector('[data-ui-pass]').dataset.farmReadyCount) > 0, null, { timeout: 10000 });
       await dismissDialogue(page, mobile);
+      if (harvestQuest) {
+        await assertFirstDayInstruction(page, /감자.*수확/, { waypoint: 'cropPatch' });
+        await fieldAction.waitFor({ state: 'visible' });
+        assert.equal(await fieldAction.locator('kbd').innerText(), 'E');
+        assert.match(await fieldAction.innerText(), /수확/);
+        assert.equal((await read(page)).nearbyObject, planted.nearbyObject, 'Ripening should keep the same field in reach');
+      }
       await action(page, mobile);
-      assert.equal((await read(page)).farmActionFeedback, 'harvest');
+      const harvested = await read(page);
+      assert.equal(harvested.farmActionFeedback, 'harvest');
+      assert.equal(Number(harvested.farmHarvestTotal), Number(planted.farmHarvestTotal) + 1, 'Harvesting must put one crop in the bag');
       await page.screenshot({ path: `${output}/${mode}-farm-harvest.png` });
     };
     await growAndHarvest();
     await walk(page, mobile, 21, 10); await move(page, mobile, 'down');
     await tool(page, mobile, 'hoe'); await action(page, mobile);
     assert.equal((await read(page)).farmPlotCount, '7', 'The empty field must become a real persisted plot');
-    await growAndHarvest(); await growAndHarvest();
+    await growAndHarvest();
+    assert.equal((await read(page)).harvestCount, '2');
+    await page.reload({ waitUntil: 'networkidle' });
+    await use(page, mobile, '.intro-start.is-continue');
+    await ready(page);
+    assert.equal((await read(page)).harvestCount, '2', 'Continuing must retain both completed harvests');
+    await assertFirstDayInstruction(page, /씨앗/, { progress: /수확\s*2\s*\/\s*3/, tool: 'seeds', waypoint: 'cropPatch' });
+    await growAndHarvest();
     assert.equal((await read(page)).harvestCount, '3');
+    assert.equal((await read(page)).questStage, 'deliver-market');
+    assert.equal((await read(page)).marketStock, '0', 'Harvesting alone must not stock the stand');
+    await dismissDialogue(page, mobile);
+    await assertFirstDayInstruction(page, /가판대.*3개/, { progress: /3\s*\/\s*3/, waypoint: 'market' });
     await checkpoint(page, `${mode}-three-harvests`);
+    // Keep a fourth, unpledged potato so we can verify the stall and the next-day shipping box independently.
+    await growAndHarvest();
 
     await walk(page, mobile, 8, 13); await move(page, mobile, 'up'); await enterRoom(page, mobile, 'barn');
     assert.equal((await read(page)).currentInterior, 'barn');
-    assert.equal((await read(page)).questStage, 'return-to-board');
+    assert.equal((await read(page)).questStage, 'deliver-market', 'Visiting the barn must not deliver crops');
     assert.equal(await page.locator('.gear-button').isVisible(), false, 'Dialogue focus must hide settings');
     await dismissDialogue(page, mobile);
     if (mobile) await tap(page, '.gear-button'); else await page.locator('.gear-button').click();
@@ -337,8 +457,26 @@ async function firstQuest(mobile) {
     assert.equal((await read(page)).currentInterior, 'barn', 'Interior menus must suspend interaction');
     if (mobile) await tap(page, '.settings-close'); else await page.locator('.settings-close').click();
     await dismissDialogue(page, mobile); await leaveRoom(page, mobile);
-    await walk(page, mobile, 12, 12); await move(page, mobile, 'right'); await action(page, mobile);
+    const stall = layout.VILLAGE_BUILDING_LAYOUT.market;
+    await walk(page, mobile, stall.x + Math.floor(stall.w / 2), stall.y + stall.h);
+    await move(page, mobile, 'up');
+    assert.equal((await read(page)).nearbyObject, 'market');
+    const inventoryBeforeDelivery = Number((await read(page)).farmHarvestTotal);
+    assert.equal(inventoryBeforeDelivery, 4);
+    await assertMarketDisplay(page, []);
+    await page.screenshot({ path: `${output}/${mode}-empty-market.png` });
+    await action(page, mobile);
     assert.equal((await read(page)).questStage, 'complete');
+    const stocked = await read(page);
+    assert.equal(stocked.farmHarvestTotal, String(inventoryBeforeDelivery - 3));
+    assert.equal(stocked.marketStock, '3');
+    assert.equal(stocked.marketCrops, 'potato,potato,potato');
+    await assertMarketDisplay(page, ['potato', 'potato', 'potato']);
+    assert.match(await page.locator('[data-market-receipt="true"]').innerText(), /감자 3개 진열/);
+    assert.equal(await page.locator('[data-story-waypoint]:visible').count(), 0);
+    await dismissDialogue(page, mobile);
+    assert.match(await page.locator('[data-quest-instruction="market"]:visible').innerText(), /팻말/);
+    assert.equal(await page.locator('[data-quest-waypoint="market"]:visible').count(), 1);
     await checkpoint(page, `${mode}-first-quest-complete`);
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${output}/${mode}-quest-complete.png` });
@@ -348,6 +486,16 @@ async function firstQuest(mobile) {
     await ready(page);
     assert.equal((await read(page)).questStage, 'complete');
     assert.equal((await read(page)).farmPlotCount, '7');
+    assert.equal((await read(page)).marketCrops, stocked.marketCrops);
+    await assertMarketDisplay(page, ['potato', 'potato', 'potato']);
+    assert.equal(await page.locator('[data-market-receipt="true"]').count(), 0, 'Loading a stocked stall must not replay the delivery');
+    assert.equal((await read(page)).nearbyObject, 'market', 'Continuing must restore the player at the same stall');
+    await action(page, mobile);
+    assert.equal(await page.locator('[data-late-market-sign="front"]:visible').count(), 1);
+    assert.equal((await read(page)).farmHarvestTotal, stocked.farmHarvestTotal, 'Inspecting a stocked market twice must not consume another crop');
+    assert.equal((await read(page)).marketStock, '3');
+    await dismissDialogue(page, mobile);
+    assert.equal((await read(page)).lateMarketStage, 'jun');
     await checkpoint(page, `${mode}-progress-restored`);
     await approach(page, mobile, layout.VILLAGE_PROP_LAYOUT.shippingBox, 2.4);
     assert.equal((await read(page)).nearbyObject, 'shippingBox');
@@ -369,7 +517,8 @@ async function firstQuest(mobile) {
     assert.equal(Number((await read(page)).villageDay), dayBeforeRest + 1);
     assert.match((await read(page)).villageClock, /^08:/, 'Rest must begin the next morning, not retain the old clock');
     assert(Number(await page.locator('.inventory-gold').getAttribute('data-gold')) > goldBeforeRest, 'Rest must settle the shipment');
-    assert.equal((await read(page)).farmHarvestTotal, '2', 'Settlement must deduct the shipped crop once');
+    assert.equal((await read(page)).farmHarvestTotal, '0', 'Settlement must deduct just the remaining shipped crop');
+    assert.equal((await read(page)).marketCrops, stocked.marketCrops, 'Settling a shipment must not remove stall produce');
     await checkpoint(page, `${mode}-shipping-settlement`);
     await page.screenshot({ path: `${output}/${mode}-shipping-settlement.png` });
     await leaveRoom(page, mobile);
@@ -420,7 +569,7 @@ async function firstQuest(mobile) {
     await cross(page, mobile, 30, 14, 'right', 'mine-foothill');
     await collect(page, mobile, 'mine-stone-a');
     await collect(page, mobile, 'mine-iron');
-    await approach(page, mobile, cavern.MINE_FOOTHILL_CAVERN_TRIGGER, 2.8);
+    await approach(page, mobile, cavern.MINE_FOOTHILL_CAVERN_TRIGGER, cavern.MINE_FOOTHILL_CAVERN_TRIGGER.range);
     assert.equal((await read(page)).nearbyObject, 'mineCavernGate');
     assert.equal((await read(page)).interactionFocus, 'entity');
     await action(page, mobile); await arrive(page, 'mossbell-cavern');
@@ -531,7 +680,65 @@ async function firstQuest(mobile) {
   }
 }
 
+async function restoreMarketSaves() {
+  const { page, context } = await createPage();
+  try {
+    for (const [savedStage, harvests, expectedStage, stock, receiptRequired, receipt] of [
+      ['harvest-project-crops', 2, 'harvest-village-crops', 0],
+      ['inspect-barn', 3, 'deliver-market', 0],
+      ['complete', 3, 'complete', 3],
+      ['complete', 3, 'deliver-market', 0, true],
+      ['deliver-market', 3, 'complete', 3, false, ['potato', 'carrot', 'potato']],
+    ]) {
+      // The last two fixtures simulate only one of the independently persisted keys being written.
+      await page.evaluate(({ savedStage, harvests, receiptRequired, receipt }) => {
+        localStorage.setItem('mossbell-progress-v1', JSON.stringify({
+          version: 1, questStage: savedStage, harvestCount: harvests, journal: [], marketReceiptRequired: receiptRequired,
+        }));
+        localStorage.setItem('portfolio-farm-loop-v1', JSON.stringify({
+          version: 4, inventory: { potato: 2, carrot: 1 }, plots: [], firstHarvested: true, marketDelivery: receipt,
+        }));
+      }, { savedStage, harvests, receiptRequired, receipt });
+      await page.reload({ waitUntil: 'networkidle' });
+      await use(page, false, '.intro-start.is-continue');
+      await ready(page);
+      const restored = await read(page);
+      assert.equal(restored.questStage, expectedStage, savedStage);
+      assert.equal(Number(restored.harvestCount), harvests, savedStage);
+      assert.equal(Number(restored.marketStock), stock, savedStage);
+      if (receipt) assert.equal(restored.marketCrops, receipt.join(','));
+      assert.equal(restored.farmHarvestTotal, '3', 'Migrating old progress must not consume crops');
+    }
+  } finally { await context.close(); }
+}
+
 try {
+  await check('a fence can be placed, extended and removed without dismissing dialogue', async () => {
+    const { page, context } = await createPage();
+    try {
+      await page.getByRole('button', {name: 'NEW GAME', exact: true}).click();
+      await ready(page);
+      await walk(page, false, 12, 10);
+      await move(page, false, 'down');
+      await page.locator('[data-quick-tool="fence-hammer"]:visible').click();
+      const initial = Number((await read(page)).ranchFenceCount);
+      async function useHammer(expected) {
+        await action(page, false);
+        const state = await read(page);
+        assert.equal(Number(state.ranchFenceCount), initial + expected);
+        assert.equal(state.dialogueOpen, 'false');
+      }
+      await useHammer(1);
+      await move(page, false, 'right');
+      await useHammer(2);
+      await useHammer(1);
+      await walk(page, false, 7, 13);
+      await move(page, false, 'up');
+      assert.equal((await read(page)).ranchFenceTarget, '');
+      await useHammer(1);
+      assert.equal(await page.locator('[data-life-feedback]:visible').count(), 0, 'An invalid hammer press must stay quiet');
+    } finally { await context.close(); }
+  });
   await check('iron mining has an approach outside the cavern entry range', async () => {
     const iron = foraging.FORAGE_NODES.find(node => node.id === 'mine-iron');
     const gate = cavern.MINE_FOOTHILL_CAVERN_TRIGGER;
@@ -570,15 +777,13 @@ try {
   await desktop.page.screenshot({ path: `${output}/lifecycle-desktop.png` });
   await desktop.page.setViewportSize({ width: 844, height: 390 });
   await desktop.page.waitForTimeout(200);
-  await check('desktop landscape uses a full-width cover camera without touch controls', async () => {
+  await check('desktop landscape fits the whole village and uses keyboard controls', async () => {
     const state = await read(desktop.page);
     assert.equal(state.inventoryMode, 'overlay-drawer');
     assert.equal(Number(state.inventoryRailWidth), 0);
     assert.equal(state.sidebarVisible, 'false');
-    const camera = await desktop.page.locator('[data-phaser-canvas]').evaluate(canvas => ({ width: canvas.width, height: canvas.height, zoom: Number(canvas.dataset.phaserCameraZoom), mode: canvas.dataset.phaserCameraMode }));
+    const camera = await assertVillageCamera(desktop.page);
     assert.equal(camera.width, 844);
-    assert.equal(camera.mode, 'dead-zone-follow');
-    assert(Math.abs(camera.zoom - Math.max(1, camera.width / 1024, camera.height / 704)) < .001);
     assert.equal(await desktop.page.locator('.touch-pad').isVisible(), false, 'Desktop must not expose touch controls merely because BAG uses a drawer');
     assert.equal(await desktop.page.locator('.mobile-inventory-toggle').isVisible(), true, 'Desktop must expose the compact BAG trigger');
     assert.equal(await desktop.page.locator('.game-objective-chip').isVisible(), true);
@@ -652,9 +857,8 @@ try {
   });
   await mobile.page.screenshot({ path: `${output}/mobile-dialogue-resize.png` });
   await dismissDialogue(mobile.page, true);
-  await check('mobile world keeps a readable tile scale', async () => {
-    const zoom = Number(await mobile.page.locator('[data-phaser-canvas]').getAttribute('data-phaser-camera-zoom'));
-    assert(zoom * 32 >= 28, `A mobile tile is only ${(zoom * 32).toFixed(1)} CSS pixels wide`);
+  await check('mobile village uses the largest zoom that keeps the whole map visible', async () => {
+    await assertVillageCamera(mobile.page);
   });
   const right = '.touch-pad button[data-direction="right"], .touch-pad > button:nth-child(4)';
   await check('holding a touch direction advances several tiles and release stops', async () => {
@@ -688,6 +892,7 @@ try {
     await mobile.page.waitForTimeout(240);
     assert.equal((await read(mobile.page)).controlLayout, 'touch-portrait');
     assert(await mobile.page.locator('[data-orientation-hint]').isVisible());
+    await assertVillageCamera(mobile.page);
     await checkpoint(mobile.page, 'mobile-portrait-rotation');
     await mobile.page.screenshot({ path: `${output}/mobile-portrait-rotation.png` });
     await mobile.page.setViewportSize({ width: 844, height: 390 });
@@ -715,16 +920,18 @@ try {
       await cdp.detach();
       await mobile.page.setViewportSize({ width: 844, height: 390 });
     }
+    await mobile.page.locator('[data-control-layout="touch-landscape"]').waitFor();
+    assert.equal((await read(mobile.page)).settingsOpen, 'false', 'Releasing a held direction after rotation must not open the objective map');
   });
   // A failed assertion must not leave the following gates in portrait mode.
   await mobile.page.setViewportSize({ width: 844, height: 390 });
   await mobile.page.waitForTimeout(180);
   await check('closing the touch inventory restores focus and makes hidden controls inert', async () => {
-    await tap(mobile.page, '.mobile-inventory-toggle');
-    assert.equal((await read(mobile.page)).mobileInventoryOpen, 'true');
+    await mobile.page.locator('.mobile-inventory-toggle').tap();
+    await mobile.page.locator('[data-mobile-inventory-open="true"]').waitFor();
     await mobile.page.locator('.mobile-inventory-close').focus();
     await mobile.page.keyboard.press('Enter');
-    assert.equal((await read(mobile.page)).mobileInventoryOpen, 'false');
+    await mobile.page.locator('[data-mobile-inventory-open="false"]').waitFor();
     assert(await mobile.page.locator('#mossbell-inventory').evaluate(element => element.inert));
     assert(await mobile.page.locator('.mobile-inventory-toggle').evaluate(element => element === document.activeElement));
   });
@@ -745,6 +952,8 @@ try {
       try {
         await small.page.setViewportSize({ width, height });
         await tap(small.page, '.intro-start:not(.is-continue)'); await ready(small.page);
+        await assertFirstDayInstruction(small.page, /우편함.*여세요/);
+        await small.page.screenshot({ path: `${output}/touch-${width}x${height}-first-letter.png` });
         await action(small.page, true); await small.page.waitForTimeout(180);
         await small.page.screenshot({ path: `${output}/touch-${width}x${height}-dialogue.png` });
         await assertTouchTargets(small.page, width, height);
@@ -761,6 +970,7 @@ try {
         }
         await dismissDialogue(small.page, true);
         await tap(small.page, '.mobile-inventory-toggle');
+        await small.page.locator('[data-mobile-inventory-open="true"]').waitFor();
         await small.page.setViewportSize(width > height ? { width: 390, height: 844 } : { width: 844, height: 390 });
         await small.page.waitForTimeout(180);
         assert.equal((await read(small.page)).mobileInventoryOpen, 'true', 'The drawer must remain open when the phone rotates');
@@ -768,9 +978,8 @@ try {
         await small.page.locator('[data-mobile-inventory-open="false"]').waitFor();
         assert.equal((await read(small.page)).mobileInventoryOpen, 'false', 'Escape must close the rotated drawer');
         assert(await small.page.locator('.mobile-inventory-toggle').evaluate(element => element === document.activeElement));
-        await tap(small.page, '.mobile-inventory-toggle');
-        const drawer = await small.page.locator('#mossbell-inventory').boundingBox();
-        await small.page.touchscreen.tap(Math.max(8, drawer.x / 2), small.page.viewportSize().height / 2);
+        await small.page.locator('.mobile-inventory-toggle').tap();
+        await small.page.locator('.mobile-inventory-scrim').tap({ position: { x: 6, y: small.page.viewportSize().height / 2 } });
         await small.page.locator('[data-mobile-inventory-open="false"]').waitFor();
         assert.equal((await read(small.page)).mobileInventoryOpen, 'false', 'Tapping the visible scrim must close the drawer');
         for (let tab = 0; tab < 8; tab++) {
@@ -781,6 +990,7 @@ try {
     });
   }
   if (process.argv.includes('--full') || process.argv.includes('--soak')) {
+    if (process.argv.includes('--full') && !process.argv.includes('--mobile-only')) await check('legacy and partially written market saves recover without debiting inventory', restoreMarketSaves);
     if (process.argv.includes('--full') && !process.argv.includes('--mobile-only')) await check('desktop first quest uses real purchases, expanded farming, three harvests, interiors and persistence', () => firstQuest(false));
     if (!process.argv.includes('--desktop-only')) await check(process.argv.includes('--soak') ? 'mobile landscape sustains ten minutes of real farming, fishing, shipping, and exploration' : 'mobile first quest completes with touch controls and quick tools', () => firstQuest(true));
   }

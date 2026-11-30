@@ -44,6 +44,8 @@ export type PhaserSpriteSnapshot = {
   originX?: number;
   originY?: number;
   alpha?: number;
+  // Bounds of the foliage within its transparent frame, in 0–1 coordinates.
+  canopyFade?: { bounds: { x: number; y: number; width: number; height: number } };
   // Optional walk-cycle frames. When present and the sprite is moving, Phaser
   // advances through them by distance travelled so the gait stays smooth between
   // the discrete one-tile snapshots instead of flipping a single frame per tile.
@@ -57,6 +59,8 @@ export type PhaserSpriteSnapshot = {
   walkStridePx?: number;
   // Optional render-only duration for a waypoint step (e.g. a slow NPC patrol).
   moveDurationMs?: number;
+  // Source footprint for a sprite whose pixels belong on the isometric ground plane.
+  groundPlane?: { width: number; height: number };
 };
 
 export type PhaserPlotSnapshot = {
@@ -81,6 +85,8 @@ export type PhaserHintSnapshot = {
   depth: number;
   tone: 'nearby' | 'place' | 'remove' | 'ready';
   label?: string;
+  labelAt?: { x: number; y: number };
+  corners?: { x: number; y: number }[];
 };
 
 export type PhaserRegionTransitionSnapshot = {
@@ -93,6 +99,7 @@ export type PhaserRegionTransitionSnapshot = {
 
 export type PhaserWorldSnapshot = {
   revision: string;
+  isometric?: boolean;
   // Opt-in rendered-foot camera and grounded movement; omitted preserves default.
   codeVillage?: boolean;
   // Use grounded player movement independently of code-generated artwork.
