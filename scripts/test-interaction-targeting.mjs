@@ -11,6 +11,15 @@ const compiled = ts.transpileModule(targetSource, {
 }).outputText;
 const { getNearestEntity } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
 const farmhouse = { id: 'farmhouse', x: 2, y: 3, w: 4, h: 4, range: 3 };
+const cook = { id: 'farmerHana', x: 15.875, y: 5 + 1 / 32, w: 1, h: 2, range: 1.8,
+  interactionArea: { x: 15, y: 6 + 1 / 32, w: 2, h: 1 } };
+const lane = [ { ...farmhouse, id: 'hanaCottage', x: 16 },
+  { id: 'villageKeeper', x: 14, y: 9, w: 1, h: 2, range: 2.1 },
+  { id: 'farmTravelPost', x: 16, y: 8, w: 1, h: 1, range: 2 }, cook ];
+assert.equal(getNearestEntity({ x: 14, y: 7, facing: 'right' }, lane), cook, 'address Hana across the pot');
+assert.equal(getNearestEntity({ x: 16, y: 7, facing: 'up' }, lane), cook);
+assert.equal(getNearestEntity({ x: 16, y: 7, facing: 'down' }, lane)?.id, 'farmTravelPost');
+assert.equal(getNearestEntity({ x: 18, y: 7, facing: 'up' }, lane)?.id, 'hanaCottage');
 const mailbox = { id: 'mailbox', x: 1, y: 6, w: 1, h: 1, range: 2 };
 assert.equal(getNearestEntity({ x: 2, y: 7, facing: 'left' }, [farmhouse, mailbox])?.id, 'mailbox',
   'the mailbox must be reachable from its safe approach even with a closer house behind the player');
@@ -26,6 +35,16 @@ assert.equal(getNearestEntity({ x: 5, y: 18, facing: 'right' }, [movingJun, barn
   'a quest hint must not steal E when the player turns away from the target');
 assert.equal(getNearestEntity({ x: 12, y: 18, facing: 'left' }, [movingJun, barn], 'barn'), undefined,
   'a preferred quest target cannot extend the normal interaction range');
+const indoorJun = { id: 'indoorJun', x: 17, y: 7, w: 1, h: 2, range: 2.2 };
+const sleepingCow = { id: 'indoorCow1', x: 15, y: 8, w: 2, h: 2, range: 2 };
+const feedingCalf = { id: 'indoorCow2', x: 18, y: 7, w: 2, h: 2, range: 2 };
+const trough = [sleepingCow, feedingCalf, indoorJun];
+assert.equal(getNearestEntity({ x: 17, y: 8, facing: 'down' }, trough, 'indoorJun')?.id, 'indoorJun',
+  'talking on Jun’s feet at night must reach him even when the farmer is facing away from the center of his sprite');
+assert.equal(getNearestEntity({ x: 16, y: 9, facing: 'left' }, trough, 'indoorJun')?.id, 'indoorCow1',
+  'turning toward the sleeping cow off Jun’s feet still reaches her');
+assert.equal(getNearestEntity({ x: 19, y: 8, facing: 'right' }, trough, 'indoorJun')?.id, 'indoorCow2',
+  'the calf remains interactable from its own pen');
 assert.match(source, /import \{ getNearestEntity \} from '\.\.\/game\/interactionTarget'/, 'the runtime must use the tested target selector');
 assert.match(source, /getNearestEntity\(player, currentEntities, questGuide\.targetId\)/,
   'the runtime must pass the visible first-quest target into the shared selector');

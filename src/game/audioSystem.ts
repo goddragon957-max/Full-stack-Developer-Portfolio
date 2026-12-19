@@ -59,6 +59,7 @@ export function getAudioTrack(region: RegionId, isNight: boolean): AudioTrackId 
 
 export class RegionAudioController {
   private active: HTMLAudioElement | null = null;
+  private actionSound: HTMLAudioElement | null = null;
   private fadeTimer: number | null = null;
   private unlocked = false;
   private interior = false;
@@ -80,7 +81,18 @@ export class RegionAudioController {
   updateSettings(settings: AudioSettings) {
     this.settings = settings;
     if (this.active) this.active.volume = this.getOutputVolume();
+    if (this.actionSound) this.actionSound.volume = this.getOutputVolume();
     this.refreshAmbience();
+  }
+
+  playActionSound(action: 'harvest' | 'fence-place') {
+    const volume = this.getOutputVolume();
+    if (!this.unlocked || volume <= 0) return;
+    this.actionSound?.pause();
+    const sound = new Audio(`/assets/audio/${action}.wav`);
+    sound.volume = volume;
+    this.actionSound = sound;
+    void sound.play().catch(() => undefined);
   }
 
   setInterior(interior: boolean) {
@@ -171,6 +183,8 @@ export class RegionAudioController {
 
   dispose() {
     if (this.fadeTimer !== null) window.clearInterval(this.fadeTimer);
+    this.actionSound?.pause();
+    this.actionSound = null;
     this.active?.pause();
     this.active = null;
     this.stopAmbience();

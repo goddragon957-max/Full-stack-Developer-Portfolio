@@ -24,7 +24,8 @@ The primary handheld layout is `844x390`. Shorter/narrower landscape screens use
 2. Enter the purple-roofed seed shop and inspect the shelf on the left. You can use the seeds already in your bag or buy more before leaving.
 3. Return to the field: hoe → seeds → watering can → harvest. Repeat until three village crops are harvested; the guide names the next action and target plot.
 4. Bring three crops to the market stall and press `E`. The stall takes three unreserved crops from your bag and displays the varieties you delivered. The display stays stocked when you return or reload.
-5. Try next-day shipping, livestock care, pond fishing, and the connected exploration routes. Progress is restored through `CONTINUE` after a reload.
+5. Examine the small sign hanging from the stall and turn it over. Follow its mark to Jun in the red barn, then return to the stall. The delivered crops and the market story resume through `CONTINUE`.
+6. After the first market day, the crafting notebook has a milk handcart for Jun. Gather two pieces of wood and one copper ore, build it, and bring it to the market. Look for Jun and his churn at the stall in daylight and at the barn in the evening.
 
 The world contains four connected `32x22` regions:
 

@@ -287,7 +287,7 @@ const required = [
   'data-quest-stage',
   'data-quest-objective',
   'data-quest-tracker',
-  'ACTIVE ROUTE',
+  '<span>마을 의뢰</span>',
   'intro-controls',
   'WASD',
   'visit-seed-shop',

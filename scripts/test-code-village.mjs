@@ -29,6 +29,12 @@ for (const season of ['spring', 'summer', 'autumn', 'winter']) {
 }
 const otherRegion = '/assets/seasons-v1/maps/whisper-forest-spring.png';
 assert.equal(registry.getVillageImageUrl(otherRegion), otherRegion);
+const { createBuildingArt } = load('src/game/codeVillage/buildings.ts');
+for (const crops of [['potato', 'potato'], ['corn', 'carrot']]) {
+  const asset = ['code-village:building:market-stall', ...crops].join(':');
+  assert.deepEqual(registry.getCodeVillageArt(asset), createBuildingArt('market-stall', [...crops, '']),
+    'Two remaining crops leave the third basket empty');
+}
 const sprite=(id,asset)=>({id,asset,x:32,y:64,width:48,height:64,depth:40});
 const snapshot={region:'farm-village',mapAsset:'/assets/seasons-v1/maps/farm-village-spring.png',environment:{season:{id:'spring'}},
   player:sprite('player','/assets/art-remaster-v2/runtime/player/right-0.png'),

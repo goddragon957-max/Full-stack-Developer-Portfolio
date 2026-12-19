@@ -6,10 +6,11 @@ import type { ShippingState } from '../../game/shippingLoop';
 type Props = {
   foraging: ForagingState;
   reserved: ShippingState['entries'];
+  showMilkCart: boolean;
   onCraft: (id: CraftId) => string;
 };
 
-export function CraftingNotebook({ foraging, reserved, onCraft }: Props) {
+export function CraftingNotebook({ foraging, reserved, showMilkCart, onCraft }: Props) {
   const [notice, setNotice] = useState('');
   return (
     <details className="inventory-extra craft-notebook" onToggle={(event) => {
@@ -18,15 +19,18 @@ export function CraftingNotebook({ foraging, reserved, onCraft }: Props) {
       <summary>제작 수첩</summary>
       <p className="craft-sources">목재는 마을 서쪽 숲길과 강변 모래밭에서 주워요. 구리는 마을 북쪽 광산의 첫 갈림길에서 곡괭이로 캐요.</p>
       {CRAFT_IDS.map((id) => {
+        if (id === 'milk-handcart' && !showMilkCart) return null;
         const recipe = CRAFT_RECIPES[id];
         const { owned, canCraft, materials } = getCraftAvailability(foraging, id, reserved);
+        const action = !owned ? '만들기' : id !== 'milk-handcart' ? '사용 중'
+          : foraging.milkCartDelivered ? '준에게 전달함' : '전달 대기';
         return (
           <section key={id} className="craft-recipe" aria-label={recipe.label}>
             <header>
               <strong>{recipe.label}</strong>
               <Button size="sm" variant={canCraft ? 'primary' : 'secondary'} data-craft-recipe={id}
-                disabled={!canCraft} onClick={() => setNotice(onCraft(id))} aria-label={`${recipe.label} ${owned ? '사용 중' : '만들기'}`}>
-                {owned ? '사용 중' : '만들기'}
+                disabled={!canCraft} onClick={() => setNotice(onCraft(id))} aria-label={`${recipe.label} ${action}`}>
+                {action}
               </Button>
             </header>
             <p>{recipe.description}</p>

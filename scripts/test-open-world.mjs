@@ -344,6 +344,28 @@ assert(craftedBobber.changed && restoredEquipment.inventory.wood === 0 && restor
   && foraging.getCraftedBiteBonusMs(basket) === 0, 'Both tools and their effects must survive Continue');
 assert(!foraging.createInitialForagingState().crafted.length, 'New games start without crafted equipment');
 
+// Jun only uses the cart after taking delivery, even if the player saves or sleeps between steps.
+let cartMaterials = foraging.createInitialForagingState();
+assert(foraging.deliverMilkCart(cartMaterials) === cartMaterials, 'An empty bag cannot deliver a milk cart');
+for (const node of forestWood) cartMaterials = foraging.collectForageNode(cartMaterials, node.id, 1, 'hand').state;
+cartMaterials = foraging.collectForageNode(cartMaterials, 'mine-copper', 1, 'pickaxe').state;
+assert(foraging.craftEquipment(cartMaterials, 'milk-handcart', heldCopper).state === cartMaterials,
+  'Copper reserved for shipping cannot also buy the cart');
+const cart = foraging.craftEquipment(cartMaterials, 'milk-handcart', {});
+assert(cart.changed && cart.state.inventory.wood === 0 && cart.state.inventory['copper-ore'] === 0);
+const carried = foraging.normalizeForagingState(JSON.parse(JSON.stringify(cart.state)));
+assert(carried.crafted.includes('milk-handcart') && !carried.milkCartDelivered);
+const inUse = foraging.deliverMilkCart(carried);
+assert(inUse.milkCartMarketDay === carried.spawnedDay, 'The handoff itself counts as today’s market arrival');
+assert(foraging.normalizeForagingState(foraging.syncForagingDay(inUse, 2)).milkCartMarketDay === carried.spawnedDay,
+  'Advancing the day must leave the next morning trip available');
+assert(inUse.milkCartDelivered && !carried.milkCartDelivered);
+assert(foraging.deliverMilkCart(inUse) === inUse, 'Jun cannot receive the same cart twice');
+assert(foraging.craftEquipment(inUse, 'milk-handcart', {}).state === inUse, 'The installed cart cannot be duplicated');
+assert(foraging.normalizeForagingState(foraging.syncForagingDay(inUse, 2)).milkCartDelivered);
+assert(!foraging.normalizeForagingState({ ...olderSave, milkCartDelivered: true }).milkCartDelivered,
+  'Old or incomplete saves cannot install an uncrafted cart');
+
 const huntingSource = readFileSync('src/game/huntingLoop.ts', 'utf8')
   .replace(/import type \{ RegionId \} from '\.\/openWorld';/, '');
 const compiledHunting = ts.transpileModule(
@@ -604,7 +626,7 @@ for (const [x, y] of [...roofPassages, ...propPassages, [29,2]]) {
   const restored = world.normalizeOpenWorldState(JSON.parse(JSON.stringify(saved))).positions[region];
   assert(restored.x === x && restored.y === y && restored.facing === 'left', `Loading must keep a player in the passage: ${x},${y}`);
 }
-const COLLISION_FINGERPRINT = 'a456a6ddfaa57f8ddc02dcde0a4a395a973de43d8a16d96710d98352c7481bf0';
+const COLLISION_FINGERPRINT = '8de371815011b6a7e958a46e35bd2ff381c33e4e5b6a0df28da1e1d4246a22e4';
 const fingerprintLines = [];
 for (const region of world.REGION_IDS) {
   for (let y = 0; y < world.WORLD_HEIGHT; y += 1) {

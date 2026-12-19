@@ -10,6 +10,49 @@
   pointer-events: none;
 }
 
+.late-market-sign-detail.is-anchored {
+  --board-width: clamp(88px, 15vmin, 134px);
+  width: var(--board-width);
+  left: clamp(4px, calc(var(--sign-x) - var(--board-width) * .14), calc(100% - var(--board-width) - 4px));
+  top: clamp(4px, var(--sign-y), calc(100% - var(--dialogue-bar-height) - var(--board-width) * .67 - 4px));
+  bottom: auto;
+  translate: none;
+  transform-origin: 14% top;
+  transition: width 180ms ease-out, left 180ms ease-out, top 180ms ease-out, rotate 180ms ease-out;
+}
+
+.late-market-sign-detail.is-hanging {
+  --board-width: max(30px, var(--native-width));
+  rotate: -9deg;
+  animation: market-sign-settle 650ms ease-out both;
+}
+
+@keyframes market-sign-settle {
+  0% { rotate: 12deg; }
+  40% { rotate: -16deg; }
+  70% { rotate: -4deg; }
+  100% { rotate: -9deg; }
+}
+
+.late-market-sign-action {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.late-market-sign-action::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  translate: -50% -50%;
+}
+
 .late-market-sign-turn {
   position: absolute;
   inset: 0;
@@ -17,7 +60,7 @@
   transition: transform 260ms ease-in-out;
 }
 
-.late-market-sign-detail[data-late-market-sign="back"] .late-market-sign-turn,
+.late-market-sign-detail[data-market-sign-side="back"] .late-market-sign-turn,
 .late-market-sign-back {
   transform: rotateY(180deg);
 }
@@ -32,5 +75,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .late-market-sign-turn { transition: none; }
+  .late-market-sign-detail, .late-market-sign-turn { animation: none !important; transition: none !important; }
 }

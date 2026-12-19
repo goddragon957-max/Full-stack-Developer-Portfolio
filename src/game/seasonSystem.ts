@@ -171,6 +171,9 @@ export function getSeasonalMapAsset(region: RegionId, season: Season) {
   if (EXPANDED_VILLAGE_ENABLED && region === 'farm-village') return EXPANDED_VILLAGE_MAP;
   if (region === SEA_ROUTE_REGION_ID) return SEA_ROUTE_MAP_ASSET;
   if (region === MINE_CAVERN_REGION_ID) return MINE_CAVERN_MAP_ASSET;
+  if (region === 'whisper-forest' || region === 'river-coast' || region === 'mine-foothill') {
+    return `/assets/expansion-v1/maps/${region}-${season}.png`;
+  }
   return `/assets/seasons-v1/maps/${region}-${season}.png`;
 }
 

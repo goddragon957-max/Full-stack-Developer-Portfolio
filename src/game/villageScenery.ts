@@ -37,10 +37,10 @@ const workyardProps = [
   { asset: 'milk-churn', building: 'barn', left: 90, foot: -1, width: 14, height: 23 },
 ] as const;
 
-export function getVillageFarmLandmarks(tile: number): PhaserSpriteSnapshot[] {
+export function getVillageFarmLandmarks(tile: number, cartAtBarn = false): PhaserSpriteSnapshot[] {
   const scale = tile / 32;
   return [
-    ...workyardProps.map(({ asset, building, left, foot, width, height }) => {
+    ...workyardProps.filter(prop => !cartAtBarn || prop.asset !== 'milk-churn').map(({ asset, building, left, foot, width, height }) => {
       const { x, y, h } = VILLAGE_BUILDING_LAYOUT[building];
       return {
         id: `workyard-${asset}`, asset: `/assets/village-landmarks/workyard/${asset}.png`,

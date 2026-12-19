@@ -290,7 +290,10 @@ async function collect(page, mobile, nodeId) {
 }
 async function catchFish(page, mobile) {
   await tool(page, mobile, 'fishing-rod');
-  const before = Number((await read(page)).fishingCatchTotal);
+  const bank = await read(page);
+  assert.equal(bank.fishingCastReady, 'true', 'Face the water before casting');
+  assert.equal(bank.interactionFocus, 'fishing', 'A nearby quest resident must let the player cast toward the water');
+  const before = Number(bank.fishingCatchTotal);
   await action(page, mobile);
   await page.locator('[data-fishing-state="bite"]').waitFor({ timeout: 5000 });
   await action(page, mobile);
@@ -490,10 +493,12 @@ async function firstQuest(mobile) {
     await assertMarketDisplay(page, ['potato', 'potato', 'potato']);
     assert.equal(await page.locator('[data-market-receipt="true"]').count(), 0, 'Loading a stocked stall must not replay the delivery');
     assert.equal((await read(page)).nearbyObject, 'market', 'Continuing must restore the player at the same stall');
-    await action(page, mobile);
+    await use(page, mobile, 'button[aria-label="가판대 팻말 살펴보기"]');
     assert.equal(await page.locator('[data-late-market-sign="front"]:visible').count(), 1);
     assert.equal((await read(page)).farmHarvestTotal, stocked.farmHarvestTotal, 'Inspecting a stocked market twice must not consume another crop');
     assert.equal((await read(page)).marketStock, '3');
+    await use(page, mobile, 'button[aria-label="나무 팻말 뒤집기"]');
+    await page.locator('[data-late-market-sign="back"]:visible').waitFor();
     await dismissDialogue(page, mobile);
     assert.equal((await read(page)).lateMarketStage, 'jun');
     await checkpoint(page, `${mode}-progress-restored`);
@@ -518,10 +523,27 @@ async function firstQuest(mobile) {
     assert.match((await read(page)).villageClock, /^08:/, 'Rest must begin the next morning, not retain the old clock');
     assert(Number(await page.locator('.inventory-gold').getAttribute('data-gold')) > goldBeforeRest, 'Rest must settle the shipment');
     assert.equal((await read(page)).farmHarvestTotal, '0', 'Settlement must deduct just the remaining shipped crop');
-    assert.equal((await read(page)).marketCrops, stocked.marketCrops, 'Settling a shipment must not remove stall produce');
+    assert.equal((await read(page)).marketCrops, 'potato,potato', 'Hana takes a single potato from the crate overnight');
+    const savedDelivery = await page.evaluate(() => JSON.parse(localStorage.getItem('portfolio-farm-loop-v1')).marketDelivery);
+    assert.equal(savedDelivery.join(','), stocked.marketCrops, 'The full delivery remains credited');
     await checkpoint(page, `${mode}-shipping-settlement`);
     await page.screenshot({ path: `${output}/${mode}-shipping-settlement.png` });
     await leaveRoom(page, mobile);
+    await assertMarketDisplay(page, ['potato', 'potato']);
+    await walk(page, mobile, 14, 7);
+    const passing = await read(page);
+    assert.equal(passing.nearbyObject, 'farmerHana');
+    assert.equal(passing.dialogueOpen, 'false');
+    assert.equal(passing.lateMarketStage, 'jun');
+    const scene = await getPhaserScene(page);
+    try {
+      assert(await scene.evaluate(world => world.children.getByName('hana-potato-soup')?.visible
+        && world.children.getByName('hana-steam-0')?.visible), 'A steaming pot should be beside Hana');
+    } finally { await scene.dispose(); }
+    await action(page, mobile);
+    await page.getByText(/어제 장에.*감자/).first().waitFor();
+    await dismissDialogue(page, mobile);
+    assert.equal((await read(page)).farmerQuest, passing.farmerQuest, 'The soup greeting must not accept a quest');
 
     await walk(page, mobile, 6, 15);
     if (process.argv.includes('--village-only')) {
@@ -539,6 +561,7 @@ async function firstQuest(mobile) {
     await action(page, mobile); await dismissDialogue(page, mobile); await action(page, mobile);
     await checkpoint(page, `${mode}-animal-fed-and-petted`);
     await rest(page, mobile);
+    await assertMarketDisplay(page, ['potato', 'potato']);
     await walk(page, mobile, 6, 15); await action(page, mobile);
     assert(Number((await read(page)).ranchProductTotal) >= 1, 'Cared-for livestock must yield a next-day product');
     await checkpoint(page, `${mode}-animal-product-collected`);
@@ -597,8 +620,9 @@ async function firstQuest(mobile) {
       await leaveRoom(page, mobile);
     }
     await use(page, mobile, '.gear-button');
+    const menuNames = { map: '지도', journal: '일지', calendar: '달력', audio: '소리', setup: '설정', reset: '초기화' };
     for (const [tab, panel] of [['map','[data-map-panel]'], ['journal','[data-journal-panel]'], ['calendar','[data-calendar-panel]'], ['audio','[data-audio-panel]'], ['setup','[data-setup-panel]'], ['reset','[data-reset-panel]']]) {
-      await use(page, mobile, page.locator('.settings-tabs button').filter({ hasText: new RegExp(`^${tab}$`, 'i') }));
+      await use(page, mobile, page.locator('.settings-tabs').getByRole('button', { name: menuNames[tab], exact: true }));
       assert(await page.locator(panel).isVisible(), `${tab} menu must be visible`);
       if (tab === 'calendar') assert.equal(await page.locator('[data-calendar-day]').count(), 7);
       if (tab === 'setup') {
@@ -775,6 +799,22 @@ try {
     assert.equal(current.questStage, 'not-started');
   });
   await desktop.page.screenshot({ path: `${output}/lifecycle-desktop.png` });
+  await check('new players see the whole village and an explicit camera choice survives CONTINUE', async () => {
+    const page = desktop.page;
+    const toggle = page.getByRole('button', { name: '카메라 확대/전체 전환' });
+    await assertVillageCamera(page);
+    await toggle.click();
+    const followCamera = page.locator('[data-phaser-canvas][data-phaser-camera-mode="dead-zone-follow"]');
+    await followCamera.waitFor();
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.locator('.intro-start.is-continue').click();
+    await ready(page);
+    await followCamera.waitFor();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    await toggle.click();
+    await page.locator('[data-phaser-canvas][data-phaser-camera-mode="fit-center"]').waitFor();
+    await assertVillageCamera(page);
+  });
   await desktop.page.setViewportSize({ width: 844, height: 390 });
   await desktop.page.waitForTimeout(200);
   await check('desktop landscape fits the whole village and uses keyboard controls', async () => {

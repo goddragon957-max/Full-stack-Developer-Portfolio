@@ -1,10 +1,13 @@
 import type { InteriorId } from './interiorWorld';
+import type { ExpandedInteriorId } from './expandedInteriors';
 
 export const INTERIOR_TRANSITION_SWAP_MS = 280;
 
+export type AnyInteriorTransitionId = InteriorId | ExpandedInteriorId;
+
 export type InteriorTransitionState = {
   id: number;
-  interiorId: InteriorId;
+  interiorId: AnyInteriorTransitionId;
   direction: 'enter' | 'leave';
   phase: 'out' | 'in';
 };
@@ -47,7 +50,7 @@ const AMBIENT_PRESENTATION_FRAMES: Record<AmbientSpriteKind, AmbientSpritePresen
 
 export function createInteriorTransition(
   id: number,
-  interiorId: InteriorId,
+  interiorId: AnyInteriorTransitionId,
   direction: InteriorTransitionState['direction'],
 ): InteriorTransitionState {
   return { id, interiorId, direction, phase: 'out' };

@@ -152,6 +152,35 @@ closeTo(coast.volume, 0.25, 'Coast track final volume');
 controller.dispose();
 assert(coast.paused && timers.size === 0, 'Dispose must stop playback and clear timers');
 
+const effects = new audio.RegionAudioController({ muted: false, volume: 0.42 });
+const initialCount = FakeAudio.instances.length;
+effects.playActionSound('harvest');
+assert(FakeAudio.instances.length === initialCount, 'Harvest must stay silent before the first user gesture');
+effects.unlock();
+for (const settings of [{ muted: true, volume: 0.42 }, { muted: false, volume: 0 }]) {
+  effects.updateSettings(settings);
+  effects.playActionSound('fence-place');
+  assert(FakeAudio.instances.length === initialCount, 'Muted and zero-volume actions must not start playback');
+}
+
+effects.updateSettings({ muted: false, volume: 0.35 });
+for (const action of ['harvest', 'fence-place']) {
+  effects.playActionSound(action);
+  const sound = FakeAudio.instances.at(-1);
+  assert(sound.src === `/assets/audio/${action}.wav` && sound.played && !sound.loop, `${action} must play once`);
+  closeTo(sound.volume, 0.35, `${action} must follow the selected volume`);
+  const wav = readFileSync(`public${sound.src}`);
+  assert(wav.toString('ascii', 0, 4) === 'RIFF' && wav.toString('ascii', 8, 12) === 'WAVE', `${action} must be packaged as a WAV`);
+  const duration = wav.readUInt32LE(40) / wav.readUInt32LE(28);
+  assert(duration > 0 && duration < 0.3, `${action} feedback must last less than 300 ms`);
+}
+const [harvest, fence] = FakeAudio.instances.slice(initialCount);
+assert(harvest.paused && !fence.paused, 'A following action must interrupt the previous cue');
+effects.updateSettings({ muted: true, volume: 0.35 });
+closeTo(fence.volume, 0, 'Muting must immediately silence a playing cue');
+effects.dispose();
+assert(fence.paused, 'Disposing the audio controller must stop a playing cue');
+
 const gameSource = readFileSync('src/components/MossbellFarmGame.tsx', 'utf8');
 assert(
   gameSource.includes('const volume = parseAudioVolumePercent(event.currentTarget.value);'),
@@ -162,4 +191,4 @@ assert(
   'A deferred state updater must never read event.currentTarget',
 );
 
-console.log('audio system test passed: unlock, five-track mapping, 1000ms crossfade, mute, weather mix, volume, persistence');
+console.log('audio system test passed: unlock, five-track mapping, crossfade, mute, weather, volume, saved settings and action cues');

@@ -27,6 +27,7 @@ export type FarmState = {
   inventory: FarmInventory;
   qualityInventory: FarmQualityInventory;
   marketDelivery: CropType[];
+  marketDeliveryDay?: number;
   wateringStreak: number;
   firstHarvested: boolean;
 };
@@ -263,6 +264,16 @@ function normalizeQualityInventory(value: unknown, inventory: FarmInventory): Fa
   })) as FarmQualityInventory;
 }
 
+function marketReceipt(crops?: CropType[], day?: number): Pick<FarmState, 'marketDelivery' | 'marketDeliveryDay'> {
+  if (!Array.isArray(crops) || crops.length !== 3 || !crops.every(crop => cropSet.has(crop))) {
+    return { marketDelivery: [] };
+  }
+  const marketDelivery = [...crops];
+  return day !== undefined && Number.isSafeInteger(day) && day > 0
+    ? { marketDelivery, marketDeliveryDay: day }
+    : { marketDelivery };
+}
+
 export function normalizeFarmState(value: unknown): FarmState {
   const initial = createInitialFarmState();
   if (!value || typeof value !== 'object') return initial;
@@ -309,8 +320,7 @@ export function normalizeFarmState(value: unknown): FarmState {
     selectedSeed: migrateLegacyCropId(candidate.selectedSeed) ?? initial.selectedSeed,
     inventory,
     qualityInventory: normalizeQualityInventory(candidate.qualityInventory, inventory),
-    marketDelivery: Array.isArray(candidate.marketDelivery) && candidate.marketDelivery.length === 3
-      && candidate.marketDelivery.every(crop => cropSet.has(crop)) ? [...candidate.marketDelivery] : [],
+    ...marketReceipt(candidate.marketDelivery, candidate.marketDeliveryDay),
     wateringStreak: Math.max(0, Math.min(99, Math.floor(Number(candidate.wateringStreak) || 0))),
     firstHarvested: Boolean(candidate.firstHarvested),
   };
@@ -385,6 +395,7 @@ export function takeOneHarvestForFestival(state: FarmState): HarvestSubmissionRe
 export function deliverMarketCrops(
   state: FarmState,
   reserved: Partial<Record<`crop:${CropType}:${CropQuality}`, number>> = {},
+  day?: number,
 ): FarmState | null {
   if (state.marketDelivery.length > 0) return null;
   const inventory = { ...state.inventory };
@@ -399,10 +410,25 @@ export function deliverMarketCrops(
       inventory[crop] -= count;
       qualityInventory[crop] = { ...qualityInventory[crop], [quality]: qualityInventory[crop][quality] - count };
       for (let item = 0; item < count; item++) marketDelivery.push(crop);
-      if (marketDelivery.length === 3) return { ...state, inventory, qualityInventory, marketDelivery };
+      if (marketDelivery.length === 3) return { ...state, inventory, qualityInventory, ...marketReceipt(marketDelivery, day) };
     }
   }
   return null;
+}
+
+export function isPotatoSoupDay(state: FarmState, day: number): boolean {
+  return state.marketDeliveryDay !== undefined && day === state.marketDeliveryDay + 1
+    && state.marketDelivery.includes('potato');
+}
+
+/** Hana takes one potato once. The three-crop receipt still proves the delivery was paid for. */
+export function getMarketDisplayCrops(state: FarmState, day: number): CropType[] {
+  const crops = [...state.marketDelivery];
+  if (state.marketDeliveryDay !== undefined && day > state.marketDeliveryDay) {
+    const potato = crops.lastIndexOf('potato');
+    if (potato !== -1) crops.splice(potato, 1);
+  }
+  return crops;
 }
 
 export function loadFarmState(): FarmState {
@@ -425,9 +451,10 @@ export function persistFarmState(state: FarmState): void {
   }
 }
 
-export function clearFarmState(marketDelivery: CropType[] = []): FarmState {
-  if (marketDelivery.length === 3) {
-    const reset = { ...createInitialFarmState(), marketDelivery };
+export function clearFarmState(marketDelivery: CropType[] = [], day?: number): FarmState {
+  const receipt = marketReceipt(marketDelivery, day);
+  if (receipt.marketDelivery.length) {
+    const reset = { ...createInitialFarmState(), ...receipt };
     persistFarmState(reset);
     return reset;
   }

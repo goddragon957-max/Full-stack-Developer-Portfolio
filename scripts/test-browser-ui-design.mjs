@@ -43,8 +43,9 @@ try {
       await click('.gear-button');
       await inViewport(page,'.settings-window');
       await shot('menu');
-      for (const tab of ['map','calendar','journal','audio','setup','reset']) {
-        await page.locator('.settings-tabs').getByRole('button',{name:tab.toUpperCase(),exact:true})[touch?'tap':'click']();
+      const labels = { map:'지도', calendar:'달력', journal:'일지', audio:'소리', setup:'설정', reset:'초기화' };
+      for (const [tab, label] of Object.entries(labels)) {
+        await page.locator('.settings-tabs').getByRole('button',{name:baseline ? tab.toUpperCase() : label,exact:true})[touch?'tap':'click']();
         assert.equal(await page.locator('.settings-window').getAttribute('data-active-menu-tab'),tab);
         if (!baseline && ['calendar','audio','journal','reset'].includes(tab)) await shot(`menu-${tab}`);
       }
@@ -64,10 +65,13 @@ try {
         await click(`button[data-inventory-tab="${tab}"]`);
         assert.equal(await page.locator(`button[data-inventory-tab="${tab}"]`).getAttribute('aria-selected'),'true');
         if (!baseline && tab==='farm') {
-          assert.equal(await page.locator('.inventory-extra').getAttribute('open'),'');
-          await page.locator('.inventory-extra summary').scrollIntoViewIfNeeded();
-          await click('.inventory-extra summary');
-          assert.equal(await page.locator('.inventory-extra').getAttribute('open'),null);
+          const tools = page.locator('details.inventory-extra').filter({ has: page.locator('.farm-toolbelt') });
+          assert.equal(await tools.getAttribute('open'),'');
+          assert.deepEqual(await page.locator('.farm-quality-ledger thead th').allTextContents(), ['작물', '일반', '은별', '금별']);
+          await tools.locator('summary').scrollIntoViewIfNeeded();
+          await tools.locator('summary')[touch?'tap':'click']();
+          assert.equal(await tools.getAttribute('open'),null);
+          assert(await page.locator('.farm-quality-ledger').isVisible(), 'Crop counts stay available when tools are closed');
         }
         if (!baseline) {
           const items=page.locator('.inventory-grid button[data-inventory-slot]');

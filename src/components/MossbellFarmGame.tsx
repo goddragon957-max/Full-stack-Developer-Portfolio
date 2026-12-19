@@ -1,12 +1,76 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowDownToLine, ArrowUpFromLine, Backpack, BookOpen, CheckCircle2, Clock3, Coins, Compass, Hammer, Mail, MapPin, Minus, Moon, Mountain, PartyPopper, Pickaxe, Plus, RotateCcw, Settings2, ShoppingBasket, Sprout, Sun, TreePine, Volume2, VolumeX, Waves, X, type LucideIcon } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, Award, Backpack, BookOpen, CheckCircle2, Clock3, Coins, Compass, Hammer, Mail, Map as MapIcon, MapPin, Maximize2, Minimize2, Minus, Moon, Mountain, PartyPopper, Pickaxe, Plus, RotateCcw, Settings2, ShoppingBasket, Sparkles, Sprout, Star, Sun, TreePine, Volume2, VolumeX, Waves, X, type LucideIcon } from 'lucide-react';
 import { Button } from './ui/button';
+import { pondFloat, type PondState } from '../game/villagePond';
 import { CraftingNotebook } from './game/CraftingNotebook';
 import { SeasonCalendarPanel } from './game/SeasonCalendarPanel';
 import { MainStoryPanel } from './game/MainStoryPanel';
+import { ChronicleStoryPanel } from './game/ChronicleStoryPanel';
 import { StoryCutsceneOverlay } from './game/StoryCutsceneOverlay';
+import { ChronicleCutsceneOverlay, type ChronicleCutsceneData } from './game/ChronicleCutsceneOverlay';
+import { JobGuildModal } from './game/JobGuildModal';
 import { PhaserGameHost } from './game/PhaserGameHost';
 import { VillageFallback } from './game/VillageFallback';
+import {
+  JOB_DEFINITIONS,
+  JOB_STORAGE_KEY,
+  awardJobXp,
+  createInitialJobState,
+  getJobFishingBiteBonusMs,
+  getJobForageBonusYield,
+  getJobLevelInfo,
+  getJobMiningBonusYield,
+  loadJobState,
+  persistJobState,
+  switchJob,
+  type JobActionKind,
+  type JobId,
+  type JobState,
+} from '../game/jobSystem';
+import {
+  SUNMEADOW_LANDMARKS,
+  SUNMEADOW_REGION_ID,
+  SUNMEADOW_STORAGE_KEY,
+  getRegionGlowSpots,
+  getSunmeadowMapAsset,
+  isFarmVillageEastGateway,
+  isSunmeadowBlocked,
+  isSunmeadowWestGateway,
+} from '../game/sunmeadowExpansion';
+import {
+  EXPANSION_DISCOVERY_STORAGE_KEY,
+  FRONTIER_LANDMARKS,
+  FRONTIER_REGION_IDS,
+  FRONTIER_REGION_INFO,
+  getExpansionGateway,
+  getFrontierGlowSpots,
+  getFrontierMapAsset,
+  getFrontierNpcsForRegion,
+  isFrontierBlocked,
+  isFrontierRegionId,
+  type AnyExpansionRegionId,
+} from '../game/frontierExpansion';
+import {
+  EXPANDED_INTERIOR_INFO,
+  getExpandedInteriorIdForLandmark,
+  isExpandedInteriorBlocked,
+  isExpandedInteriorId,
+  type ExpandedInteriorActor,
+  type ExpandedInteriorId,
+  type ExpandedInteriorInteractionId,
+} from '../game/expandedInteriors';
+import {
+  CHRONICLE_STORAGE_KEY,
+  applyChronicleEvent,
+  createInitialChronicleState,
+  getChronicleObjective,
+  getSeasonalConstellationLore,
+  loadChronicleState,
+  persistChronicleState,
+  type ChronicleEvent,
+  type ChronicleState,
+} from '../game/chronicleStory';
+import { getExpandedNpcsForRegion } from '../game/expandedNpcs';
 import { getVillageProjectionSize, projectVillagePoint } from '../game/isometricVillage';
 import { TouchControls } from './game/TouchControls';
 import { CodeBarnSprite } from './game/CodeBarnSprite';
@@ -15,8 +79,8 @@ import { CODE_BARN_ASSET } from '../game/codeBarn';
 import { codeAssetFromSource, projectCodeVillageSnapshot, type ActorPose } from '../game/codeVillage/source';
 import { getVillageFenceJoint } from '../game/codeVillage/props';
 import { getVillageSoilAsset } from '../game/codeVillage/soil';
-import { getIllustratedMarketSprites } from '../game/illustratedMarket';
-import { getLateMarketSprites } from '../game/lateMarketVisuals';
+import { getIllustratedMarketSprites, getPotatoSoupSprites } from '../game/illustratedMarket';
+import { getLateMarketSprites, getMilkCartSprites, getMilkCartStop, getMilkRun, MILK_RUN_END_MS, MILK_RUN_TICK_MS } from '../game/lateMarketVisuals';
 import { LateMarketSign } from './game/LateMarketSign';
 import { advanceLateMarket, getLateMarketDialogue, type LateMarketEvent } from '../game/lateMarket';
 import { recoverVillagePlacements } from '../game/villagePlacementRecovery';
@@ -26,11 +90,13 @@ import { FRONTAGE_APRON, FRONTAGE_ASSET, projectFarmhouseFrontage } from '../gam
 import { EXPANDED_VILLAGE_ENABLED, EXPANDED_VILLAGE_PLAN, EXPANDED_BELL_ASSET, EXPANDED_SCENERY } from '../game/villageExpansion';
 import { projectExpandedVillage } from '../game/expandedVillagePresentation';
 import { getNearestEntity } from '../game/interactionTarget';
+import type { InteractionArea } from '../game/interactionTarget';
 import { advanceFirstQuest, FIRST_QUEST, FIRST_QUEST_ORDER, getFirstQuestGuide, getFirstQuestStock, getFarmActionLabel, getLateMarketGuide, isCropGrowing } from '../game/questGuide';
 import { advanceDialoguePage, getDialoguePage } from '../game/dialoguePaging';
 import type {
   PhaserCameraViewState,
   PhaserInputIntent,
+  PhaserRegionId,
   PhaserSpriteSnapshot,
   PhaserWorldSnapshot,
 } from '../game/phaser/bridge';
@@ -46,6 +112,7 @@ import {
   type HeldMovementKey,
 } from '../game/movementInput';
 import {
+  CROP_QUALITIES,
   FARM_CROPS,
   FARM_CROP_INFO,
   FARM_LIFE_CROPS,
@@ -58,6 +125,8 @@ import {
   createFarmPlotAt,
   createInitialFarmState,
   deliverMarketCrops,
+  getMarketDisplayCrops,
+  isPotatoSoupDay,
   getFarmCropAsset,
   getFarmBuildTarget,
   getFarmGroundAsset,
@@ -76,7 +145,6 @@ import {
 import {
   CELEBRATION_COPY,
   CELEBRATION_DURATION_MS,
-  DAY_PHASE_LABELS,
   TIME_MODE_LABELS,
   VILLAGE_DAY_DURATION_MS,
   VILLAGE_CLOCK_TICK_MS,
@@ -219,6 +287,7 @@ import {
   OPEN_WORLD_NPC_INFO,
   collectForageNode,
   craftEquipment,
+  deliverMilkCart,
   createInitialForagingState,
   getCraftedBiteBonusMs,
   getForageMapMarker,
@@ -368,12 +437,14 @@ import {
   type UpgradeToolId,
 } from '../game/toolProgression';
 import {
+  SEASONS,
   SEASON_INFO,
   SEASON_STORAGE_KEY,
   getCropGrowthMultiplier,
   getCropSeasonQualityBonus,
   getDailyDemandItems,
   getDemandPriceMultiplier,
+  getSeasonDateKey,
   getSeasonalMapAsset,
   createInitialSeasonState,
   loadSeasonState,
@@ -454,14 +525,27 @@ type EntityId =
   | 'mineTravelPost'
   | 'cropPatch'
   | 'emptyLook'
+  | 'orchard-windmill'
+  | 'orchard-well'
+  | 'hotspring-shrine'
+  | 'summit-observatory-door'
+  | 'summit-sundial'
   | InteriorActorId
-  | InteriorInteractionId;
+  | InteriorInteractionId
+  | ExpandedInteriorActor['id']
+  | ExpandedInteriorInteractionId;
+type AnyInteriorId = InteriorId | ExpandedInteriorId;
+const EXPANDED_INTERIOR_STORAGE_KEY = 'mossbell-expanded-interior-v2';
 type Direction = SpriteDirection;
 type MenuTab = 'map' | 'calendar' | 'journal' | 'audio' | 'setup' | 'reset';
+const menuLabels: Record<MenuTab, string> = { map: '지도', calendar: '달력', journal: '일지', audio: '소리', setup: '설정', reset: '초기화' };
 type InventoryTab = 'bag' | 'farm' | 'ranch' | 'forage';
 type SeedGroup = 'garden' | 'field';
 type CommerceView = 'shipping' | 'shop' | 'ranch' | null;
-type ShippingCategory = 'farm' | 'ranch' | 'bag' | 'forage';
+type ShippingCategory = InventoryTab;
+const inventoryLabels: Record<InventoryTab, string> = { farm: '농장', ranch: '목장', bag: '소지품', forage: '채집' };
+const qualityNames: Record<CropQuality, string> = { normal: '일반', silver: '은별', gold: '금별' };
+const questStatusNames = { available: '의뢰 가능', active: '진행 중', ready: '보상 받기', complete: '완료' };
 type QuestStage = GameQuestStage;
 type InventoryItemId =
   | 'field-journal'
@@ -484,6 +568,7 @@ type InventoryItemId =
   | 'festival-starlight-charm'
   | 'story-letter'
   | 'story-bell-keepsake'
+  | 'chronicle-sky-compass'
   | CraftId
   | `forage-${ForageItemId}`
   | `hunting-${HuntingRewardId}`
@@ -515,6 +600,7 @@ type Entity = {
   w: number;
   h: number;
   range: number;
+  interactionArea?: InteractionArea;
   sprite?: string;
   label: string;
   prompt: string;
@@ -524,9 +610,13 @@ type Entity = {
   npcMotion?: 'idle' | 'walking';
   npcFrame?: number;
   npcFacing?: Direction;
+  opensJobGuild?: boolean;
+  expandedNpcId?: string;
+  expandedSpriteBase?: string;
+  portraitOverride?: string;
 };
 
-type Dialogue = Entity & { marketReceipt?: true; lateMarketEvent?: LateMarketEvent; speakers?: string[] };
+type Dialogue = Entity & { marketReceipt?: true; milkCartHandoff?: true; lateMarketEvent?: LateMarketEvent; speakers?: string[] };
 
 type RanchFenceTarget = {
   id: string;
@@ -602,8 +692,6 @@ const REGION_AMBIENT_SPRITES: Record<RegionId, AmbientSprite[]> = {
   'farm-village': [
     { id: 'farm-smoke', kind: 'smoke', x: 4.1, y: 1.5 },
     { id: 'shop-smoke', kind: 'smoke', x: 8.2, y: 1.5 },
-    { id: 'pond-glint-a', kind: 'water', x: 14, y: 15 },
-    { id: 'pond-glint-b', kind: 'water', x: 16, y: 16.5 },
     { id: 'farm-window', kind: 'window', x: 3.5, y: 3.2 },
     { id: 'shop-window', kind: 'window', x: 8.4, y: 3.3 },
   ],
@@ -761,7 +849,7 @@ function getShippingItemMeta(itemId: ShippingItemId) {
   const [category, item, quality] = itemId.split(':');
   if (category === 'crop') {
     const crop = item as CropType;
-    return { label: `${FARM_CROP_INFO[crop].label} · ${quality.toUpperCase()}`, asset: CROP_ITEM_SPRITES[crop], tab: 'farm' as ShippingCategory };
+    return { label: `${FARM_CROP_INFO[crop].label} · ${qualityNames[quality as CropQuality]}`, asset: CROP_ITEM_SPRITES[crop], quality, tab: 'farm' as ShippingCategory };
   }
   if (category === 'fish') {
     const fish = item as FishId;
@@ -777,10 +865,41 @@ function getShippingItemMeta(itemId: ShippingItemId) {
 
 type RegionTransitionState = {
   id: number;
-  from: RegionId;
-  to: RegionId;
+  from: PhaserRegionId;
+  to: PhaserRegionId;
   phase: 'out' | 'in';
 };
+
+const areaNames: Record<PhaserRegionId, string> = {
+  'farm-village': '모스벨 마을',
+  'whisper-forest': '속삭임 숲',
+  'river-coast': '강변 해안',
+  'mine-foothill': '광산 언덕',
+  'sunmeadow-plaza': '해바라기 광장',
+  'sunlit-orchard': '햇살 과수원',
+  'lantern-hotsprings': '등불 온천 계곡',
+  'starfall-summit': '별빛 천문대 정상',
+  'mossbell-sea': '모스벨 앞바다',
+  'mossbell-cavern': '지하 갱도',
+};
+const seasonNames = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
+const weatherNames = { sunny: '맑음', rain: '비', windy: '바람', snow: '눈' };
+
+function getAreaDisplayInfo(area: PhaserRegionId): { shortLabel: string; label: string } {
+  if (area === SUNMEADOW_REGION_ID) {
+    return { shortLabel: 'PLAZA', label: 'Sunmeadow Plaza' };
+  }
+  if (isFrontierRegionId(area)) {
+    return FRONTIER_REGION_INFO[area];
+  }
+  return REGION_INFO[area as RegionId];
+}
+
+function getAnyInteriorMeta(interiorId: AnyInteriorId) {
+  return isExpandedInteriorId(interiorId)
+    ? EXPANDED_INTERIOR_INFO[interiorId]
+    : INTERIOR_INFO[interiorId];
+}
 
 const idleFishingSession: FishingSession = { status: 'idle', spot: null, targetFish: null };
 
@@ -1064,7 +1183,7 @@ const outsideEntities: Entity[] = [
 
 const farmPatchEntity = outsideEntities.find((entity) => entity.id === 'cropPatch') as Entity;
 
-const emptyLookEntity: Entity = {
+export const emptyLookEntity: Entity = {
   id: 'emptyLook',
   scene: 'outside',
   name: 'Empty Field',
@@ -1123,6 +1242,48 @@ function getInteriorActorEntities(interiorId: InteriorId, phase: 'dawn' | 'day' 
   }));
 }
 
+function getExpandedInteriorEntities(interiorId: ExpandedInteriorId): Entity[] {
+  const info = EXPANDED_INTERIOR_INFO[interiorId];
+  const interactions: Entity[] = info.interactions.map((interaction) => ({
+    id: interaction.id,
+    scene: 'interior',
+    name: interaction.name,
+    kind: interaction.kind === 'exit' ? 'door' : 'interior',
+    x: interaction.x,
+    y: interaction.y,
+    w: interaction.w,
+    h: interaction.h,
+    range: interaction.range,
+    label: interaction.label,
+    prompt: interaction.prompt,
+    journalTitle: `${info.label}: ${interaction.name}`,
+    dialogue: interaction.dialogue,
+    tags: ['Expanded Interior', info.shortLabel, interaction.kind],
+    opensJobGuild: interaction.kind === 'job-board' || undefined,
+  }));
+  const actor = info.actor;
+  const actorEntity: Entity = {
+    id: actor.id,
+    scene: 'interior',
+    name: actor.name,
+    kind: 'npc',
+    x: actor.x,
+    y: actor.y,
+    w: actor.w,
+    h: actor.h,
+    range: actor.range,
+    sprite: actor.sprite,
+    label: actor.label,
+    prompt: actor.prompt,
+    journalTitle: `${info.label}: ${actor.name}`,
+    dialogue: actor.dialogue,
+    tags: ['Expanded Interior', 'NPC'],
+    portraitOverride: actor.portrait,
+    opensJobGuild: actor.npcKey === 'theo' || undefined,
+  };
+  return [...interactions, actorEntity];
+}
+
 const allInteriorEntities = INTERIOR_IDS.flatMap(getInteriorEntities);
 
 function addUnique(list: string[], item: string) {
@@ -1131,6 +1292,20 @@ function addUnique(list: string[], item: string) {
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
+}
+
+type CameraViewMode = 'follow' | 'overview';
+const CAMERA_VIEW_KEY = 'mossbell-camera-view-v1';
+
+function loadCameraViewMode(): CameraViewMode {
+  if (typeof window === 'undefined') return 'overview';
+  const requested = new URLSearchParams(window.location.search).get('camera');
+  if (requested === 'follow' || requested === 'overview') return requested;
+  try {
+    return window.localStorage.getItem(CAMERA_VIEW_KEY) === 'follow' ? 'follow' : 'overview';
+  } catch {
+    return 'overview';
+  }
 }
 
 function getInitialViewport(): ViewportSize {
@@ -1171,12 +1346,25 @@ function isBlockedByEntity(
   scene: SceneId,
   region: RegionId,
   dynamicEntities: Entity[],
-  interiorId: InteriorId | null,
+  interiorId: AnyInteriorId | null,
   fencePieces: RanchFencePiece[],
   forWalking = false,
+  expansionRegion: AnyExpansionRegionId | null = null,
 ) {
-  if (scene === 'interior') return interiorId ? isInteriorBlocked(interiorId, x, y, VILLAGE_ART_MODE !== 'code') : true;
-  if (scene === 'outside' && (
+  if (scene === 'interior') {
+    if (!interiorId) return true;
+    if (isExpandedInteriorId(interiorId)) {
+      if (isExpandedInteriorBlocked(interiorId, x, y)) return true;
+      const actor = EXPANDED_INTERIOR_INFO[interiorId].actor;
+      return x >= actor.x && x < actor.x + actor.w && y >= actor.y && y < actor.y + actor.h;
+    }
+    return isInteriorBlocked(interiorId, x, y, VILLAGE_ART_MODE !== 'code');
+  }
+  if (scene === 'outside' && expansionRegion === SUNMEADOW_REGION_ID) {
+    if (isSunmeadowBlocked(x, y)) return true;
+  } else if (scene === 'outside' && expansionRegion && isFrontierRegionId(expansionRegion)) {
+    if (isFrontierBlocked(expansionRegion, x, y)) return true;
+  } else if (scene === 'outside' && (
     isRegionBlocked(region, x, y)
     || (region === 'farm-village' && isSolidRanchFenceCell(fencePieces, x, y))
   )) return true;
@@ -1185,12 +1373,17 @@ function isBlockedByEntity(
     if (entity.id === 'festivalDisplay' && usesIllustratedFootprints(VILLAGE_ART_MODE)
       && isFestivalLanternPassage(entity.sprite, x, y)) return false;
     // Static village shapes have already been tested by isRegionBlocked.
-    if (region === 'farm-village' && (
+    if (!expansionRegion && region === 'farm-village' && (
       (entity.kind === 'building' && entity.id in VILLAGE_BUILDING_LAYOUT)
       || (entity.kind === 'prop' && entity.id in VILLAGE_FIXED_PROPS)
     )) return false;
-    const bounds = forWalking && region === 'farm-village' && entity.kind === 'npc'
-      ? getVillageResidentWalkingBounds(VILLAGE_ART_MODE, entity) : entity;
+    const bounds = forWalking && entity.kind === 'npc'
+      ? (entity.expandedNpcId || entityOpenWorldNpcIds[entity.id]
+        ? { x: Math.floor(entity.x), y: Math.floor(entity.y), w: 1, h: 1 }
+        : !expansionRegion && region === 'farm-village'
+          ? getVillageResidentWalkingBounds(VILLAGE_ART_MODE, entity)
+          : entity)
+      : entity;
     return x >= bounds.x && x < bounds.x + bounds.w && y >= bounds.y && y < bounds.y + bounds.h;
   });
 }
@@ -1266,8 +1459,11 @@ function getDomWorldCameraStyle(
 
   const availableWidth = Math.max(220, viewport.width - inventoryRailWidth);
   const availableHeight = Math.max(1, viewport.height - (usesTouchLayout(viewport) ? dialogueBarHeight + getMobileControlsHeight(viewport) : 0));
-  const scale = Math.max(getWorldScale(viewport, availableWidth, availableHeight, worldPixelW, worldPixelH),
-    EXPANDED_VILLAGE_ENABLED && scene==='outside' && region==='farm-village' ? Math.max(1,viewport.width/1024,viewport.height/704) : 0);
+  const scale = Math.max(
+    getWorldScale(viewport, availableWidth, availableHeight, worldPixelW, worldPixelH),
+    mode === 'follow' && !usesTouchLayout(viewport) ? Math.max(1.5, availableWidth / worldPixelW, availableHeight / worldPixelH) : 0,
+    EXPANDED_VILLAGE_ENABLED && scene==='outside' && region==='farm-village' ? Math.max(1,viewport.width/1024,viewport.height/704) : 0,
+  );
   const scaledWorldW = worldPixelW * scale;
   const scaledWorldH = worldPixelH * scale;
   const feet = {x: (player.x + 0.5) * TILE, y: (player.y + 0.5) * TILE};
@@ -1320,7 +1516,18 @@ export function MossbellFarmGame() {
   const [typedNameLength, setTypedNameLength] = useState(0);
   const [restoredGameProgress] = useState(() => loadGameProgress());
   const [restoredInteriorSave] = useState(() => loadInteriorSave());
-  const [activeInterior, setActiveInterior] = useState<InteriorId | null>(restoredInteriorSave.currentInterior);
+  const [restoredExpandedInterior] = useState<ExpandedInteriorId | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const saved = window.localStorage.getItem(EXPANDED_INTERIOR_STORAGE_KEY);
+      return isExpandedInteriorId(saved) ? saved : null;
+    } catch {
+      return null;
+    }
+  });
+  const [activeInterior, setActiveInterior] = useState<AnyInteriorId | null>(
+    restoredExpandedInterior ?? restoredInteriorSave.currentInterior,
+  );
   const [scene, setScene] = useState<SceneId>(() => activeInterior ? 'interior' : 'outside');
   const [openWorldState, setOpenWorldState] = useState<OpenWorldState>(() => {
     const restoredWorld = loadOpenWorldState();
@@ -1332,9 +1539,15 @@ export function MossbellFarmGame() {
       positions: { ...restoredWorld.positions, [region]: getSafeRegionPosition(region, position) },
     };
   });
-  const [player, setPlayer] = useState<Player>(() => activeInterior
-    ? { ...INTERIOR_INFO[activeInterior].entry, walking: false, step: 0 }
-    : { ...openWorldState.positions[openWorldState.currentRegion], walking: false, step: 0 });
+  const [player, setPlayer] = useState<Player>(() => {
+    if (restoredExpandedInterior) {
+      return { ...EXPANDED_INTERIOR_INFO[restoredExpandedInterior].entry, walking: false, step: 0 };
+    }
+    if (restoredInteriorSave.currentInterior) {
+      return { ...INTERIOR_INFO[restoredInteriorSave.currentInterior].entry, walking: false, step: 0 };
+    }
+    return { ...openWorldState.positions[openWorldState.currentRegion], walking: false, step: 0 };
+  });
   const [dialogue, setDialogue] = useState<Dialogue | null>(null);
   const [dialoguePage, setDialoguePage] = useState(0);
   const [journal, setJournal] = useState<string[]>(restoredGameProgress.journal);
@@ -1348,7 +1561,12 @@ export function MossbellFarmGame() {
   const [showLabels, setShowLabels] = useState(false);
   const [showHints, setShowHints] = useState(true);
   const [restoredPlacements] = useState(() => recoverVillagePlacements(loadFarmState(), loadVillageLifeState()));
-  const [farmState, setFarmState] = useState<FarmState>(restoredPlacements.farm);
+  const [farmState, setFarmState] = useState<FarmState>(() => {
+    const { farm, life } = restoredPlacements;
+    // An old receipt has no date. Keep the full crate until the next sleep.
+    return farm.marketDelivery.length && farm.marketDeliveryDay === undefined
+      ? { ...farm, marketDeliveryDay: life.day } : farm;
+  });
   const [savedQuestStage, setQuestStage] = useState<QuestStage>(() =>
     restoredGameProgress.marketReceiptRequired && !farmState.marketDelivery.length ? 'deliver-market' : restoredGameProgress.questStage);
   const questStage = farmState.marketDelivery.length ? 'complete' : savedQuestStage;
@@ -1359,9 +1577,12 @@ export function MossbellFarmGame() {
   const [lingeringMeeting, setLingeringMeeting] = useState<InteriorId | 'market' | null>(null);
   const junInRoom = meetingJun || (activeInterior !== null && activeInterior === lingeringMeeting);
   const vendorsAtStall = marketReunion || lingeringMeeting === 'market';
-  const marketDisplayCrops: readonly CropType[] = questStage === 'complete' && !farmState.marketDelivery.length
-    ? LEGACY_MARKET_STOCK : farmState.marketDelivery;
   const [villageLifeState, setVillageLifeState] = useState<VillageLifeState>(restoredPlacements.life);
+  const marketDisplayCrops: readonly CropType[] = useMemo(() =>
+    questStage === 'complete' && !farmState.marketDelivery.length
+      ? LEGACY_MARKET_STOCK : getMarketDisplayCrops(farmState, villageLifeState.day),
+  [farmState, questStage, villageLifeState.day]);
+  const heardSoupGreeting = useRef(false);
   const [seasonState, setSeasonState] = useState<SeasonState>(() => loadSeasonState(villageLifeState.day));
   const [weatherState, setWeatherState] = useState<WeatherState>(() => loadWeatherState(seasonState));
   const [festivalState, setFestivalState] = useState<FestivalState>(() => loadFestivalState());
@@ -1401,6 +1622,52 @@ export function MossbellFarmGame() {
   const [audioTrack, setAudioTrack] = useState<AudioTrackId | 'silent'>('silent');
   const [playerAction, setPlayerAction] = useState<{ kind: PlayerAction; frame: number } | null>(null);
   const [viewport, setViewport] = useState<ViewportSize>(getInitialViewport);
+  const [cameraViewMode, setCameraViewMode] = useState(loadCameraViewMode);
+  function toggleCameraView() {
+    const next = cameraViewMode === 'overview' ? 'follow' : 'overview';
+    setCameraViewMode(next);
+    try {
+      window.localStorage.setItem(CAMERA_VIEW_KEY, next);
+    } catch {
+      // The switch still works for this session when storage is unavailable.
+    }
+  }
+  const [activeExpansionRegion, setActiveExpansionRegion] = useState<AnyExpansionRegionId | null>(() => (
+    restoredExpandedInterior ? EXPANDED_INTERIOR_INFO[restoredExpandedInterior].returnRegion : null
+  ));
+  const [discoveredExpansion, setDiscoveredExpansion] = useState<AnyExpansionRegionId[]>(() => {
+    if (typeof window === 'undefined') return [];
+    const list: AnyExpansionRegionId[] = [];
+    try {
+      if (window.localStorage.getItem(SUNMEADOW_STORAGE_KEY) === '1') list.push(SUNMEADOW_REGION_ID);
+      const saved = window.localStorage.getItem(EXPANSION_DISCOVERY_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (typeof item === 'string' && !list.includes(item as AnyExpansionRegionId)) {
+              list.push(item as AnyExpansionRegionId);
+            }
+          }
+        }
+      }
+    } catch {
+      // Non-fatal recovery
+    }
+    return list;
+  });
+  const inSunmeadow = activeExpansionRegion !== null;
+  const sunmeadowDiscovered = discoveredExpansion.includes(SUNMEADOW_REGION_ID);
+  const [chronicleState, setChronicleState] = useState<ChronicleState>(() => loadChronicleState());
+  const chronicleStateRef = useRef(chronicleState);
+  chronicleStateRef.current = chronicleState;
+  const [chronicleCutscene, setChronicleCutscene] = useState<ChronicleCutsceneData | null>(null);
+  const [jobState, setJobState] = useState<JobState>(() => loadJobState());
+  const [jobGuildOpen, setJobGuildOpen] = useState(false);
+  const [jobToast, setJobToast] = useState<{ id: number; title: string; detail: string; tone: string } | null>(null);
+  const jobStateRef = useRef(jobState);
+  const jobToastTimerRef = useRef<number | null>(null);
+  jobStateRef.current = jobState;
   const [requestedRenderer] = useState<GameRenderer>(parseGameRenderer);
   const useCodeBarn = USE_CODE_BARN;
   const useCodeVillage = VILLAGE_ART_MODE === 'code';
@@ -1425,7 +1692,7 @@ export function MossbellFarmGame() {
   const movePlayerRef = useRef<(direction: Direction) => void>(() => undefined);
   const interactRef = useRef<() => void>(() => undefined);
   const stopWalkingRef = useRef<() => void>(() => undefined);
-  const villageClockStartedAtRef = useRef(Date.now());
+  const villageClockLastTickRef = useRef(Date.now());
   const celebrationTimerRef = useRef<number | null>(null);
   const harvestFeedbackTimerRef = useRef<number | null>(null);
   const farmActionFeedbackTimerRef = useRef<number | null>(null);
@@ -1470,7 +1737,7 @@ export function MossbellFarmGame() {
   const playerActionTimerRefs = useRef<number[]>([]);
   const storyActionSequenceRef = useRef(0);
   const storyCutsceneTimerRef = useRef<number | null>(null);
-  const gameplayInputEnabled = gameStarted && !menuOpen && !commerceView && !storyCutscene && !regionTransition && !interiorTransition && !mobileInventoryOpen && !dialogue;
+  const gameplayInputEnabled = gameStarted && !menuOpen && !jobGuildOpen && !commerceView && !storyCutscene && !chronicleCutscene && !regionTransition && !interiorTransition && !mobileInventoryOpen && !dialogue;
   const gameplayInputEnabledRef = useRef(gameplayInputEnabled);
   gameplayInputEnabledRef.current = gameplayInputEnabled;
   const advanceDialogue = useCallback(() => {
@@ -1482,7 +1749,7 @@ export function MossbellFarmGame() {
         setLateMarketStage(stage => advanceLateMarket(questStage, stage, event));
         setJournal(entries => addUnique(entries, dialogue.journalTitle));
         if (event === 'visit-market') setLingeringMeeting('market');
-        else if (event === 'talk-jun') setLingeringMeeting(activeInterior);
+        else if (event === 'talk-jun') setLingeringMeeting(activeInterior && !isExpandedInteriorId(activeInterior) ? activeInterior : null);
       }
       setDialogue(null);
       setDialoguePage(0);
@@ -1504,14 +1771,27 @@ export function MossbellFarmGame() {
   }, [gameplayInputEnabled]);
 
   const villageTime = getVillageTime(timeMode, villageElapsedMs);
+  const hanaCooking = isPotatoSoupDay(farmState, villageLifeState.day) && !villageTime.isNight;
+  const milkCartReady = lateMarketStage === 'complete' && foragingState.crafted.includes('milk-handcart') && !foragingState.milkCartDelivered;
+  const junHasCart = lateMarketStage === 'complete' && foragingState.milkCartDelivered;
+  const morningMs = villageElapsedMs % VILLAGE_DAY_DURATION_MS;
+  const scheduledStop = getMilkCartStop(villageTime.phase, villageTime.clock);
+  const awaitingMilk = junHasCart && foragingState.milkCartMarketDay !== villageLifeState.day
+    && !EXPANDED_VILLAGE_ENABLED && scheduledStop === 'market';
+  const milkRun = useMemo(() => awaitingMilk ? getMilkRun(morningMs) : null, [awaitingMilk, morningMs]);
+  const milkCartStop = !junHasCart ? null : dialogue?.milkCartHandoff ? 'market'
+    : milkRun ? 'road' : scheduledStop;
   const currentRegion = openWorldState.currentRegion;
-  const outsideWorldSize = getRegionWorldSize(currentRegion);
-  const villageOutside = gameStarted && scene === 'outside' && currentRegion === 'farm-village';
+  const activeAreaId: PhaserRegionId = activeExpansionRegion ?? currentRegion;
+  const activeJobDef = JOB_DEFINITIONS[jobState.activeJob];
+  const activeJobLevel = getJobLevelInfo(jobState.xpByJob[jobState.activeJob], jobState.activeJob);
+  const outsideWorldSize = activeExpansionRegion ? { width: OUTSIDE_WORLD_W, height: OUTSIDE_WORLD_H } : getRegionWorldSize(currentRegion);
+  const villageOutside = gameStarted && scene === 'outside' && !activeExpansionRegion && currentRegion === 'farm-village';
   const expandedActive = EXPANDED_VILLAGE_ENABLED && villageOutside;
   const codeVillageActive = useCodeVillage && gameStarted && (scene === 'interior' || currentRegion === 'farm-village');
   const frontageActive = useFrontage && villageOutside;
   const isometricVillage = expandedActive || frontageActive;
-  const fullMapOverview = scene === 'outside' && isLandRegion(currentRegion) && !isometricVillage;
+  const fullMapOverview = scene === 'outside' && isLandRegion(currentRegion) && !isometricVillage && cameraViewMode === 'overview';
   const illustratedVillage = villageOutside && !isometricVillage && !codeVillageActive;
   const displayAsset = useCallback((asset:string,id='',pose:ActorPose={}) => {
     if(!codeVillageActive)return asset;
@@ -1529,7 +1809,7 @@ export function MossbellFarmGame() {
     setPhaserCameraView(null);
   }, [usePhaserOutdoor]);
   const effectiveRenderer: GameRenderer = usePhaserOutdoor ? 'phaser' : 'dom';
-  const currentInteriorInfo = activeInterior ? INTERIOR_INFO[activeInterior] : null;
+  const currentInteriorInfo = activeInterior ? getAnyInteriorMeta(activeInterior) : null;
   const activeFestival = getActiveFestival(seasonState);
   const todayDemandItems = getDailyDemandItems(seasonState);
   const activeFestivalCompleted = activeFestival ? hasCompletedFestival(festivalState, activeFestival.id, seasonState.year) : false;
@@ -1547,9 +1827,17 @@ export function MossbellFarmGame() {
     const festivalIndex = id === 'farmer-hana' ? 1 : 2;
     const festivalPosition = FESTIVAL_NPC_POSITIONS[festivalIndex];
     const route = VILLAGE_NPC_PATROLS[id][villageTime.phase];
-    const stall = VILLAGE_BUILDING_LAYOUT.market;
-    const position = vendorsAtStall
-      ? { x: id === 'farmer-hana' ? stall.x - 1 : stall.x + stall.w, y: stall.y + stall.h - 2,
+    const junParking = id === 'rancher-jun' && milkCartStop === 'barn' && villageTime.phase === 'sunset' && !activeFestival;
+    const worksite = junParking ? VILLAGE_BUILDING_LAYOUT.barn : VILLAGE_BUILDING_LAYOUT.market;
+    const junSelling = id === 'rancher-jun' && (milkCartReady || (milkCartStop === 'market' && !activeFestival));
+    const cottage = VILLAGE_BUILDING_LAYOUT.hanaCottage;
+    const cooking = id === 'farmer-hana' && hanaCooking;
+    const position = id === 'rancher-jun' && milkRun ? milkRun.jun : cooking
+      // Her boots stay on the garden edge. The lane above the travel post stays open.
+      ? { x: cottage.x - 4 / TILE, y: cottage.y + cottage.h - 2 + 1 / TILE,
+        facing: 'left' as const, frame: NPC_IDLE_FRAME, moving: false }
+      : junParking || junSelling || vendorsAtStall
+      ? { x: id === 'farmer-hana' ? worksite.x - 1 : worksite.x + worksite.w, y: worksite.y + worksite.h - 2,
         facing: id === 'farmer-hana' ? 'right' as const : 'left' as const, frame: NPC_IDLE_FRAME, moving: false }
       : activeFestival && currentRegion === 'farm-village'
       ? { ...festivalPosition, facing: 'down' as const, frame: NPC_IDLE_FRAME, moving: false }
@@ -1565,6 +1853,8 @@ export function MossbellFarmGame() {
       w: 1,
       h: 2,
       range: 1.8,
+      // Address her across the pot without giving it a collision tile.
+      interactionArea: cooking ? { x: cottage.x - 1, y: position.y + 1, w: 2, h: 1 } : undefined,
       sprite: getNpcSprite(lifeNpcRemasterIds[id], position.facing, position.frame, position.moving),
       label: info.role,
       prompt: `${info.name}에게 오늘의 생활 이야기를 듣는다.`,
@@ -1575,7 +1865,7 @@ export function MossbellFarmGame() {
       npcFrame: position.frame,
       npcFacing: position.facing,
     };
-  }), [activeFestival, currentRegion, vendorsAtStall, npcMotionTick, villageTime.phase]);
+  }), [activeFestival, currentRegion, hanaCooking, milkCartReady, milkCartStop, milkRun, vendorsAtStall, npcMotionTick, villageTime.phase]);
   const openWorldNpcEntities = useMemo<Entity[]>(() => (Object.keys(OPEN_WORLD_NPC_INFO) as OpenWorldNpcId[])
     .filter((id) => OPEN_WORLD_NPC_INFO[id].region === currentRegion)
     .map((id) => {
@@ -1731,17 +2021,137 @@ export function MossbellFarmGame() {
       tags: ['Main Story', 'Summer', ready ? 'Ready' : 'Missing materials'],
     };
   }, [currentRegion, storyState.chapters.summer, storyState.progress]);
+  const classicActiveInterior: InteriorId | null = activeInterior && !isExpandedInteriorId(activeInterior) ? activeInterior : null;
   const currentInteriorEntities = useMemo(
-    () => activeInterior
-      ? [...getInteriorEntities(activeInterior), ...getInteriorActorEntities(activeInterior, villageTime.phase, lifeFrame, junInRoom)]
-      : [],
-    [activeInterior, lifeFrame, junInRoom, villageTime.phase],
+    () => {
+      if (!activeInterior) return [];
+      if (isExpandedInteriorId(activeInterior)) return getExpandedInteriorEntities(activeInterior);
+      return [
+        ...getInteriorEntities(activeInterior),
+        ...getInteriorActorEntities(activeInterior, villageTime.phase, lifeFrame, junInRoom)
+          .filter(actor => !hanaCooking || actor.id !== 'indoorHana'),
+      ];
+    },
+    [activeInterior, hanaCooking, lifeFrame, junInRoom, villageTime.phase],
   );
+  const expandedNpcEntities = useMemo<Entity[]>(() => {
+    const targetRegion = activeExpansionRegion ?? currentRegion;
+    if (isFrontierRegionId(targetRegion)) {
+      return getFrontierNpcsForRegion(targetRegion).map((npc) => {
+        const pose = getNpcPatrolPose(npc.patrol[villageTime.phase], npcMotionTick);
+        const sprite = pose.moving
+          ? `${npc.spriteBase}/walk-${pose.frame % 2}.png`
+          : `${npc.spriteBase}/idle.png`;
+        return {
+          id: npc.entityId as EntityId,
+          scene: 'outside',
+          name: `${npc.name} · ${npc.role}`,
+          kind: 'npc',
+          x: pose.x,
+          y: pose.y,
+          w: 1,
+          h: 1,
+          range: 2.1,
+          sprite,
+          label: npc.label,
+          prompt: `${npc.name}에게 말을 걸어 보세요.`,
+          journalTitle: `${npc.role} ${npc.name}`,
+          dialogue: npc.greeting(villageTime.phase, seasonState.season, jobState.activeJob, chronicleState),
+          tags: ['Frontier Resident', npc.role],
+          npcMotion: pose.moving ? 'walking' : 'idle',
+          npcFrame: pose.frame,
+          npcFacing: pose.facing,
+          expandedNpcId: npc.id,
+          expandedSpriteBase: npc.spriteBase,
+          portraitOverride: npc.portrait,
+        };
+      });
+    }
+    return getExpandedNpcsForRegion(targetRegion).map((npc) => {
+      const pose = getNpcPatrolPose(npc.patrol[villageTime.phase], npcMotionTick);
+      const sprite = pose.moving
+        ? `${npc.spriteBase}/walk-${pose.frame % 2}.png`
+        : `${npc.spriteBase}/idle.png`;
+      return {
+        id: npc.entityId as EntityId,
+        scene: 'outside',
+        name: `${npc.name} · ${npc.role}`,
+        kind: 'npc',
+        x: pose.x,
+        y: pose.y,
+        w: 1,
+        h: 1,
+        range: 2.1,
+        sprite,
+        label: npc.label,
+        prompt: `${npc.name}에게 말을 걸어 보세요.`,
+        journalTitle: `${npc.role} ${npc.name}`,
+        dialogue: npc.greeting(villageTime.phase, seasonState.season, jobState.activeJob),
+        tags: ['Resident', npc.role],
+        npcMotion: pose.moving ? 'walking' : 'idle',
+        npcFrame: pose.frame,
+        npcFacing: pose.facing,
+        opensJobGuild: npc.opensJobGuild,
+        expandedNpcId: npc.id,
+        expandedSpriteBase: npc.spriteBase,
+        portraitOverride: npc.portrait,
+      };
+    });
+  }, [activeExpansionRegion, chronicleState, currentRegion, jobState.activeJob, npcMotionTick, seasonState.season, villageTime.phase]);
+
+  const sunmeadowLandmarkEntities = useMemo<Entity[]>(() => {
+    if (activeExpansionRegion === SUNMEADOW_REGION_ID) {
+      return SUNMEADOW_LANDMARKS.map((landmark) => ({
+        id: `sunmeadow-${landmark.id}` as EntityId,
+        scene: 'outside' as const,
+        name: landmark.name,
+        kind: 'door' as const,
+        x: landmark.doorX,
+        y: landmark.doorY,
+        w: 1,
+        h: 1,
+        range: 2.0,
+        label: landmark.label,
+        prompt: getExpandedInteriorIdForLandmark(`sunmeadow-${landmark.id}`)
+          ? `${landmark.name} 안으로 들어가기`
+          : `${landmark.name} 살펴보기`,
+        journalTitle: `해바라기 광장 · ${landmark.name}`,
+        dialogue: [...landmark.dialogue],
+        tags: ['Sunmeadow Plaza', landmark.label],
+        opensJobGuild: landmark.opensJobGuild,
+      }));
+    }
+    if (activeExpansionRegion && isFrontierRegionId(activeExpansionRegion)) {
+      return FRONTIER_LANDMARKS
+        .filter((landmark) => landmark.region === activeExpansionRegion)
+        .map((landmark) => ({
+          id: landmark.id as EntityId,
+          scene: 'outside' as const,
+          name: landmark.name,
+          kind: 'door' as const,
+          x: landmark.doorX,
+          y: landmark.doorY,
+          w: 1,
+          h: 1,
+          range: landmark.range,
+          label: landmark.label,
+          prompt: landmark.entersInterior ? `${landmark.name} 들어가기` : `${landmark.name} 살펴보기`,
+          journalTitle: `${FRONTIER_REGION_INFO[landmark.region].koName} · ${landmark.name}`,
+          dialogue: [...landmark.dialogue],
+          tags: [FRONTIER_REGION_INFO[landmark.region].label, landmark.label],
+        }));
+    }
+    return [];
+  }, [activeExpansionRegion]);
+
   const currentEntities = useMemo(
     () => {
       if (scene === 'interior') return currentInteriorEntities;
+      if (activeExpansionRegion) {
+        return [...sunmeadowLandmarkEntities, ...expandedNpcEntities];
+      }
       if (currentRegion === 'farm-village') {
-        const villageEntities = [...outsideEntities, ...lifeNpcEntities, ...(travelPostEntity ? [travelPostEntity] : [])]
+        const villageEntities = [...outsideEntities, ...lifeNpcEntities, ...expandedNpcEntities, ...(travelPostEntity ? [travelPostEntity] : [])]
           .map((entity) => entity.id === 'villageKeeper'
             ? {
               ...entity,
@@ -1756,29 +2166,30 @@ export function MossbellFarmGame() {
       }
       return [
         ...openWorldNpcEntities,
+        ...expandedNpcEntities,
         ...(travelPostEntity ? [travelPostEntity] : []),
         ...(waterMarkerEntity ? [waterMarkerEntity] : []),
         ...(seaRouteEntity ? [seaRouteEntity] : []),
         ...(mineCavernEntity ? [mineCavernEntity] : []),
       ];
     },
-    [currentInteriorEntities, currentRegion, festivalEntity, lifeNpcEntities, mineCavernEntity, openWorldNpcEntities, scene, seaRouteEntity, travelPostEntity, villageKeeperPose, waterMarkerEntity],
+    [activeExpansionRegion, currentInteriorEntities, currentRegion, expandedNpcEntities, festivalEntity, lifeNpcEntities, mineCavernEntity, openWorldNpcEntities, scene, seaRouteEntity, sunmeadowLandmarkEntities, travelPostEntity, villageKeeperPose, waterMarkerEntity],
   );
   const canTillFarmCell = useCallback((x: number, y: number) => {
-    if (scene !== 'outside' || currentRegion !== 'farm-village') return false;
+    if (scene !== 'outside' || inSunmeadow || currentRegion !== 'farm-village') return false;
     if (!isFarmVillageTillableTerrain(x, y) || isRanchAreaCell(x, y)) return false;
     return !isBlockedByEntity(x, y, scene, currentRegion, currentEntities, activeInterior, villageLifeState.fencePieces);
-  }, [activeInterior, currentEntities, currentRegion, scene, villageLifeState.fencePieces]);
+  }, [activeInterior, currentEntities, currentRegion, inSunmeadow, scene, villageLifeState.fencePieces]);
   const nearbyFarmPlot = useMemo(
-    () => scene === 'outside' && currentRegion === 'farm-village' ? getFarmInteractionTarget(player, farmState.plots) : null,
-    [currentRegion, farmState.plots, player, scene],
+    () => scene === 'outside' && !inSunmeadow && currentRegion === 'farm-village' ? getFarmInteractionTarget(player, farmState.plots) : null,
+    [currentRegion, farmState.plots, inSunmeadow, player, scene],
   );
   const questStock = getFirstQuestStock(farmState, shippingState.entries);
   const seedCount = Object.values(economyState.seedInventory).reduce((total, count) => total + count, 0);
-  const episodeGuide = questStage === 'complete' ? getLateMarketGuide(lateMarketStage, activeInterior) : undefined;
+  const episodeGuide = questStage === 'complete' ? getLateMarketGuide(lateMarketStage, classicActiveInterior) : undefined;
   const questGuide = episodeGuide ?? getFirstQuestGuide(questStage, harvestCount, farmState.plots, {
     ...questStock,
-    interior: activeInterior,
+    interior: classicActiveInterior,
     nearbyPlotId: nearbyFarmPlot?.id,
     cropInfo: FARM_CROP_INFO,
     shelfVisited: currentInteriorEntities.some(entity => entity.id === 'shopSeedShelf' && journal.includes(entity.journalTitle)),
@@ -1791,16 +2202,14 @@ export function MossbellFarmGame() {
   );
   const specialGateNearby = scene === 'outside' && Boolean(nearby && ['coastBoatDock', 'seaReturnBuoy', 'mineCavernGate', 'cavernReturnLift'].includes(nearby.id));
   const fenceBuildMode = scene === 'outside' && fenceHammerSelected && !specialGateNearby;
-  const episodeInteraction = Boolean(!fenceBuildMode && episodeGuide && nearby && (nearby.id === episodeGuide.targetId ||
-    ((meetingJun || marketReunion) && nearby.id === 'rancherJun') || (marketReunion && nearby.id === 'farmerHana')));
   const farmBuildTarget = useMemo(
-    () => scene === 'outside' && currentRegion === 'farm-village' && farmState.selectedTool === 'hoe' && !fishingRodSelected && !pickaxeSelected && !fenceHammerSelected
+    () => scene === 'outside' && !inSunmeadow && currentRegion === 'farm-village' && farmState.selectedTool === 'hoe' && !fishingRodSelected && !pickaxeSelected && !fenceHammerSelected
       ? getFarmBuildTarget(player, farmState.plots, canTillFarmCell)
       : null,
-    [canTillFarmCell, currentRegion, farmState.plots, farmState.selectedTool, fenceHammerSelected, fishingRodSelected, pickaxeSelected, player, scene],
+    [canTillFarmCell, currentRegion, farmState.plots, farmState.selectedTool, fenceHammerSelected, fishingRodSelected, inSunmeadow, pickaxeSelected, player, scene],
   );
   const canPlaceRanchFenceCell = useCallback((x: number, y: number) => {
-    if (scene !== 'outside' || currentRegion !== 'farm-village') return false;
+    if (scene !== 'outside' || inSunmeadow || currentRegion !== 'farm-village') return false;
     if (isVillageForestFootpath(x, y)) return false;
     if (x <= 0 || x >= outsideWorldSize.width - 1 || y <= 0 || y >= outsideWorldSize.height - 1) return false;
     if (x === player.x && y === player.y) return false;
@@ -1813,9 +2222,9 @@ export function MossbellFarmGame() {
       const position = getAnimalPosition(id, villageTime.phase, lifeFrame);
       return Math.abs(position.x - x) < 0.7 && Math.abs(position.y - y) < 0.7;
     });
-  }, [currentEntities, currentRegion, farmState.plots, lifeFrame, player.x, player.y, scene, villageTime.phase]);
+  }, [currentEntities, currentRegion, farmState.plots, inSunmeadow, lifeFrame, outsideWorldSize.height, outsideWorldSize.width, player.x, player.y, scene, villageTime.phase]);
   const ranchFenceTarget = useMemo<RanchFenceTarget | null>(() => {
-    if (!fenceHammerSelected || scene !== 'outside' || currentRegion !== 'farm-village') return null;
+    if (!fenceHammerSelected || scene !== 'outside' || inSunmeadow || currentRegion !== 'farm-village') return null;
     const [deltaX, deltaY] = directionDelta[player.facing];
     const x = player.x + deltaX;
     const y = player.y + deltaY;
@@ -1823,22 +2232,24 @@ export function MossbellFarmGame() {
     if (existing) return { id: existing.id, x, y, action: 'remove', kind: existing.kind };
     if (!canPlaceRanchFenceCell(x, y)) return null;
     return { id: `ranch-fence-${x}-${y}`, x, y, action: 'place', kind: ranchBuildPiece };
-  }, [canPlaceRanchFenceCell, currentRegion, fenceHammerSelected, player.facing, player.x, player.y, ranchBuildPiece, scene, villageLifeState.fencePieces]);
+  }, [canPlaceRanchFenceCell, currentRegion, fenceHammerSelected, inSunmeadow, player.facing, player.x, player.y, ranchBuildPiece, scene, villageLifeState.fencePieces]);
   const fishingCastTarget = useMemo(
-    () => scene === 'outside' && fishingRodSelected && fishingSession.status === 'idle'
+    () => scene === 'outside' && !inSunmeadow && fishingRodSelected && fishingSession.status === 'idle'
       ? getFishingCastTarget(player, currentRegion)
       : null,
-    [currentRegion, fishingRodSelected, fishingSession.status, player, scene],
+    [currentRegion, fishingRodSelected, fishingSession.status, inSunmeadow, player, scene],
   );
   const activeFishingSpot = fishingSession.spot;
   const fishingHasPriority = fishingSession.status !== 'idle' || Boolean(fishingCastTarget);
+  const episodeInteraction = Boolean(!fenceBuildMode && !fishingHasPriority && episodeGuide && nearby && (nearby.id === episodeGuide.targetId ||
+    ((meetingJun || marketReunion) && nearby.id === 'rancherJun') || (marketReunion && !hanaCooking && nearby.id === 'farmerHana')));
   const nearbyAnimal = useMemo(
-    () => scene === 'outside' && currentRegion === 'farm-village' && !villageTime.isNight ? getNearestAnimal(player, villageTime.phase, lifeFrame) : null,
-    [currentRegion, lifeFrame, player, scene, villageTime.isNight, villageTime.phase],
+    () => scene === 'outside' && !inSunmeadow && currentRegion === 'farm-village' && !villageTime.isNight ? getNearestAnimal(player, villageTime.phase, lifeFrame) : null,
+    [currentRegion, inSunmeadow, lifeFrame, player, scene, villageTime.isNight, villageTime.phase],
   );
   const nearbyForageNode = useMemo(
-    () => scene === 'outside' ? getNearestForageNode(foragingState, currentRegion, player) : null,
-    [currentRegion, foragingState, player, scene],
+    () => scene === 'outside' && !inSunmeadow ? getNearestForageNode(foragingState, currentRegion, player) : null,
+    [currentRegion, foragingState, inSunmeadow, player, scene],
   );
   const canShowFarmHint = !fishingHasPriority && !fenceHammerSelected && !nearbyAnimal;
   const huntingRegion = currentRegion === 'whisper-forest' || currentRegion === MINE_CAVERN_REGION_ID
@@ -1891,7 +2302,7 @@ export function MossbellFarmGame() {
   const playerFrames = PLAYER_WALK_SPRITES[player.facing];
   const playerFrameIndex = player.walking ? player.step % playerFrames.length : frontageActive || expandedActive ? 1 : 0;
   const playerSprite = playerAction ? PLAYER_ACTION_SPRITES[playerAction.kind][playerAction.frame] : playerFrames[playerFrameIndex];
-  const isSailing = scene === 'outside' && currentRegion === SEA_ROUTE_REGION_ID;
+  const isSailing = scene === 'outside' && !inSunmeadow && currentRegion === SEA_ROUTE_REGION_ID;
   const worldPlayerSprite = isSailing ? SEA_ROUTE_BOAT_ASSETS[player.facing] : playerSprite;
   const dialogueOpen = dialogue !== null;
   const isMobileInventory = usesTouchLayout(viewport);
@@ -1900,9 +2311,11 @@ export function MossbellFarmGame() {
   const dialoguePortraitNpc = speaker
     ? marketPortraits[speaker]
     : dialogue ? entityPortraitNpcIds[dialogue.id] : undefined;
-  const dialoguePortrait = dialogue && dialoguePortraitNpc
-    ? NPC_PORTRAITS[dialoguePortraitNpc][getDialoguePortraitExpression(dialogue)]
-    : null;
+  const dialoguePortrait = dialogue?.portraitOverride
+    ? dialogue.portraitOverride
+    : dialogue && dialoguePortraitNpc
+      ? NPC_PORTRAITS[dialoguePortraitNpc][getDialoguePortraitExpression(dialogue)]
+      : null;
   const {
     dialogueBarHeight,
     inventoryRailWidth,
@@ -1910,11 +2323,11 @@ export function MossbellFarmGame() {
   } = getGameChromeLayout(viewport, dialogueOpen);
   const questObjective = questGuide.instruction;
   const questPlot = farmState.plots.find(plot => plot.id === questGuide.plotId);
-  const questWaypoint = scene === 'outside' && currentRegion !== 'farm-village' ? undefined
+  const questWaypoint = scene === 'outside' && (inSunmeadow || currentRegion !== 'farm-village') ? undefined
     : questPlot ? { ...questPlot, w: 1, h: 1 } : currentEntities.find(entity => entity.id === questGuide.targetId);
-  const storyWaypoint = !episodeGuide && questStage === 'complete' && scene === 'outside' && currentRegion === storyDestination.region
+  const storyWaypoint = !episodeGuide && questStage === 'complete' && scene === 'outside' && !inSunmeadow && currentRegion === storyDestination.region
     ? currentEntities.find(entity => entity.id === storyDestination.entityId) : undefined;
-  const showMarketReceipt = currentRegion === 'farm-village' && scene === 'outside'
+  const showMarketReceipt = !inSunmeadow && currentRegion === 'farm-village' && scene === 'outside'
     && marketDisplayCrops.length === 3 && dialogue?.marketReceipt;
   const guideWaypoint = showMarketReceipt ? currentEntities.find(entity => entity.id === 'market') : questWaypoint ?? storyWaypoint;
   const mapEntities = currentEntities;
@@ -1945,14 +2358,14 @@ export function MossbellFarmGame() {
   ), 0);
   const inventoryItems = useMemo<InventoryItem[]>(() => {
     const items: Array<InventoryItem & { unlocked: boolean }> = [
-      ...foragingState.crafted.map((id): InventoryItem & { unlocked: boolean } => ({
+      ...foragingState.crafted.filter(id => id !== 'milk-handcart' || !foragingState.milkCartDelivered).map((id): InventoryItem & { unlocked: boolean } => ({
         id,
         name: CRAFT_RECIPES[id].label,
-        category: '제작 장비 · 사용 중',
+        category: id === 'milk-handcart' ? '장터에 가져갈 물건' : '제작 장비 · 사용 중',
         description: CRAFT_RECIPES[id].description,
         tab: 'bag',
         tone: 'tools',
-        ...(id === 'wood-basket' ? { icon: ShoppingBasket } : { asset: EFFECT_SPRITES.bobber }),
+        ...(id === 'wood-basket' ? { icon: ShoppingBasket } : { asset: id === 'milk-handcart' ? '/assets/village-landmarks/shipping-handcart.png' : EFFECT_SPRITES.bobber }),
         unlocked: true,
       })),
       {
@@ -1978,7 +2391,7 @@ export function MossbellFarmGame() {
       {
         id: 'tool-kit',
         name: '씨앗 꾸러미',
-        category: 'FARM',
+        category: '농장',
         description: '가방의 농장 탭에서 씨앗을 고른 뒤, 갈아 둔 밭에 심을 수 있어요.',
         tone: 'tools',
         tab: 'bag',
@@ -2027,6 +2440,16 @@ export function MossbellFarmGame() {
         unlocked: storyState.rewards.includes('bell-keepsake'),
       },
       {
+        id: 'chronicle-sky-compass',
+        name: '하늘의 별빛 나침반',
+        category: 'EASTERN CHRONICLE',
+        description: '과수원 풍차, 등불 온천, 천문대 성좌를 하나로 이은 수호자의 황동 나침반.',
+        tone: 'story',
+        tab: 'bag',
+        icon: Compass,
+        unlocked: chronicleState.keepsakes.includes('sky-compass'),
+      },
+      {
         id: 'festival-harvest-ribbon',
         name: FESTIVAL_INFO['harvest-night'].rewardLabel,
         category: 'FESTIVAL SOUVENIR',
@@ -2051,7 +2474,7 @@ export function MossbellFarmGame() {
       {
         id: 'farm-catalog',
         name: '씨앗 도감',
-        category: 'FARM',
+        category: '농장',
         description: '감자·딸기·당근·토마토·옥수수·호박의 수확 기록.',
         tone: 'harvest',
         tab: 'farm',
@@ -2061,8 +2484,8 @@ export function MossbellFarmGame() {
       ...FARM_CROPS.map((crop): InventoryItem & { unlocked: boolean } => ({
         id: farmInventoryItemIds[crop],
         name: FARM_CROP_INFO[crop].label,
-        category: 'HARVEST',
-        description: `${FARM_CROP_INFO[crop].description} · NORMAL ${farmState.qualityInventory[crop].normal} / SILVER ${farmState.qualityInventory[crop].silver} / GOLD ${farmState.qualityInventory[crop].gold}`,
+        category: '수확물',
+        description: FARM_CROP_INFO[crop].description,
         tone: FARM_CROP_INFO[crop].tone as InventoryTone,
         tab: 'farm',
         asset: CROP_ITEM_SPRITES[crop],
@@ -2158,7 +2581,7 @@ export function MossbellFarmGame() {
     ];
 
     return items.filter((item) => item.unlocked);
-  }, [farmState.inventory, farmState.qualityInventory, festivalState.souvenirs, fishBasketDescription, fishingState.discovered, fishingState.lastCaught, fishingState.totalCaught, foragingState, harvestCount, huntingState, openWorldState.discovered.length, questStage, questStageIndex, storyState.progress.letterRead, storyState.rewards, totalJournalCount, villageLifeState]);
+  }, [chronicleState.keepsakes, farmState.inventory, farmState.qualityInventory, festivalState.souvenirs, fishBasketDescription, fishingState.discovered, fishingState.lastCaught, fishingState.totalCaught, foragingState, harvestCount, huntingState, openWorldState.discovered.length, questStage, questStageIndex, storyState.progress.letterRead, storyState.rewards, totalJournalCount, villageLifeState]);
   const activeInventoryItems = useMemo(
     () => inventoryItems.filter((item) => item.tab === activeInventoryTab),
     [activeInventoryTab, inventoryItems],
@@ -2172,23 +2595,45 @@ export function MossbellFarmGame() {
   const VillageTimeIcon = villageTime.isNight ? Moon : Sun;
   const villageKeeperSprite = getNpcSprite('lumi', villageKeeperPose.facing, villageKeeperPose.frame);
   const celebrationCopy = celebration ? CELEBRATION_COPY[celebration.kind] : null;
-  const visibleFishingTarget = activeFishingSpot ?? fishingCastTarget;
+  const visibleFishingTarget = useMemo(() => {
+    const spot = activeFishingSpot ?? fishingCastTarget;
+    return illustratedVillage && spot?.habitat === 'pond' ? pondFloat(spot) : spot;
+  }, [activeFishingSpot, fishingCastTarget, illustratedVillage]);
+  const pond = useMemo<PondState | undefined>(() => illustratedVillage ? {
+    phase: villageTime.phase,
+    sunny: weatherState.weather === 'sunny' || weatherState.weather === 'windy',
+    cast: activeFishingSpot && fishingSession.status !== 'success' && fishingSession.status !== 'escaped'
+      ? visibleFishingTarget : null,
+  } : undefined, [illustratedVillage, villageTime.phase, weatherState.weather, activeFishingSpot, fishingSession.status, visibleFishingTarget]);
   const currentAmbientSprites = useMemo(
-    () => REGION_AMBIENT_SPRITES[currentRegion].filter((sprite) => (
-      sprite.kind !== 'water' && (sprite.kind !== 'window' || villageTime.isNight)
-    )).filter(sprite=>!expandedActive||sprite.id.includes('farm')||sprite.id.includes('shop'))
-      .map(sprite => {
-        if (illustratedVillage) return { ...sprite, ...illustratedVillageLights[sprite.id] };
-        if (!expandedActive) return sprite;
-        return { ...sprite, x: sprite.x + (sprite.id.includes('shop') ? 38 : 6), y: sprite.y + (sprite.id.includes('shop') ? 9 : 3) };
-      }),
-    [currentRegion, villageTime.isNight, expandedActive, illustratedVillage],
+    () => inSunmeadow
+      ? []
+      : REGION_AMBIENT_SPRITES[currentRegion].filter((sprite) => (
+        sprite.kind !== 'water' && (sprite.kind !== 'window' || villageTime.isNight)
+      )).filter(sprite=>!expandedActive||sprite.id.includes('farm')||sprite.id.includes('shop'))
+        .map(sprite => {
+          if (illustratedVillage) return { ...sprite, ...illustratedVillageLights[sprite.id] };
+          if (!expandedActive) return sprite;
+          return { ...sprite, x: sprite.x + (sprite.id.includes('shop') ? 38 : 6), y: sprite.y + (sprite.id.includes('shop') ? 9 : 3) };
+        }),
+    [currentRegion, inSunmeadow, villageTime.isNight, expandedActive, illustratedVillage],
   );
   const selectedGameTool = fenceHammerSelected ? 'fence-hammer' : pickaxeSelected ? 'pickaxe' : fishingRodSelected ? 'fishing-rod' : farmState.selectedTool;
   const sceneWorldWidth = getSceneWorldWidth(scene, currentRegion);
   const marketStallAsset = ['code-village:building:market-stall', ...marketDisplayCrops].join(':');
+  const soupSprites = useMemo(() => {
+    if (!hanaCooking || !villageOutside) return [];
+    const hana = lifeNpcEntities.find(entity => entity.id === 'farmerHana');
+    return hana ? getPotatoSoupSprites((hana.x + 0.5) * TILE, (hana.y + hana.h) * TILE, getEntityDepth(hana), npcMotionTick) : [];
+  }, [hanaCooking, lifeNpcEntities, npcMotionTick, villageOutside]);
+  const inspectingSign = dialogue?.lateMarketEvent === 'inspect-sign';
+  const canTurnSign = inspectingSign && lateMarketStage === 'sign' && dialoguePage === 0;
+  const dialogueActionLabel = canTurnSign ? '팻말 뒤집기' : dialogue && dialoguePage + 1 < dialogue.dialogue.length ? '다음' : '닫기';
+  const offerSign = lateMarketStage === 'sign' && gameplayInputEnabled && episodeInteraction && nearby?.id === 'market';
+  const holdMarketSign = illustratedVillage && (showMarketReceipt || offerSign || inspectingSign);
   const marketDecor = questStage !== 'complete' ? 'hidden'
-    : lateMarketStage === 'complete' || (dialogue?.lateMarketEvent === 'visit-market' && dialoguePage > 0) ? 'complete' : 'sign';
+    : lateMarketStage === 'complete' || (dialogue?.lateMarketEvent === 'visit-market' && dialoguePage > 0) ? 'complete'
+      : lateMarketStage !== 'sign' || (inspectingSign && !canTurnSign) ? 'turned' : 'sign';
   const sceneWorldHeight = getSceneWorldHeight(scene, currentRegion);
   const domWorldCameraStyle = useMemo(
     () => getDomWorldCameraStyle(player, viewport, scene, inventoryRailWidth, dialogueBarHeight, currentRegion,
@@ -2215,35 +2660,57 @@ export function MossbellFarmGame() {
   const labels = {
     found: forageFeedback && worldLabelPosition(forageFeedback.x * TILE, forageFeedback.y * TILE, -52),
     life: lifeFeedback && worldLabelPosition(lifeFeedback.x * TILE, lifeFeedback.y * TILE, -66),
-    catch: activeFishingSpot && worldLabelPosition(activeFishingSpot.bobberX * TILE, activeFishingSpot.bobberY * TILE, -112),
+      catch: activeFishingSpot && visibleFishingTarget && worldLabelPosition(visibleFishingTarget.bobberX * TILE, visibleFishingTarget.bobberY * TILE, -112),
     harvest: harvestFeedback && worldLabelPosition(harvestFeedback.x * TILE, harvestFeedback.y * TILE, -28),
-    quest: guideWaypoint && worldLabelPosition(Math.max(60, (guideWaypoint.x + guideWaypoint.w / 2) * TILE), (guideWaypoint.y + guideWaypoint.h) * TILE, showMarketReceipt ? -96 : questGuide.plotId ? -TILE * 1.5 : -8),
+    quest: guideWaypoint && worldLabelPosition(Math.max(60, (guideWaypoint.x + guideWaypoint.w / 2) * TILE), (guideWaypoint.y + guideWaypoint.h) * TILE, showMarketReceipt || (illustratedVillage && guideWaypoint.id === 'market') ? -96 : questGuide.plotId ? -TILE * 1.5 : -8),
     forage: nearbyForageNode && worldLabelPosition((nearbyForageNode.x + 0.5) * TILE, nearbyForageNode.y * TILE),
     fishing: fishingCastTarget && worldLabelPosition((fishingCastTarget.standX + 0.5) * TILE, fishingCastTarget.standY * TILE),
   };
   const activeWorldCameraStyle = usePhaserOutdoor ? phaserWorldCameraStyle : domWorldCameraStyle;
   const phaserSnapshot = useMemo<PhaserWorldSnapshot>(() => {
     const phaserRegion = getPhaserWorldRegion(currentRegion, seasonState.season);
-    const mapAsset = phaserRegion.mapAsset;
+    const mapAsset = activeExpansionRegion ? getFrontierMapAsset(activeExpansionRegion, seasonState.season) : phaserRegion.mapAsset;
     const entitySprites = currentEntities.flatMap<PhaserSpriteSnapshot>((entity) => {
       const asset = entity.id === 'market' && !illustratedVillage ? marketStallAsset
         : entity.id === 'shippingBox' && illustratedVillage ? '/assets/village-landmarks/shipping-handcart.png'
         : entity.id === 'barn' && useCodeBarn ? CODE_BARN_ASSET
         : entity.id === 'villageKeeper' ? villageKeeperSprite : entity.sprite;
       if (!asset) return [];
-      const isLifeNpc = Boolean(entityLifeNpcIds[entity.id] || entityOpenWorldNpcIds[entity.id]);
+      if (entity.expandedNpcId && entity.expandedSpriteBase) {
+        const frames = entity.npcMotion === 'walking'
+          ? [`${entity.expandedSpriteBase}/walk-0.png`, `${entity.expandedSpriteBase}/walk-1.png`]
+          : undefined;
+        return [{
+          id: `entity-${entity.id}`,
+          asset,
+          idleAsset: `${entity.expandedSpriteBase}/idle.png`,
+          x: entity.x * TILE - 8,
+          y: entity.y * TILE - 36,
+          width: 48,
+          height: 64,
+          depth: 14 + Math.round((entity.y + 1) * 10),
+          frames,
+          moveDurationMs: NPC_PATROL_TICK_MS,
+        }];
+      }
+      const isOpenWorldNpc = Boolean(entityOpenWorldNpcIds[entity.id]);
+      const isLifeNpc = Boolean(entityLifeNpcIds[entity.id] || isOpenWorldNpc);
       if (entity.id === 'villageKeeper') {
         return [{ id: `entity-${entity.id}`, asset, x: entity.x * TILE - 8, y: entity.y * TILE, width: 48, height: 64, depth: getEntityDepth(entity) }];
       }
       if (isLifeNpc) {
-        const frames = entity.id === 'farmerHana' && entity.npcMotion === 'walking'
+        const pulling = entity.id === 'rancherJun' && milkRun?.jun.moving;
+        const frames = pulling ? NPC_WALK_SPRITES.jun[milkRun.jun.facing]
+          : entity.id === 'farmerHana' && entity.npcMotion === 'walking'
           && (entity.npcFacing === 'left' || entity.npcFacing === 'right')
           ? NPC_WALK_SPRITES.hana[entity.npcFacing] : undefined;
         return [{
-          id: `entity-${entity.id}`, asset, x: entity.x * TILE - 8, y: entity.y * TILE,
-          width: 48, height: 64, depth: getEntityDepth(entity),
+          id: `entity-${entity.id}`, asset, x: entity.x * TILE - 8,
+          y: isOpenWorldNpc ? entity.y * TILE - 36 : entity.y * TILE,
+          width: 48, height: 64,
+          depth: isOpenWorldNpc ? 14 + Math.round((entity.y + 1) * 10) : getEntityDepth(entity),
           frames,
-          moveDurationMs: entity.id === 'farmerHana' ? NPC_PATROL_TICK_MS : undefined,
+          moveDurationMs: pulling ? MILK_RUN_TICK_MS : entity.id === 'farmerHana' ? NPC_PATROL_TICK_MS : undefined,
         }];
       }
       const entitySpriteHeight = entity.id === 'mailbox' ? 48 : entity.h * TILE;
@@ -2256,11 +2723,16 @@ export function MossbellFarmGame() {
         height: entitySpriteHeight,
         depth: getEntityDepth(entity),
       };
+      if (entity.id === 'barn' && milkCartStop === 'barn') return [sprite, ...getMilkCartSprites(sprite)];
       if (entity.id !== 'market') return [sprite];
       const stall = illustratedVillage ? getIllustratedMarketSprites(sprite, marketDisplayCrops) : [sprite];
-      return [...stall, ...getLateMarketSprites(sprite, marketDecor)];
+      const decor = getLateMarketSprites(sprite, marketDecor, milkCartStop);
+      // While held, this same board is presented at its world anchor as a touch target.
+      return [...stall, ...decor.map(part => holdMarketSign && part.id === 'late-market-sign' ? { ...part, alpha: 0 } : part)];
     });
-    const visibleFencePieces = currentRegion === 'farm-village' ? villageLifeState.fencePieces : [];
+    entitySprites.push(...soupSprites);
+    if (villageOutside && milkRun) entitySprites.push(...milkRun.sprites);
+    const visibleFencePieces = !inSunmeadow && currentRegion === 'farm-village' ? villageLifeState.fencePieces : [];
     const fenceSprites = illustratedVillage ? getIllustratedFenceSprites(visibleFencePieces, TILE) : visibleFencePieces.map<PhaserSpriteSnapshot>((piece) => {
       const orientation = getRanchFenceOrientation(visibleFencePieces, piece.x, piece.y);
       const scale = orientation === 'horizontal' ? 1.24 : orientation === 'vertical' ? 1.18 : 1.12;
@@ -2277,7 +2749,7 @@ export function MossbellFarmGame() {
         depth: 14 + (piece.y + 1) * 10,
       };
     });
-    const visibleFarmPlots = currentRegion === 'farm-village' ? farmState.plots : [];
+    const visibleFarmPlots = !inSunmeadow && currentRegion === 'farm-village' ? farmState.plots : [];
     const plots = visibleFarmPlots.map((plot, index) => {
       const ground: PhaserSpriteSnapshot = {
         id: `plot-${plot.id}-ground`,
@@ -2295,7 +2767,7 @@ export function MossbellFarmGame() {
         crop: cropAsset ? { ...ground, id: `plot-${plot.id}-crop`, asset: cropAsset, depth: ground.depth + 1 } : undefined,
       };
     });
-    const animals = currentRegion !== 'farm-village' || villageTime.isNight ? [] : ANIMAL_IDS.map((animalId) => {
+    const animals = inSunmeadow || currentRegion !== 'farm-village' || villageTime.isNight ? [] : ANIMAL_IDS.map((animalId) => {
       const animal = villageLifeState.animals[animalId];
       const info = ANIMAL_INFO[animalId];
       const position = getAnimalPosition(animalId, villageTime.phase, lifeFrame);
@@ -2389,17 +2861,22 @@ export function MossbellFarmGame() {
         });
       }
     }
-    getVisibleForageNodes(foragingState, currentRegion).forEach((node) => {
-      effects.push({
-        id: `forage-${node.id}`,
-        asset: FORAGE_ITEM_INFO[node.item].asset,
-        x: node.x * TILE,
-        y: node.y * TILE,
-        width: TILE,
-        height: TILE,
-        depth: 12 + (node.y + 1) * 10,
+    if (!inSunmeadow) {
+      getVisibleForageNodes(foragingState, currentRegion).forEach((node) => {
+        const size = node.tool === 'pickaxe' ? 28 : 25;
+        const insetX = Math.round((TILE - size) / 2);
+        const insetY = TILE - size - 1;
+        effects.push({
+          id: `forage-${node.id}`,
+          asset: FORAGE_ITEM_INFO[node.item].asset,
+          x: node.x * TILE + insetX,
+          y: node.y * TILE + insetY,
+          width: size,
+          height: size,
+          depth: 12 + (node.y + 1) * 10,
+        });
       });
-    });
+    }
     visibleHuntingTracks.forEach((track) => {
       effects.push({
         id: `hunt-track-${track.id}`,
@@ -2426,16 +2903,18 @@ export function MossbellFarmGame() {
 
     const hints = [] as PhaserWorldSnapshot['hints'];
     const hasFocusedWorldTarget = Boolean(nearbyFarmPlot || nearbyAnimal || farmBuildTarget || ranchFenceTarget || (!specialGateNearby && (nearbyHuntingTrack || nearbyHuntingEncounter || nearbyForageNode)));
-    if (gameplayInputEnabled && showHints && nearby && !hasFocusedWorldTarget && !(showMarketReceipt && nearby.id === 'market')) {
+    // The clickable waypoint already marks its target, including story NPCs.
+    if (gameplayInputEnabled && showHints && nearby && !hasFocusedWorldTarget && nearby.id !== guideWaypoint?.id) {
+      const isTallGroundedNpc = Boolean(nearby.expandedNpcId || entityOpenWorldNpcIds[nearby.id]);
       hints.push({
         id: `nearby-${nearby.id}`,
         x: nearby.x * TILE,
-        y: nearby.y * TILE,
+        y: isTallGroundedNpc ? nearby.y * TILE - 32 : nearby.y * TILE,
         width: nearby.w * TILE,
-        height: nearby.h * TILE,
+        height: isTallGroundedNpc ? nearby.h * TILE + 32 : nearby.h * TILE,
         depth: getEntityDepth(nearby) + 3,
         tone: 'nearby',
-        label: nearby.id === questGuide.targetId ? undefined : 'E',
+        label: isMobileInventory ? undefined : 'E',
       });
     }
     if (canShowFarmHint && nearbyFarmPlot && !farmBuildTarget) {
@@ -2494,12 +2973,15 @@ export function MossbellFarmGame() {
     const playerHeight = isSailing ? 80 : 64;
     const snapshot:PhaserWorldSnapshot = {
       isometric: isometricVillage,
-      revision: `${currentRegion}-${marketDecor}-${seasonState.year}-${seasonState.season}-${seasonState.day}-${villageTime.phase}-${lifeFrame}-${npcMotionTick}-${player.x}-${player.y}-${player.step}-${visibleFarmPlots.length}-${visibleFencePieces.length}-${getVisibleForageNodes(foragingState, currentRegion).length}-${visibleHuntingTracks.length}-${activeHuntingEncounter?.id ?? 'none'}-${regionTransition?.id ?? 0}-${regionTransition?.phase ?? 'idle'}`,
-      region: currentRegion,
-      worldWidth: phaserRegion.worldWidth,
-      worldHeight: phaserRegion.worldHeight,
+      revision: `${activeAreaId}-${marketDecor}-${seasonState.year}-${seasonState.season}-${seasonState.day}-${villageTime.phase}-${lifeFrame}-${npcMotionTick}-${player.x}-${player.y}-${player.step}-${visibleFarmPlots.length}-${visibleFencePieces.length}-${inSunmeadow ? 0 : getVisibleForageNodes(foragingState, currentRegion).length}-${visibleHuntingTracks.length}-${activeHuntingEncounter?.id ?? 'none'}-${regionTransition?.id ?? 0}-${regionTransition?.phase ?? 'idle'}`,
+      region: currentRegion === 'farm-village' && activeExpansionRegion ? activeExpansionRegion : currentRegion,
+      worldWidth: activeExpansionRegion ? OUTSIDE_WORLD_W * TILE : phaserRegion.worldWidth,
+      worldHeight: activeExpansionRegion ? OUTSIDE_WORLD_H * TILE : phaserRegion.worldHeight,
       compactViewport: !fullMapOverview,
+      minimumZoom: !fullMapOverview && !isometricVillage ? (isMobileInventory ? 1.25 : 1.5) : undefined,
       mapAsset,
+      pond,
+      meadowFlowers: illustratedVillage ? '/assets/art-remaster-v1/props/wildflowers.png' : undefined,
       environment: {
         time: {
           mode: timeMode,
@@ -2515,7 +2997,7 @@ export function MossbellFarmGame() {
       },
       inputEnabled: gameplayInputEnabled,
       transition: regionTransition,
-      entities: illustratedVillage ? [...getVillageTrees(seasonState.season, TILE), ...getVillageFarmLandmarks(TILE), ...entitySprites] : entitySprites,
+      entities: illustratedVillage ? [...getVillageTrees(seasonState.season, TILE), ...getVillageFarmLandmarks(TILE, junHasCart), ...entitySprites] : entitySprites,
       fences: fenceSprites,
       plots,
       animals,
@@ -2541,17 +3023,26 @@ export function MossbellFarmGame() {
     for(const entity of currentEntities)if(entity.kind==='npc')poses[`entity-${entity.id}`]={facing:entity.npcFacing,frame:entity.npcFrame,moving:entity.npcMotion==='walking'};
     return projectCodeVillageSnapshot(snapshot,poses);
   }, [
+    activeAreaId,
+    activeExpansionRegion,
     activeFishingSpot,
+    inSunmeadow,
+    isMobileInventory,
     isometricVillage,
     fullMapOverview,
     illustratedVillage,
     marketDisplayCrops,
+    soupSprites,
     marketDecor,
+    holdMarketSign,
+    milkCartStop,
+    junHasCart,
+    milkRun,
+    villageOutside,
     episodeInteraction,
     fenceBuildMode,
     questGuide.plotId,
-    showMarketReceipt,
-    questGuide.targetId,
+    guideWaypoint?.id,
     marketStallAsset,
     activeHuntingEncounter,
     commerceView,
@@ -2606,6 +3097,7 @@ export function MossbellFarmGame() {
     villageTime.clock,
     villageTime.phase,
     mobileInventoryOpen,
+    pond,
     visibleFishingTarget,
     visibleHuntingTracks,
     weatherState.weather,
@@ -2645,7 +3137,7 @@ export function MossbellFarmGame() {
         id: `exit-${exit.id}`,
         kind: 'exit',
         edge: exit.edge,
-        label: REGION_INFO[exit.to].label,
+        label: areaNames[exit.to],
         x: exit.cells.reduce((total, cell) => total + cell.x, 0) / exit.cells.length + 0.5,
         y: exit.cells.reduce((total, cell) => total + cell.y, 0) / exit.cells.length + 0.5,
       }));
@@ -2725,7 +3217,7 @@ export function MossbellFarmGame() {
   );
 
   const resetVillageClock = useCallback(() => {
-    villageClockStartedAtRef.current = Date.now();
+    villageClockLastTickRef.current = Date.now();
     lastAutoDayCycleRef.current = 0;
     setVillageElapsedMs(0);
   }, []);
@@ -2755,10 +3247,21 @@ export function MossbellFarmGame() {
     const nextWeather = createInitialWeatherState(nextSeason);
     const nextFestival = createInitialFestivalState();
     const nextStory = createInitialStoryState();
+    const nextChronicle = createInitialChronicleState();
     clearGameStorage([FARM_STORAGE_KEY, FISHING_STORAGE_KEY, VILLAGE_LIFE_STORAGE_KEY, OPEN_WORLD_STORAGE_KEY,
-      FORAGING_STORAGE_KEY, HUNTING_STORAGE_KEY, INTERIOR_STORAGE_KEY, GAME_PROGRESS_STORAGE_KEY, GAME_STARTED_STORAGE_KEY,
-      ECONOMY_STORAGE_KEY, SHIPPING_STORAGE_KEY, TOOL_PROGRESSION_STORAGE_KEY,
-       SEASON_STORAGE_KEY, WEATHER_STORAGE_KEY, FESTIVAL_STORAGE_KEY, STORY_STORAGE_KEY]);
+      FORAGING_STORAGE_KEY, HUNTING_STORAGE_KEY, INTERIOR_STORAGE_KEY, EXPANDED_INTERIOR_STORAGE_KEY,
+      GAME_PROGRESS_STORAGE_KEY, GAME_STARTED_STORAGE_KEY, ECONOMY_STORAGE_KEY, SHIPPING_STORAGE_KEY,
+      TOOL_PROGRESSION_STORAGE_KEY, SEASON_STORAGE_KEY, WEATHER_STORAGE_KEY, FESTIVAL_STORAGE_KEY,
+      STORY_STORAGE_KEY, CHRONICLE_STORAGE_KEY, JOB_STORAGE_KEY, SUNMEADOW_STORAGE_KEY, EXPANSION_DISCOVERY_STORAGE_KEY]);
+    const nextJob = createInitialJobState();
+    jobStateRef.current = nextJob;
+    setJobState(nextJob);
+    setActiveExpansionRegion(null);
+    setDiscoveredExpansion([]);
+    chronicleStateRef.current = nextChronicle;
+    setChronicleState(nextChronicle);
+    setChronicleCutscene(null);
+    setJobGuildOpen(false);
     setFarmState(nextFarm);
     farmStateRef.current = nextFarm;
     fishingStateRef.current = nextFishing;
@@ -2811,6 +3314,47 @@ export function MossbellFarmGame() {
     beginPlay();
   }, [beginPlay]);
 
+  const showJobToast = useCallback((title: string, detail: string, tone: string) => {
+    if (jobToastTimerRef.current !== null) window.clearTimeout(jobToastTimerRef.current);
+    setJobToast({ id: Date.now(), title, detail, tone });
+    jobToastTimerRef.current = window.setTimeout(() => {
+      setJobToast(null);
+      jobToastTimerRef.current = null;
+    }, 2600);
+  }, []);
+
+  const handleAwardJobXp = useCallback((action: JobActionKind, baseXp = 12) => {
+    const result = awardJobXp(jobStateRef.current, action, baseXp);
+    jobStateRef.current = result.state;
+    setJobState(result.state);
+    const def = JOB_DEFINITIONS[result.state.activeJob];
+    const levelInfo = getJobLevelInfo(result.state.xpByJob[result.state.activeJob], result.state.activeJob);
+    if (result.bonusGold > 0) {
+      const nextEconomy = {
+        ...economyStateRef.current,
+        gold: economyStateRef.current.gold + result.bonusGold,
+        lifetimeEarnings: economyStateRef.current.lifetimeEarnings + result.bonusGold,
+      };
+      economyStateRef.current = nextEconomy;
+      setEconomyState(nextEconomy);
+    }
+    if (result.leveledUp) {
+      showJobToast(`LEVEL UP · ${def.name} Lv.${levelInfo.level}`, `${levelInfo.rankTitle}${result.bonusGold > 0 ? ` · +${result.bonusGold}G` : ''}`, def.tone);
+    } else if (result.bonusGold > 0) {
+      showJobToast(`${def.name} +${result.gainedXp} XP`, `직업 수당 +${result.bonusGold} GOLD`, def.tone);
+    }
+  }, [showJobToast]);
+
+  const handleSelectJob = useCallback((nextJob: JobId) => {
+    const next = switchJob(jobStateRef.current, nextJob);
+    if (next === jobStateRef.current) return;
+    jobStateRef.current = next;
+    setJobState(next);
+    const def = JOB_DEFINITIONS[nextJob];
+    const info = getJobLevelInfo(next.xpByJob[nextJob], nextJob);
+    showJobToast(`전직 완료 · ${def.name}`, `${info.rankTitle} (Lv.${info.level})`, def.tone);
+  }, [showJobToast]);
+
   const triggerCelebration = useCallback((kind: CelebrationKind) => {
     if (celebrationTimerRef.current !== null) window.clearTimeout(celebrationTimerRef.current);
     setCelebration({ id: Date.now(), kind });
@@ -2855,6 +3399,38 @@ export function MossbellFarmGame() {
     }
     return result;
   }, [startStoryCutscene, triggerCelebration]);
+
+  const dispatchChronicleEvent = useCallback((event: ChronicleEvent) => {
+    const result = applyChronicleEvent(chronicleStateRef.current, event);
+    if (!result.changed) return result;
+    chronicleStateRef.current = result.state;
+    setChronicleState(result.state);
+    persistChronicleState(result.state);
+    if (result.rewardGold > 0) {
+      const nextEconomy = {
+        ...economyStateRef.current,
+        gold: economyStateRef.current.gold + result.rewardGold,
+        lifetimeEarnings: economyStateRef.current.lifetimeEarnings + result.rewardGold,
+      };
+      economyStateRef.current = nextEconomy;
+      setEconomyState(nextEconomy);
+    }
+    if (result.rewardXp > 0) {
+      handleAwardJobXp('explore', result.rewardXp);
+    }
+    if (result.cutsceneTitle && result.cutsceneLines.length > 0) {
+      setChronicleCutscene({
+        id: result.echoAwarded ?? 'chronicle',
+        eyebrow: result.cutsceneSubtitle ?? 'EASTERN CHRONICLE',
+        title: result.cutsceneTitle,
+        lines: result.cutsceneLines,
+        asset: result.cutsceneAsset,
+        isFinale: result.echoAwarded === 'star',
+      });
+      triggerCelebration(result.echoAwarded === 'star' ? 'starlight-festival' : 'npc-quest');
+    }
+    return result;
+  }, [handleAwardJobXp, triggerCelebration]);
 
   const openCommerce = useCallback((view: Exclude<CommerceView, null>) => {
     pressedDirectionsRef.current = [];
@@ -3034,13 +3610,12 @@ export function MossbellFarmGame() {
     const escapedSession: FishingSession = { ...current, status: 'escaped' };
     updateFishingSession(escapedSession);
     setFishingFeedback({ id: Date.now(), tone: 'escaped', title: reasonCopy[0], detail: reasonCopy[1], fish: null });
-    showFishingDialogue('Fishing', [reasonCopy[1], '잠시 후 같은 물가에서 다시 시도할 수 있습니다.'], ['Fishing', 'Escaped']);
     fishingResultTimerRef.current = window.setTimeout(() => {
       updateFishingSession(idleFishingSession);
       setFishingFeedback(null);
       fishingResultTimerRef.current = null;
     }, FISHING_RESULT_MS);
-  }, [clearFishingTimers, showFishingDialogue, updateFishingSession]);
+  }, [clearFishingTimers, updateFishingSession]);
 
   const startFishing = useCallback((spot: FishingSpot) => {
     clearFishingTimers();
@@ -3050,7 +3625,6 @@ export function MossbellFarmGame() {
     setPlayer((current) => ({ ...current, facing: spot.facing, walking: false }));
     playPlayerAction('fish-cast');
     setFishingFeedback({ id: Date.now(), tone: 'info', title: 'CAST', detail: `찌를 ${spot.habitat === 'pond' ? '연못' : spot.habitat === 'river' ? '강' : '해안'}에 던졌습니다.`, fish: null });
-    showFishingDialogue(`${spot.habitat.toUpperCase()} Fishing`, ['찌를 던졌습니다. 움직이지 말고 잔물결을 지켜보세요.', '입질 표시가 뜨면 E 또는 모바일 E를 누르세요.'], ['Fishing', spot.habitat, villageTime.isNight ? 'Night pool' : 'Day pool']);
 
     fishingCastTimerRef.current = window.setTimeout(() => {
       const current = fishingSessionRef.current;
@@ -3071,10 +3645,11 @@ export function MossbellFarmGame() {
           fishingEscapeTimerRef.current = null;
           finishFishingFailure('late');
         }, getFishingBiteWindow(FISHING_BITE_WINDOW_MS, toolProgressionStateRef.current.levels['fishing-rod'])
-          + getCraftedBiteBonusMs(foragingStateRef.current));
+          + getCraftedBiteBonusMs(foragingStateRef.current)
+          + getJobFishingBiteBonusMs(jobStateRef.current.activeJob));
       }, getBiteDelay(Math.random()));
     }, FISHING_CAST_MS);
-  }, [clearFishingTimers, finishFishingFailure, playPlayerAction, showFishingDialogue, updateFishingSession, villageTime.isNight]);
+  }, [clearFishingTimers, finishFishingFailure, playPlayerAction, updateFishingSession, villageTime.isNight]);
 
   const completeFishingCatch = useCallback(() => {
     const current = fishingSessionRef.current;
@@ -3096,10 +3671,7 @@ export function MossbellFarmGame() {
     playPlayerAction('fish-reel');
     updateFishingSession({ ...current, status: 'success' });
     setFishingFeedback({ id: Date.now(), tone: 'success', title: 'CAUGHT!', detail: FISH_INFO[fish].label, fish });
-    showFishingDialogue(FISH_INFO[fish].label, [
-      `${FISH_INFO[fish].label}을(를) 낚았습니다. 어획함 +1`,
-      result.firstOfType ? `도감 첫 발견: ${FISH_INFO[fish].description}` : `누적 ${result.state.inventory[fish]}마리 · ${FISH_INFO[fish].description}`,
-    ], ['Fishing', FISH_INFO[fish].rarity, result.firstCatch ? 'First catch' : 'Catch']);
+    handleAwardJobXp('fish', 18);
     if (result.rareCatch) triggerCelebration('rare-fish');
 
     fishingResultTimerRef.current = window.setTimeout(() => {
@@ -3107,7 +3679,7 @@ export function MossbellFarmGame() {
       setFishingFeedback(null);
       fishingResultTimerRef.current = null;
     }, FISHING_RESULT_MS);
-  }, [clearFishingTimers, currentRegion, dispatchStoryEvent, nextStoryActionId, playPlayerAction, showFishingDialogue, triggerCelebration, updateFishingSession]);
+  }, [clearFishingTimers, currentRegion, dispatchStoryEvent, handleAwardJobXp, nextStoryActionId, playPlayerAction, triggerCelebration, updateFishingSession]);
 
   const interactWithFishing = useCallback(() => {
     const status = fishingSessionRef.current.status;
@@ -3122,14 +3694,12 @@ export function MossbellFarmGame() {
     if (status === 'success' || status === 'escaped') return true;
 
     if (!fishingCastTarget) {
-      if (!fishingRodSelected) return false;
-      showFishingDialogue('Fishing Rod', ['물가 가까이에서 강, 연못 또는 바다를 바라보고 E를 누르세요.'], ['Fishing', 'Face water']);
-      return true;
+      return false;
     }
 
     startFishing(fishingCastTarget);
     return true;
-  }, [completeFishingCatch, finishFishingFailure, fishingCastTarget, fishingRodSelected, showFishingDialogue, startFishing]);
+  }, [completeFishingCatch, finishFishingFailure, fishingCastTarget, startFishing]);
 
   const selectFarmTool = useCallback((tool: FarmTool) => {
     finishFishingFailure('tool');
@@ -3264,7 +3834,7 @@ export function MossbellFarmGame() {
     setPlayer((current) => (current.walking ? { ...current, walking: false } : current));
   }, []);
 
-  const applyRegionChange = useCallback((nextState: OpenWorldState, from: RegionId, to: RegionId, firstVisit = false, worldExplorer = false) => {
+  const applyRegionChange = useCallback((nextState: OpenWorldState, from: PhaserRegionId, to: RegionId, firstVisit = false, worldExplorer = false) => {
     setLingeringMeeting(null);
     if (regionTransitionPendingRef.current) return;
     regionTransitionPendingRef.current = true;
@@ -3277,6 +3847,7 @@ export function MossbellFarmGame() {
     setRegionTransition({ id: transitionId, from, to, phase: 'out' });
     if (regionTransitionTimerRef.current !== null) window.clearTimeout(regionTransitionTimerRef.current);
     regionTransitionTimerRef.current = window.setTimeout(() => {
+      setActiveExpansionRegion(null);
       openWorldStateRef.current = nextState;
       setOpenWorldState(nextState);
       const arrival = nextState.positions[to];
@@ -3292,18 +3863,93 @@ export function MossbellFarmGame() {
     }, REGION_TRANSITION_SWAP_MS);
   }, [cancelPlayerAction, triggerCelebration]);
 
+  const transitionToExpansion = useCallback((
+    target: AnyExpansionRegionId | null,
+    arrival: { x: number; y: number; facing: Direction } = target === SUNMEADOW_REGION_ID
+      ? { x: 1, y: 10, facing: 'right' }
+      : { x: 29, y: 8, facing: 'left' },
+  ) => {
+    setLingeringMeeting(null);
+    if (regionTransitionPendingRef.current) return;
+    regionTransitionPendingRef.current = true;
+    cancelFishingRef.current('scene');
+    cancelPlayerAction();
+    pressedDirectionsRef.current = [];
+    setDialogue(null);
+    setFastTravelReady(false);
+    const from: PhaserRegionId = activeExpansionRegion ?? currentRegion;
+    const to: PhaserRegionId = target ?? 'farm-village';
+    const transitionId = Date.now();
+    setRegionTransition({ id: transitionId, from, to, phase: 'out' });
+    if (regionTransitionTimerRef.current !== null) window.clearTimeout(regionTransitionTimerRef.current);
+    regionTransitionTimerRef.current = window.setTimeout(() => {
+      if (target) {
+        if (openWorldStateRef.current.currentRegion !== 'farm-village') {
+          const nextWorld = fastTravelTo(openWorldStateRef.current, 'farm-village');
+          openWorldStateRef.current = nextWorld;
+          setOpenWorldState(nextWorld);
+        }
+        setActiveExpansionRegion(target);
+        if (!discoveredExpansion.includes(target)) {
+          const nextDiscovered = [...discoveredExpansion, target];
+          setDiscoveredExpansion(nextDiscovered);
+          try {
+            if (target === SUNMEADOW_REGION_ID) window.localStorage.setItem(SUNMEADOW_STORAGE_KEY, '1');
+            window.localStorage.setItem(EXPANSION_DISCOVERY_STORAGE_KEY, JSON.stringify(nextDiscovered));
+          } catch { /* ignore */ }
+          triggerCelebration('area-discovered');
+        }
+        if (isFrontierRegionId(target)) {
+          dispatchChronicleEvent({
+            type: 'visit-region',
+            region: target,
+            actionId: nextStoryActionId(`visit-${target}`),
+          });
+        }
+        setPlayer((current) => ({ ...current, ...arrival, walking: false, step: current.step + 1 }));
+        handleAwardJobXp('explore', 12);
+      } else {
+        setActiveExpansionRegion(null);
+        setPlayer((current) => ({ ...current, ...arrival, walking: false, step: current.step + 1 }));
+      }
+      setRegionTransition({ id: transitionId, from, to, phase: 'in' });
+      regionTransitionTimerRef.current = window.setTimeout(() => {
+        setRegionTransition(null);
+        regionTransitionPendingRef.current = false;
+        regionTransitionTimerRef.current = null;
+      }, REGION_TRANSITION_SWAP_MS);
+    }, REGION_TRANSITION_SWAP_MS);
+  }, [activeExpansionRegion, cancelPlayerAction, currentRegion, discoveredExpansion, dispatchChronicleEvent, handleAwardJobXp, nextStoryActionId, triggerCelebration]);
+
+  const transitionToSunmeadow = useCallback((enter: boolean) => {
+    transitionToExpansion(enter ? SUNMEADOW_REGION_ID : null);
+  }, [transitionToExpansion]);
+
   const transitionThroughExit = useCallback((exit: RegionExit) => {
     const result = enterRegion(openWorldStateRef.current, exit);
     applyRegionChange(result.state, exit.from, exit.to, result.firstVisit, result.worldExplorer);
-  }, [applyRegionChange]);
+    handleAwardJobXp('explore', 10);
+  }, [applyRegionChange, handleAwardJobXp]);
 
   const travelToRegion = useCallback((region: RegionId) => {
     const current = openWorldStateRef.current;
-    if (!current.fastTravelUnlocked.includes(region) || region === current.currentRegion) return;
-    const nextState = fastTravelTo(current, region);
-    applyRegionChange(nextState, current.currentRegion, region);
+    const isExplorer = jobStateRef.current.activeJob === 'explorer';
+    if (!activeExpansionRegion && region === current.currentRegion) return;
+    if (!isExplorer && !current.fastTravelUnlocked.includes(region)) return;
+    const nextWorld = isExplorer && !current.discovered.includes(region)
+      ? {
+        ...current,
+        discovered: [...current.discovered, region],
+        fastTravelUnlocked: current.fastTravelUnlocked.includes(region)
+          ? current.fastTravelUnlocked
+          : [...current.fastTravelUnlocked, region],
+      }
+      : current;
+    const nextState = fastTravelTo(nextWorld, region);
+    applyRegionChange(nextState, activeExpansionRegion ?? current.currentRegion, region);
+    handleAwardJobXp('explore', 10);
     setMenuOpen(false);
-  }, [applyRegionChange]);
+  }, [activeExpansionRegion, applyRegionChange, handleAwardJobXp]);
 
   const movePlayer = useCallback((direction: Direction) => {
     if (!gameplayInputEnabledRef.current || regionTransitionPendingRef.current || regionTransition) return;
@@ -3312,15 +3958,30 @@ export function MossbellFarmGame() {
     setFastTravelReady(false);
     setDialogue(null);
     if (scene === 'outside') {
-      const exit = getRegionExit(currentRegion, player, direction);
-      if (exit) {
-        transitionThroughExit(exit);
+      if (activeExpansionRegion) {
+        if (activeExpansionRegion === SUNMEADOW_REGION_ID && isSunmeadowWestGateway(player.x, player.y, direction)) {
+          transitionToExpansion(null);
+          return;
+        }
+        const gw = getExpansionGateway(activeExpansionRegion, player.x, player.y, direction);
+        if (gw) {
+          transitionToExpansion(gw.to, gw.arrival);
+          return;
+        }
+      } else if (currentRegion === 'farm-village' && isFarmVillageEastGateway(player.x, player.y, direction)) {
+        transitionToExpansion(SUNMEADOW_REGION_ID);
         return;
+      } else {
+        const exit = getRegionExit(currentRegion, player, direction);
+        if (exit) {
+          transitionThroughExit(exit);
+          return;
+        }
       }
     }
     setPlayer((current) => {
-      const worldWidth = getSceneWorldWidth(scene, currentRegion);
-      const worldHeight = getSceneWorldHeight(scene, currentRegion);
+      const worldWidth = activeExpansionRegion ? OUTSIDE_WORLD_W : getSceneWorldWidth(scene, currentRegion);
+      const worldHeight = activeExpansionRegion ? OUTSIDE_WORLD_H : getSceneWorldHeight(scene, currentRegion);
       const delta = {
         up: [0, -1],
         down: [0, 1],
@@ -3329,7 +3990,9 @@ export function MossbellFarmGame() {
       }[direction];
       const nextX = Math.max(0, Math.min(worldWidth - 1, current.x + delta[0]));
       const nextY = Math.max(0, Math.min(worldHeight - 1, current.y + delta[1]));
-      if (isBlockedByEntity(nextX, nextY, scene, currentRegion, currentEntities, activeInterior, villageLifeStateRef.current.fencePieces, true)) {
+      const blockedByForage = scene === 'outside' && !activeExpansionRegion
+        && getVisibleForageNodes(foragingStateRef.current, currentRegion).some((node) => node.x === nextX && node.y === nextY);
+      if (blockedByForage || isBlockedByEntity(nextX, nextY, scene, currentRegion, currentEntities, activeInterior, villageLifeStateRef.current.fencePieces, true, activeExpansionRegion)) {
         return { ...current, facing: direction, walking: false };
       }
       return {
@@ -3340,25 +4003,28 @@ export function MossbellFarmGame() {
         step: current.step + 1,
       };
     });
-  }, [activeInterior, cancelPlayerAction, currentEntities, currentRegion, player, regionTransition, scene, transitionThroughExit]);
+  }, [activeExpansionRegion, activeInterior, cancelPlayerAction, currentEntities, currentRegion, player, regionTransition, scene, transitionThroughExit, transitionToExpansion]);
 
   const unlock = useCallback((target: Dialogue, dialogueLines: string[] = target.dialogue) => {
     setDialogue(dialogueLines === target.dialogue ? target : { ...target, dialogue: dialogueLines });
     setJournal((current) => addUnique(current, target.journalTitle));
   }, []);
 
-  const enterBuilding = useCallback((interiorId: InteriorId) => {
+  const enterBuilding = useCallback((interiorId: AnyInteriorId) => {
     if (currentRegion === SEA_ROUTE_REGION_ID || currentRegion === MINE_CAVERN_REGION_ID || interiorTransitionPendingRef.current) return;
     interiorTransitionPendingRef.current = true;
     cancelFishingRef.current('scene');
     cancelPlayerAction();
     pressedDirectionsRef.current = [];
-    const info = INTERIOR_INFO[interiorId];
-    const roomEntry = getInteriorEntities(interiorId)[0];
-    lastOutdoorRef.current = {
-      region: getSurfaceStoryRegion(currentRegion),
-      position: getSafeRegionPosition(currentRegion, { x: player.x, y: player.y, facing: player.facing }),
-    };
+    const expanded = isExpandedInteriorId(interiorId);
+    const info = getAnyInteriorMeta(interiorId);
+    const roomEntry = expanded ? getExpandedInteriorEntities(interiorId)[0] : getInteriorEntities(interiorId)[0];
+    if (!expanded) {
+      lastOutdoorRef.current = {
+        region: getSurfaceStoryRegion(currentRegion),
+        position: getSafeRegionPosition(currentRegion, { x: player.x, y: player.y, facing: player.facing }),
+      };
+    }
     const transition = createInteriorTransition(Date.now(), interiorId, 'enter');
     setInteriorTransition(transition);
     if (interiorTransitionTimerRef.current !== null) window.clearTimeout(interiorTransitionTimerRef.current);
@@ -3367,7 +4033,15 @@ export function MossbellFarmGame() {
       setLingeringMeeting(null);
       setScene('interior');
       setPlayer((current) => ({ ...current, ...info.entry, walking: false, step: current.step + 1 }));
-      if (interiorId === 'shop' && questStage === 'visit-seed-shop') {
+      if (expanded) {
+        dispatchChronicleEvent({
+          type: 'visit-interior',
+          interior: interiorId,
+          actionId: nextStoryActionId(`interior-${interiorId}`),
+        });
+        setDialogue(null);
+        setJournal((current) => addUnique(current, info.label));
+      } else if (interiorId === 'shop' && questStage === 'visit-seed-shop') {
         const harvested = Math.min(3, getFirstQuestStock(farmStateRef.current, shippingStateRef.current.entries).carriedCrops);
         const potatoSeeds = economyStateRef.current.seedInventory.potato;
         const next = advanceFirstQuest(questStage, 'enter-shop');
@@ -3393,7 +4067,7 @@ export function MossbellFarmGame() {
         interiorTransitionTimerRef.current = null;
       }, INTERIOR_TRANSITION_SWAP_MS);
     }, INTERIOR_TRANSITION_SWAP_MS);
-  }, [cancelPlayerAction, currentRegion, meetingJun, player.facing, player.x, player.y, questStage, unlock]);
+  }, [cancelPlayerAction, currentRegion, dispatchChronicleEvent, meetingJun, nextStoryActionId, player.facing, player.x, player.y, questStage, unlock]);
 
   const leaveBuilding = useCallback(() => {
     if (!activeInterior || interiorTransitionPendingRef.current) return;
@@ -3401,6 +4075,28 @@ export function MossbellFarmGame() {
     cancelFishingRef.current('scene');
     cancelPlayerAction();
     pressedDirectionsRef.current = [];
+    if (isExpandedInteriorId(activeInterior)) {
+      const expandedInfo = EXPANDED_INTERIOR_INFO[activeInterior];
+      const transition = createInteriorTransition(Date.now(), activeInterior, 'leave');
+      setInteriorTransition(transition);
+      if (interiorTransitionTimerRef.current !== null) window.clearTimeout(interiorTransitionTimerRef.current);
+      interiorTransitionTimerRef.current = window.setTimeout(() => {
+        setActiveExpansionRegion(expandedInfo.returnRegion);
+        setActiveInterior(null);
+        setLingeringMeeting(null);
+        setScene('outside');
+        setPlayer((playerState) => ({ ...playerState, ...expandedInfo.returnPosition, walking: false, step: playerState.step + 1 }));
+        setDialogue(null);
+        const incoming = advanceInteriorTransition(transition);
+        setInteriorTransition(incoming);
+        interiorTransitionTimerRef.current = window.setTimeout(() => {
+          setInteriorTransition(incoming ? advanceInteriorTransition(incoming) : null);
+          interiorTransitionPendingRef.current = false;
+          interiorTransitionTimerRef.current = null;
+        }, INTERIOR_TRANSITION_SWAP_MS);
+      }, INTERIOR_TRANSITION_SWAP_MS);
+      return;
+    }
     const returnRegion: RegionId = 'farm-village';
     // Older saves may remember the barn's former forest-side entrance.
     const barn = VILLAGE_BUILDING_LAYOUT.barn;
@@ -3424,6 +4120,7 @@ export function MossbellFarmGame() {
       openWorldStateRef.current = nextWorldState;
       lastOutdoorRef.current = { region: returnRegion, position: outsideReturn };
       setOpenWorldState(nextWorldState);
+      setActiveExpansionRegion(null);
       setActiveInterior(null);
       setLingeringMeeting(null);
       setScene('outside');
@@ -3457,7 +4154,6 @@ export function MossbellFarmGame() {
     villageLifeStateRef.current = result.state;
     setVillageLifeState(result.state);
     const info = ANIMAL_INFO[animalId];
-    const status = getAnimalStatus(result.state.animals[animalId], villageTime.phase);
     const feedbackCopy = result.perfectCare
       ? { tone: 'perfect' as const, title: 'PERFECT CARE', detail: '모든 동물 돌봄 완료', asset: undefined }
       : result.action === 'collect' && result.product
@@ -3468,24 +4164,18 @@ export function MossbellFarmGame() {
 
     if (result.changed) {
       showLifeFeedback({ ...feedbackCopy, x: nearbyAnimal.position.x, y: nearbyAnimal.position.y });
+      handleAwardJobXp('ranch', result.product ? 18 : 12);
     }
     if (result.product) {
       setActiveInventoryTab('ranch');
       setSelectedInventoryId(`product-${result.product}`);
       if (result.product === 'golden-egg') triggerCelebration('golden-egg');
     }
-    setDialogue({
-      ...farmPatchEntity,
-      name: `${info.name} · ${status}`,
-      label: 'RANCH',
-      prompt: result.message,
-      dialogue: [result.message, result.perfectCare ? 'PERFECT CARE! 오늘의 다섯 마리 돌봄을 모두 마쳤습니다.' : `현재 상태: ${status}`],
-      tags: [animalId, info.species, result.action],
-    });
     return true;
-  }, [nearbyAnimal, showEconomyMessage, showLifeFeedback, triggerCelebration, villageTime.phase]);
+  }, [handleAwardJobXp, nearbyAnimal, showEconomyMessage, showLifeFeedback, triggerCelebration, villageTime.phase]);
 
   function handleCraft(id: CraftId) {
+    if (id === 'milk-handcart' && lateMarketStage !== 'complete') return '첫 장날이 끝나면 준을 만나 보세요.';
     const result = craftEquipment(foragingStateRef.current, id, shippingStateRef.current.entries);
     if (result.changed) {
       foragingStateRef.current = result.state;
@@ -3496,22 +4186,32 @@ export function MossbellFarmGame() {
 
   const interactWithNearbyForage = useCallback(() => {
     if (!nearbyForageNode) return false;
-    if (nearbyForageNode.tool === 'pickaxe') playPlayerAction('pickaxe');
+    const effectiveTool = nearbyForageNode.tool === 'pickaxe' ? 'pickaxe' : 'hand';
+    if (nearbyForageNode.tool === 'pickaxe') {
+      if (!pickaxeSelected) selectPickaxeRef.current();
+      playPlayerAction('pickaxe');
+    }
     const result = collectForageNode(
       foragingStateRef.current,
       nearbyForageNode.id,
       villageLifeState.day,
-      pickaxeSelected ? 'pickaxe' : 'hand',
+      effectiveTool,
     );
     const miningBonus = result.changed && result.item && nearbyForageNode.tool === 'pickaxe'
       ? getMiningYieldBonus(toolProgressionStateRef.current.levels.pickaxe, Math.random())
+        + getJobMiningBonusYield(jobStateRef.current.activeJob, Math.random())
       : 0;
-    const nextForagingState = result.item && miningBonus > 0
-      ? { ...result.state, inventory: { ...result.state.inventory, [result.item]: result.state.inventory[result.item] + miningBonus } }
+    const forageJobBonus = result.changed && result.item && nearbyForageNode.tool !== 'pickaxe'
+      ? getJobForageBonusYield(jobStateRef.current.activeJob, Math.random())
+      : 0;
+    const totalBonusYield = miningBonus + forageJobBonus;
+    const nextForagingState = result.item && totalBonusYield > 0
+      ? { ...result.state, inventory: { ...result.state.inventory, [result.item]: result.state.inventory[result.item] + totalBonusYield } }
       : result.state;
     foragingStateRef.current = nextForagingState;
     setForagingState(nextForagingState);
     if (result.changed && result.item) {
+      handleAwardJobXp(FORAGE_ITEM_INFO[result.item].category === 'mine' ? 'mine' : 'explore', 16);
       const storyEvent = FORAGE_ITEM_INFO[result.item].category === 'mine'
         ? {
           type: 'ore-mined' as const,
@@ -3528,22 +4228,14 @@ export function MossbellFarmGame() {
           season: seasonStateRef.current.season,
         };
       dispatchStoryEvent(storyEvent);
-      showForageFeedback({ x: nearbyForageNode.x, y: nearbyForageNode.y, item: result.item, quantity: result.quantity + miningBonus });
+      showForageFeedback({ x: nearbyForageNode.x, y: nearbyForageNode.y, item: result.item, quantity: result.quantity + totalBonusYield });
       setActiveInventoryTab('forage');
       setSelectedInventoryId(`forage-${result.item}`);
       if (result.item === 'star-crystal') triggerCelebration('rare-crystal');
       else if (result.rare) triggerCelebration('rare-forage');
     }
-    setDialogue({
-      ...farmPatchEntity,
-      name: result.item ? FORAGE_ITEM_INFO[result.item].label : nearbyForageNode.tool === 'pickaxe' ? '단단한 광맥' : '빈 채집 자리',
-      label: nearbyForageNode.region === 'mine-foothill' ? 'MINE' : 'FORAGE',
-      prompt: result.message,
-      dialogue: [result.message, miningBonus > 0 ? '강화된 곡괭이가 광석을 하나 더 찾아냈습니다. +1 BONUS' : result.item ? FORAGE_ITEM_INFO[result.item].description : '도구를 확인하거나 다음 날 다시 찾아오세요.'],
-      tags: ['Open World', nearbyForageNode.region, nearbyForageNode.item],
-    });
     return true;
-  }, [dispatchStoryEvent, nearbyForageNode, nextStoryActionId, pickaxeSelected, playPlayerAction, showForageFeedback, triggerCelebration, villageLifeState.day]);
+  }, [dispatchStoryEvent, handleAwardJobXp, nearbyForageNode, nextStoryActionId, pickaxeSelected, playPlayerAction, showForageFeedback, triggerCelebration, villageLifeState.day]);
 
   const interactWithHunting = useCallback(() => {
     if (!huntingRegion) return false;
@@ -3603,6 +4295,7 @@ export function MossbellFarmGame() {
       : placeRanchFencePiece(current, ranchFenceTarget.x, ranchFenceTarget.y, ranchFenceTarget.kind, canPlaceRanchFenceCell);
     if (result.changed) {
       playPlayerAction('pickaxe');
+      if (ranchFenceTarget.action === 'place') audioControllerRef.current?.playActionSound('fence-place');
       villageLifeStateRef.current = result.state;
       setVillageLifeState(result.state);
     }
@@ -3633,9 +4326,9 @@ export function MossbellFarmGame() {
     const hadFirstHarvest = currentFarm.firstHarvested;
     const now = Date.now();
     const growthMultiplier = (crop: CropType) => getCropGrowthMultiplier(crop, seasonStateRef.current.season);
-    const seasonQualityBonus = nearbyFarmPlot.crop
+    const seasonQualityBonus = (nearbyFarmPlot.crop
       ? getCropSeasonQualityBonus(nearbyFarmPlot.crop, seasonStateRef.current.season)
-      : 0;
+      : 0) + (jobStateRef.current.activeJob === 'farmer' ? 0.25 : 0);
     let result = interactWithFarmPlot(
       currentFarm,
       nearbyFarmPlot.id,
@@ -3687,6 +4380,8 @@ export function MossbellFarmGame() {
       if (feedbackKind === 'water') playPlayerAction('water');
     }
     if (result.harvestedCrop) {
+      audioControllerRef.current?.playActionSound('harvest');
+      handleAwardJobXp('harvest', 14);
       const quality = result.harvestedQuality ?? 'normal';
       dispatchStoryEvent({
         type: 'crop-harvest',
@@ -3714,7 +4409,7 @@ export function MossbellFarmGame() {
     }
 
     return true;
-  }, [dispatchStoryEvent, harvestCount, nearbyFarmPlot, nextStoryActionId, playPlayerAction, questStage, showEconomyMessage, showFarmActionFeedback, showHarvestFeedback, triggerCelebration]);
+  }, [dispatchStoryEvent, handleAwardJobXp, harvestCount, nearbyFarmPlot, nextStoryActionId, playPlayerAction, questStage, showEconomyMessage, showFarmActionFeedback, showHarvestFeedback, triggerCelebration]);
 
   const interactWithSpecialRegionGate = useCallback(() => {
     if (scene !== 'outside' || !nearby) return false;
@@ -3766,24 +4461,42 @@ export function MossbellFarmGame() {
     if (useOutdoorTool && interactWithNearbyForage()) return;
 
     const target = nearby;
-    if (!target) {
-      setDialogue({
-        ...emptyLookEntity,
-        scene,
-        name: scene === 'outside' ? 'Empty Field' : 'Quiet Room',
-      });
-      return;
-    }
+    if (!target) return;
 
     if (questStage === 'complete') {
       let event: LateMarketEvent | undefined;
       const jun = target.id === 'rancherJun' || target.id === 'indoorJun';
+      if (lateMarketStage === 'complete' && (target.id === 'market' || target.id === 'rancherJun')) {
+        const carried = foragingStateRef.current;
+        const handedOver = deliverMilkCart(carried, villageLifeState.day);
+        if (handedOver !== carried) {
+          foragingStateRef.current = handedOver;
+          setForagingState(handedOver);
+          persistForagingState(handedOver);
+          unlock({ ...target, name: '준', label: '끝물 장', journalTitle: '끝물 장 · 준의 우유 수레', milkCartHandoff: true }, [
+            '내 발굽 그려진 통, 거기 좀 잡아 줘. 영차! 구리 축이 매끄러워서 이젠 혼자 끌고 다니겠다.',
+            '아침엔 여기다 우유를 내놓고, 해 질 땐 수레째 헛간으로 가져갈게.',
+          ]);
+          return;
+        }
+      }
       if (target.id === 'market') event = marketReunion ? 'visit-market' : 'inspect-sign';
       else if (meetingJun && jun) event = 'talk-jun';
-      else if (marketReunion && (target.id === 'rancherJun' || target.id === 'farmerHana')) event = 'visit-market';
+      else if (marketReunion && (target.id === 'rancherJun' || (!hanaCooking && target.id === 'farmerHana'))) event = 'visit-market';
       if (event) {
         const place = activeInterior === 'barn' ? 'barn' : activeInterior === 'jun-cottage' ? 'home' : 'outside';
         const lines = getLateMarketDialogue(questStage, lateMarketStage, event, place);
+        if (event === 'inspect-sign' && lateMarketStage === 'complete') {
+          if (!foragingStateRef.current.milkCartDelivered) {
+            lines.push({ speaker: '나', text: '준이 무거운 통을 양손으로 안아 든다. 숲의 목재 둘과 광산의 구리 하나면 수레를 만들 수 있겠다. 제작 수첩에 그려 두자.' });
+          } else {
+            lines[0] = { speaker: '나', text: milkCartStop === 'road'
+              ? '팻말 옆엔 아직 우유통이 들어갈 자리가 비어 있다.'
+              : milkCartStop === 'market'
+              ? '준이 내가 만든 수레에 우유통을 실어 놓았다. 발굽 표식이 팻말과 꼭 닮았다.'
+              : '팻말에는 준의 발굽이, 가판대 옆에는 바퀴 자국이 남았다. 우유 수레는 붉은 헛간으로 돌아갔다.' };
+          }
+        }
         if (lines.length) {
           const entry = { 'inspect-sign': '팻말 뒤의 발굽', 'talk-jun': '준이 남겨 둔 이름', 'visit-market': '우유통이 놓인 자리' }[event];
           setDialogue({ ...target, label: '끝물 장', lateMarketEvent: event, journalTitle: `끝물 장 · ${entry}`,
@@ -3791,6 +4504,12 @@ export function MossbellFarmGame() {
           return;
         }
       }
+    }
+
+    const expandedInteriorTarget = scene === 'outside' ? getExpandedInteriorIdForLandmark(target.id) : null;
+    if (expandedInteriorTarget) {
+      enterBuilding(expandedInteriorTarget);
+      return;
     }
 
     const interiorId = scene === 'outside' ? getInteriorIdForBuilding(target.id) : null;
@@ -3845,7 +4564,7 @@ export function MossbellFarmGame() {
     if (target.id === 'farmhouseChest' && scene === 'interior') {
       setActiveInventoryTab('bag');
       setSelectedInventoryId('field-journal');
-      unlock(target, ['튼튼한 수납함을 열었습니다.', '오른쪽 BAG에서 도구와 기록을 확인할 수 있습니다.']);
+        unlock(target, ['튼튼한 수납함을 열었습니다.', '오른쪽 가방에서 도구와 기록을 확인할 수 있습니다.']);
       return;
     }
     if (target.id === 'shopSeedShelf' && scene === 'interior') {
@@ -3916,6 +4635,13 @@ export function MossbellFarmGame() {
       const ambientLines = activeFestival
         ? [`${activeFestival.label} 날이에요. 광장 중심의 ${activeFestival.interactionLabel}에 참여해 보세요.`]
         : getVillageKeeperDialogue(villageTime.phase);
+      if (questStage === 'complete' && storyResult.state.chapters.prologue === 'active' && storyLines) {
+        const letterLines = storyResult.changed
+          ? ['첫 장날에 가판대를 채워 줘서 고마워요. 손에 든 건 편지예요? 어머, 옛 종지기 글씨네요.', ...storyLines]
+          : storyLines;
+        unlock(target, fitDialogueLines(letterLines, activeFestival ? ambientLines : []));
+        return;
+      }
       const weatherLine = `${seasonWeatherLine} · ${weatherState.weather === 'rain' ? '비 덕분에 심어진 밭은 오늘 자동으로 물을 머금었어요.' : weatherState.weather === 'snow' ? '눈은 작물을 해치지 않으니 천천히 돌보면 돼요.' : '오늘의 하늘도 마을 연대기에 기록해 둘게요.'}`;
       unlock(target, fitDialogueLines(storyLines, ambientLines, weatherLine));
       return;
@@ -3923,6 +4649,12 @@ export function MossbellFarmGame() {
 
     const lifeNpcId = entityLifeNpcIds[target.id];
     if (lifeNpcId) {
+      // A voluntary first hello. Leave the regular story and daily request for a second chat.
+      if (lifeNpcId === 'farmer-hana' && hanaCooking && !heardSoupGreeting.current) {
+        heardSoupGreeting.current = true;
+        setDialogue({ ...target, dialogue: ['어제 장에 내놓은 감자, 한 알 사 왔어요. 수프에 소금만 살짝 넣었는데도 이렇게 달아요.'] });
+        return;
+      }
       const storyNpc: StoryNpcId = lifeNpcId === 'farmer-hana' ? 'hana' : 'jun';
       const storyResult = dispatchStoryEvent({ type: 'npc-talk', actionId: nextStoryActionId(`npc-${storyNpc}`), npc: storyNpc });
       const storyLines = getStoryNpcDialogue(storyResult.state, storyNpc, seasonStateRef.current.season);
@@ -3986,10 +4718,10 @@ export function MossbellFarmGame() {
     if (target.id === 'market') {
       const receipt = farmStateRef.current.marketDelivery;
       if (questStage === 'complete' || receipt.length) {
-        const display = receipt.length ? receipt : marketDisplayCrops;
-        unlock(target, [`장날의 가판대 · ${display.map(crop => FARM_CROP_INFO[crop].label).join(' · ')}`, '첫 장날에 내가 납품한 작물 세 개가 나무 상자에 담겨 있다.']);
+        unlock(target, [`장날의 가판대 · ${marketDisplayCrops.map(crop => FARM_CROP_INFO[crop].label).join(' · ')}`,
+          marketDisplayCrops.length === 2 ? '나무 상자 앞쪽에 감자 한 알만큼 자리가 비었다.' : '첫 장날에 내가 납품한 작물 세 개가 나무 상자에 담겨 있다.']);
       } else if (questStage === 'deliver-market') {
-        const farm = deliverMarketCrops(farmStateRef.current, shippingStateRef.current.entries);
+        const farm = deliverMarketCrops(farmStateRef.current, shippingStateRef.current.entries, villageLifeState.day);
         if (!farm) {
           unlock(target, ['가판대에는 작물 세 개가 필요해요. 밭에서 더 수확하거나 출하 상자에 맡긴 작물을 꺼내 주세요.']);
           return;
@@ -4006,13 +4738,258 @@ export function MossbellFarmGame() {
       return;
     }
 
+    if (target.id === 'guildBoard' && scene === 'interior') {
+      setJournal((current) => addUnique(current, target.journalTitle));
+      setJobGuildOpen(true);
+      return;
+    }
+
+    if (target.id === 'guildChronicle' && scene === 'interior') {
+      dispatchChronicleEvent({
+        type: 'interact-station',
+        station: 'guildChronicle',
+        actionId: nextStoryActionId('station-guildChronicle'),
+      });
+      const obj = getChronicleObjective(chronicleStateRef.current);
+      unlock(target, [...target.dialogue, `현재 목표: ${obj.title} — ${obj.targetLabel}`]);
+      return;
+    }
+
+    if ((target.id === 'bakeryOven' || target.id === 'bakeryCounter') && scene === 'interior') {
+      const chResult = target.id === 'bakeryOven'
+        ? dispatchChronicleEvent({
+          type: 'interact-station',
+          station: 'bakeryOven',
+          actionId: nextStoryActionId('station-bakeryOven'),
+        })
+        : null;
+      const curDay = villageLifeState.day;
+      if (chronicleStateRef.current.dailyBreadDay < curDay) {
+        const updatedChron = { ...chronicleStateRef.current, dailyBreadDay: curDay };
+        chronicleStateRef.current = updatedChron;
+        setChronicleState(updatedChron);
+        persistChronicleState(updatedChron);
+        const bonusG = 35;
+        const nextEcon = {
+          ...economyStateRef.current,
+          gold: economyStateRef.current.gold + bonusG,
+          lifetimeEarnings: economyStateRef.current.lifetimeEarnings + bonusG,
+        };
+        economyStateRef.current = nextEcon;
+        setEconomyState(nextEcon);
+        handleAwardJobXp('harvest', 12);
+        unlock(target, [
+          chResult?.changed
+            ? '화덕에서 갓 구운 해바라기 브리오슈를 받았습니다! (+40 GOLD · 연대기 EP 2 진행)'
+            : '미나가 나눠 준 오늘의 따끈한 호밀빵 한 조각! 상쾌한 기운과 +35 GOLD를 얻었습니다.',
+          ...target.dialogue,
+        ]);
+        return;
+      }
+      unlock(target);
+      return;
+    }
+
+    if ((target.id === 'blacksmithAnvil' || target.id === 'blacksmithBench') && scene === 'interior') {
+      const chResult = target.id === 'blacksmithAnvil'
+        ? dispatchChronicleEvent({
+          type: 'interact-station',
+          station: 'blacksmithAnvil',
+          actionId: nextStoryActionId('station-blacksmithAnvil'),
+        })
+        : null;
+      if (target.id === 'blacksmithBench') {
+        const inv = foragingStateRef.current.inventory;
+        const refineTarget = inv['star-crystal'] > 0
+          ? { key: 'star-crystal' as const, label: '별빛 수정', gold: 180 }
+          : inv['iron-ore'] > 0
+            ? { key: 'iron-ore' as const, label: '철 광석', gold: 95 }
+            : inv['copper-ore'] > 0
+              ? { key: 'copper-ore' as const, label: '구리 광석', gold: 60 }
+              : null;
+        if (refineTarget) {
+          const nextForage: ForagingState = {
+            ...foragingStateRef.current,
+            inventory: {
+              ...foragingStateRef.current.inventory,
+              [refineTarget.key]: Math.max(0, foragingStateRef.current.inventory[refineTarget.key] - 1),
+            },
+          };
+          foragingStateRef.current = nextForage;
+          setForagingState(nextForage);
+          const nextEcon = {
+            ...economyStateRef.current,
+            gold: economyStateRef.current.gold + refineTarget.gold,
+            lifetimeEarnings: economyStateRef.current.lifetimeEarnings + refineTarget.gold,
+          };
+          economyStateRef.current = nextEcon;
+          setEconomyState(nextEcon);
+          handleAwardJobXp('mine', 20);
+          unlock(target, [
+            `고든이 가방 속 ${refineTarget.label} 1개를 정성껏 감정·제련해 주었습니다! (+${refineTarget.gold} GOLD · 광부 숙련도 상승)`,
+            '남은 광석이나 수정이 있으면 언제든 작업대로 가져오세요.',
+          ]);
+          return;
+        }
+      }
+      if (chResult?.changed) {
+        unlock(target, [
+          '고든이 힘찬 망치질로 황동 바람핀을 벼려 주었습니다! (+45 GOLD · 과수원 풍차 수리 준비)',
+          ...target.dialogue,
+        ]);
+        return;
+      }
+      unlock(target, [
+        ...target.dialogue,
+        '광산 언덕이나 동굴에서 구리·철광석 또는 별빛 수정을 캐 와 작업대에 올리면 고든이 정제해 줍니다.',
+      ]);
+      return;
+    }
+
+    if (target.id === 'orchard-windmill' && scene === 'outside') {
+      const result = dispatchChronicleEvent({
+        type: 'interact-station',
+        station: 'orchardWindmill',
+        actionId: nextStoryActionId('station-orchardWindmill'),
+      });
+      if (result?.changed) {
+        unlock(target, [
+          '황동 바람핀을 축에 끼우자 풍차 날개가 맑은 선율과 함께 돌기 시작했습니다! (+100 GOLD)',
+          '동쪽 등불 온천 계곡으로 가는 바람길이 활짝 열렸습니다.',
+        ]);
+        return;
+      }
+      if (chronicleStateRef.current.progress.windmillRestored) {
+        unlock(target, [
+          '과수원 풍차가 부드러운 황금 바람을 일으키며 활기차게 돌고 있습니다.',
+          ...target.dialogue,
+        ]);
+      } else {
+        unlock(target, [
+          '풍차 축의 핀이 낡아 움직이지 않습니다.',
+          '해바라기 광장의 모험가 길드관, 제빵소, 대장간에 먼저 들러 브리오슈와 황동 바람핀을 준비해 오세요.',
+        ]);
+      }
+      return;
+    }
+
+    if (target.id === 'hotspring-shrine' && scene === 'outside') {
+      const result = dispatchChronicleEvent({
+        type: 'interact-station',
+        station: 'hotspringShrine',
+        actionId: nextStoryActionId('station-hotspringShrine'),
+      });
+      if (result?.changed) {
+        unlock(target, [
+          '수맥을 막던 수정을 걷어 내자 따뜻한 김이 계곡 가득 피어올랐습니다! (+120 GOLD)',
+          '이제 북쪽 별빛 천문대 정상으로 올라가 돔 문을 열 수 있습니다.',
+        ]);
+        return;
+      }
+      if (chronicleStateRef.current.progress.hotspringCleared) {
+        const curDay = villageLifeState.day;
+        if (chronicleStateRef.current.dailySpringDay < curDay) {
+          const updatedChron = { ...chronicleStateRef.current, dailySpringDay: curDay };
+          chronicleStateRef.current = updatedChron;
+          setChronicleState(updatedChron);
+          persistChronicleState(updatedChron);
+          const bonusG = 40;
+          const nextEcon = {
+            ...economyStateRef.current,
+            gold: economyStateRef.current.gold + bonusG,
+            lifetimeEarnings: economyStateRef.current.lifetimeEarnings + bonusG,
+          };
+          economyStateRef.current = nextEcon;
+          setEconomyState(nextEcon);
+          handleAwardJobXp('explore', 15);
+          unlock(target, ['맑고 따스한 온천 김으로 하루 피로를 녹였습니다! (+40 GOLD · 탐험가 경험치)', ...target.dialogue]);
+          return;
+        }
+        unlock(target, ['따뜻한 온천수가 은은히 솟아오르고 있습니다.', ...target.dialogue]);
+      } else {
+        unlock(target, [
+          '푸른 수정이 지하 수로를 막아 온천이 차갑습니다.',
+          '먼저 햇살 과수원의 붉은 풍차를 다시 돌려 바람의 메아리를 깨워 주세요.',
+        ]);
+      }
+      return;
+    }
+
+    if (target.id === 'observatoryTelescope' && scene === 'interior') {
+      const result = dispatchChronicleEvent({
+        type: 'interact-station',
+        station: 'observatoryTelescope',
+        actionId: nextStoryActionId('station-observatoryTelescope'),
+      });
+      if (result?.changed) {
+        unlock(target, [
+          '황동 망원경이 성좌와 정확히 정렬되었습니다! “하늘의 별빛 나침반”과 +300 GOLD를 획득했습니다!',
+          '가방에서 하늘의 별빛 나침반을 언제든 확인할 수 있습니다.',
+        ]);
+        return;
+      }
+      if (chronicleStateRef.current.completed) {
+        unlock(target, getSeasonalConstellationLore(seasonStateRef.current.season));
+      } else {
+        unlock(target, [
+          '아직 돔 아래 과수원 풍차와 온천 계곡의 메아리가 충분히 모이지 않았습니다.',
+          ...target.dialogue,
+        ]);
+      }
+      return;
+    }
+
+    if ((target.id === 'indoorTheo' || target.id === 'indoorMina' || target.id === 'indoorGordon' || target.id === 'indoorKael') && scene === 'interior') {
+      const npcKeyMap = {
+        indoorTheo: 'theo',
+        indoorMina: 'mina',
+        indoorGordon: 'gordon',
+        indoorKael: 'kael',
+      } as const;
+      const npcKey = npcKeyMap[target.id];
+      dispatchChronicleEvent({
+        type: 'npc-talk',
+        npc: npcKey,
+        actionId: nextStoryActionId(`chronicle-npc-${npcKey}`),
+      });
+      unlock(target);
+      handleAwardJobXp('chat', 12);
+      return;
+    }
+
+    if (target.opensJobGuild && target.kind === 'door') {
+      setJournal((current) => addUnique(current, target.journalTitle));
+      setJobGuildOpen(true);
+      return;
+    }
+
+    if (target.expandedNpcId) {
+      if (
+        target.expandedNpcId === 'theo'
+        || target.expandedNpcId === 'mina'
+        || target.expandedNpcId === 'gordon'
+        || target.expandedNpcId === 'ellie'
+        || target.expandedNpcId === 'sora'
+        || target.expandedNpcId === 'kael'
+      ) {
+        dispatchChronicleEvent({
+          type: 'npc-talk',
+          npc: target.expandedNpcId,
+          actionId: nextStoryActionId(`chronicle-npc-${target.expandedNpcId}`),
+        });
+      }
+      unlock(target);
+      handleAwardJobXp('chat', 10);
+      return;
+    }
+
     if (target.id === 'board' && questStage !== 'not-started') {
       unlock(target, [`${questStage === 'complete' && lateMarketStage !== 'complete' ? '끝물 장' : '첫 장날'} 안내 · ${questObjective}`]);
       return;
     }
 
     unlock(target);
-  }, [activeFestival, activeInterior, advanceLifeToNextDay, episodeInteraction, lateMarketStage, marketReunion, meetingJun, applyRegionChange, currentEntities, currentRegion, dispatchStoryEvent, enterBuilding, fenceBuildMode, fishingHasPriority, interactWithFarmBuildTarget, interactWithFishing, interactWithHunting, interactWithNearbyAnimal, interactWithNearbyFarmPlot, interactWithNearbyForage, interactWithRanchFenceTarget, interactWithSpecialRegionGate, leaveBuilding, marketDisplayCrops, nearby, nextStoryActionId, openCommerce, questObjective, questStage, resetVillageClock, scene, seasonWeatherLine, triggerCelebration, unlock, villageLifeState, villageTime.phase, weatherState.weather]);
+  }, [activeFestival, activeInterior, advanceLifeToNextDay, episodeInteraction, handleAwardJobXp, hanaCooking, lateMarketStage, marketReunion, meetingJun, milkCartStop, applyRegionChange, currentEntities, currentRegion, dispatchChronicleEvent, dispatchStoryEvent, enterBuilding, fenceBuildMode, fishingHasPriority, interactWithFarmBuildTarget, interactWithFishing, interactWithHunting, interactWithNearbyAnimal, interactWithNearbyFarmPlot, interactWithNearbyForage, interactWithRanchFenceTarget, interactWithSpecialRegionGate, leaveBuilding, marketDisplayCrops, nearby, nextStoryActionId, openCommerce, questObjective, questStage, resetVillageClock, scene, seasonWeatherLine, triggerCelebration, unlock, villageLifeState, villageTime.phase, weatherState.weather]);
 
   useEffect(() => {
     if (typedNameLength >= INTRO_TITLE.length) return undefined;
@@ -4086,8 +5063,18 @@ export function MossbellFarmGame() {
   }, [canContinue, gameStarted, openWorldState]);
 
   useEffect(() => {
-    if (gameStarted || canContinue) persistInteriorSave(activeInterior, lastOutdoorRef.current);
-  }, [activeInterior, canContinue, gameStarted]);
+    if (!gameStarted && !canContinue) return;
+    persistInteriorSave(classicActiveInterior, lastOutdoorRef.current);
+    try {
+      if (activeInterior && isExpandedInteriorId(activeInterior)) {
+        window.localStorage.setItem(EXPANDED_INTERIOR_STORAGE_KEY, activeInterior);
+      } else {
+        window.localStorage.removeItem(EXPANDED_INTERIOR_STORAGE_KEY);
+      }
+    } catch {
+      // Non-fatal
+    }
+  }, [activeInterior, canContinue, classicActiveInterior, gameStarted]);
 
   useEffect(() => {
     foragingStateRef.current = foragingState;
@@ -4106,13 +5093,17 @@ export function MossbellFarmGame() {
   }, [canContinue, farmState.marketDelivery, gameStarted, harvestCount, journal, lateMarketStage, questStage]);
 
   useEffect(() => {
-    if (scene !== 'outside' || !isRegionBlocked(currentRegion, player.x, player.y)) return;
-    const safePosition = getSafeRegionPosition(currentRegion, player);
-    setPlayer((current) => ({ ...current, ...safePosition, walking: false, step: current.step + 1 }));
-  }, [currentRegion, player, scene]);
+    persistJobState(jobState);
+  }, [jobState]);
 
   useEffect(() => {
-    if (scene !== 'outside') return;
+    if (scene !== 'outside' || inSunmeadow || !isRegionBlocked(currentRegion, player.x, player.y)) return;
+    const safePosition = getSafeRegionPosition(currentRegion, player);
+    setPlayer((current) => ({ ...current, ...safePosition, walking: false, step: current.step + 1 }));
+  }, [currentRegion, inSunmeadow, player, scene]);
+
+  useEffect(() => {
+    if (scene !== 'outside' || inSunmeadow) return;
     if (currentRegion !== SEA_ROUTE_REGION_ID && currentRegion !== MINE_CAVERN_REGION_ID) {
       lastOutdoorRef.current = {
         region: getSurfaceStoryRegion(currentRegion),
@@ -4124,7 +5115,7 @@ export function MossbellFarmGame() {
       y: player.y,
       facing: player.facing,
     }));
-  }, [currentRegion, player.facing, player.x, player.y, scene]);
+  }, [currentRegion, inSunmeadow, player.facing, player.x, player.y, scene]);
 
   useEffect(() => {
     setForagingState((current) => syncForagingDay(current, villageLifeState.day));
@@ -4183,14 +5174,26 @@ export function MossbellFarmGame() {
   }, [activeFestival?.id, audioSettings, currentRegion, gameStarted, scene, villageTime.isNight, weatherState.weather]);
 
   useEffect(() => {
-    if (!gameStarted) return undefined;
+    if (!gameplayInputEnabled) return undefined;
+    villageClockLastTickRef.current = Date.now();
     const updateVillageClock = () => {
-      setVillageElapsedMs(Date.now() - villageClockStartedAtRef.current);
+      const now = Date.now();
+      const elapsed = now - villageClockLastTickRef.current;
+      villageClockLastTickRef.current = now;
+      setVillageElapsedMs(previous => previous + Math.max(0, elapsed));
     };
-    updateVillageClock();
-    const timer = window.setInterval(updateVillageClock, VILLAGE_CLOCK_TICK_MS);
-    return () => window.clearInterval(timer);
-  }, [gameStarted]);
+    const timer = window.setInterval(updateVillageClock, villageOutside && milkCartStop === 'road' ? MILK_RUN_TICK_MS : VILLAGE_CLOCK_TICK_MS);
+    return () => {
+      window.clearInterval(timer);
+      updateVillageClock();
+    };
+  }, [gameplayInputEnabled, milkCartStop, villageOutside]);
+
+  // CONTINUE resets the village clock to 08:00. A completed trip stays completed.
+  useEffect(() => {
+    if (!awaitingMilk || morningMs < MILK_RUN_END_MS) return;
+    setForagingState(current => ({ ...current, milkCartMarketDay: villageLifeState.day }));
+  }, [awaitingMilk, morningMs, villageLifeState.day]);
 
   useEffect(() => {
     if (!gameStarted || scene !== 'outside') return undefined;
@@ -4289,6 +5292,9 @@ export function MossbellFarmGame() {
     }
     if (storyCutsceneTimerRef.current !== null) {
       window.clearTimeout(storyCutsceneTimerRef.current);
+    }
+    if (jobToastTimerRef.current !== null) {
+      window.clearTimeout(jobToastTimerRef.current);
     }
     playerActionTimerRefs.current.forEach((timer) => window.clearTimeout(timer));
     playerActionTimerRefs.current = [];
@@ -4394,11 +5400,12 @@ export function MossbellFarmGame() {
         return;
       }
 
-      if (storyCutscene) {
+      if (storyCutscene || chronicleCutscene) {
         if (event.code === 'Escape' || event.code === 'KeyE' || event.code === 'Space') {
           event.preventDefault();
           clearDirections();
-          closeStoryCutscene();
+          if (storyCutscene) closeStoryCutscene();
+          if (chronicleCutscene) setChronicleCutscene(null);
         }
         return;
       }
@@ -4407,10 +5414,22 @@ export function MossbellFarmGame() {
         event.preventDefault();
         clearDirections();
         setMenuOpen(false);
+        setJobGuildOpen(false);
         closeMobileInventory();
         setDialogue(null);
         commerceViewRef.current = null;
         setCommerceView(null);
+        return;
+      }
+
+      if (event.code === 'KeyM' && !event.repeat && !commerceViewRef.current && !dialogue && !jobGuildOpen) {
+        event.preventDefault();
+        clearDirections();
+        setMenuOpen((open) => {
+          if (open && activeMenuTab === 'map') return false;
+          setActiveMenuTab('map');
+          return true;
+        });
         return;
       }
 
@@ -4500,7 +5519,7 @@ export function MossbellFarmGame() {
       window.removeEventListener('pagehide', clearDirections);
       stopMoveLoop();
     };
-  }, [advanceDialogue, canContinue, closeMobileInventory, closeStoryCutscene, continueGame, dialogue, newGame, storyCutscene, usePhaserOutdoor]);
+  }, [activeMenuTab, advanceDialogue, canContinue, chronicleCutscene, closeMobileInventory, closeStoryCutscene, continueGame, dialogue, jobGuildOpen, newGame, storyCutscene, usePhaserOutdoor]);
 
   const interactionFocus = episodeInteraction ? 'entity' : fishingHasPriority
     ? 'fishing'
@@ -4547,16 +5566,42 @@ export function MossbellFarmGame() {
               : interactionFocus === 'hunting' ? '관찰' : scene === 'interior' && nearby?.id === 'exitDoor' ? '나가기'
                 : nearby?.id === 'mineCavernGate' ? '갱도 들어가기' : nearby?.id === 'cavernReturnLift' ? '승강기 타기'
                 : nearby?.id === 'mailbox' ? '편지 읽기' : nearby?.id === 'shopSeedShelf' ? '씨앗 보기'
-                  : nearby?.id === 'market' ? (questStage === 'deliver-market' ? '작물 납품' : marketReunion ? '함께 장 열기' : questStage === 'complete' ? '팻말 뒤집기' : '가판대 보기')
-                    : nearby?.kind === 'building' ? '들어가기' : nearby?.kind === 'npc' ? '말 걸기' : '조사하기';
+                  : nearby?.id === 'market' ? (questStage === 'deliver-market' ? '작물 납품' : marketReunion ? '함께 장 열기' : questStage === 'complete' ? '팻말 보기' : '가판대 보기')
+                    : nearby?.kind === 'building' || (nearby && getExpandedInteriorIdForLandmark(nearby.id)) ? '들어가기'
+                      : nearby?.kind === 'npc' ? '말 걸기' : '조사하기';
   const atQuestTarget = guideWaypoint !== undefined && focusedNearbyId === guideWaypoint.id;
+  const heldBoard = holdMarketSign ? phaserSnapshot.entities.find(sprite => sprite.id === 'late-market-sign') : undefined;
+  const worldZoom = Number(activeWorldCameraStyle['--world-scale' as keyof CSSProperties]);
+  // The overview centers the map. Keep rain and petals inside its painted edges.
+  const weatherBounds = fullMapOverview ? {
+    '--weather-inset': `${activeWorldCameraStyle['--camera-top' as keyof CSSProperties]} ${activeWorldCameraStyle['--camera-left' as keyof CSSProperties]}`,
+  } as CSSProperties : undefined;
+  const boardAnchor = heldBoard && {
+    x: parseFloat(String(activeWorldCameraStyle['--camera-left' as keyof CSSProperties])) + (heldBoard.x + heldBoard.width * .14) * worldZoom,
+    y: parseFloat(String(activeWorldCameraStyle['--camera-top' as keyof CSSProperties])) + heldBoard.y * worldZoom,
+    width: heldBoard.width * worldZoom,
+  };
   const waitingOnCrop = interactionFocus === 'farm' && nearbyFarmPlot !== null && isCropGrowing(nearbyFarmPlot.stage);
   const reachableHintTop = labels.quest && Math.min(labels.quest.top, worldLabelPosition(player.x * TILE, player.y * TILE, -48).top);
+  // Anchor beside the painted sprite, away from the approaching player and the road above it.
+  const guideNpc = !isometricVillage && guideWaypoint && 'kind' in guideWaypoint && guideWaypoint.kind === 'npc'
+    ? phaserSnapshot.entities.find(sprite => sprite.id === `entity-${guideWaypoint.id}`) : undefined;
+  const hintSide = guideNpc && (player.x * TILE < guideNpc.x ? 'right' : 'left');
+  const waypointPosition = guideNpc ? {
+    left: hintSide === 'left' ? guideNpc.x - 4 : guideNpc.x + guideNpc.width + 4,
+    top: guideNpc.y + guideNpc.height / 2,
+  } : { left: labels.quest?.left, top: atQuestTarget ? reachableHintTop : labels.quest?.top };
   const changeToTool = questGuide.tool && questGuide.tool !== selectedGameTool ? questGuide.tool : undefined;
-  const destinationName = showMarketReceipt ? '장터 가판대' : questGuide.targetId ? questGuide.label : storyDestination.label;
-  const currentInstruction = showMarketReceipt ? '첫 의뢰 완료 · 장터가 열렸어요.' : !questGuide.targetId
-    ? (storyChapterView.chapterId === 'prologue' ? storyChapterView.objectives.find(item => !item.complete)?.label : undefined) ?? storyDestination.label
-    : currentRegion === 'farm-village' ? questObjective : '지도를 열고 농장 마을로 돌아가세요.';
+  const chronicleObjective = getChronicleObjective(chronicleState);
+  const inChronicleFlow = inSunmeadow || isExpandedInteriorId(activeInterior) || (questStage === 'complete' && storyState.endingComplete);
+  const destinationName = inChronicleFlow
+    ? chronicleObjective.targetLabel
+    : showMarketReceipt ? '장터 가판대' : questGuide.targetId ? questGuide.label : storyDestination.label;
+  const currentInstruction = inChronicleFlow
+    ? chronicleObjective.instruction
+    : showMarketReceipt ? '첫 의뢰 완료 · 장터가 열렸어요.' : !questGuide.targetId
+      ? (storyChapterView.chapterId === 'prologue' ? storyChapterView.objectives.find(item => !item.complete)?.label : undefined) ?? storyDestination.label
+      : currentRegion === 'farm-village' ? questObjective : '지도를 열고 농장 마을로 돌아가세요.';
 
   return (
     <section
@@ -4780,10 +5825,6 @@ export function MossbellFarmGame() {
                 onError={handlePhaserError}
                 onCameraChange={setPhaserCameraView}
               /> : <VillageFallback snapshot={phaserSnapshot} camera={domWorldCameraStyle} />}
-              <div className="region-nameplate phaser-region-nameplate" data-region-nameplate={currentRegion}>
-                <span>{REGION_INFO[currentRegion].shortLabel}</span>
-                <strong>{REGION_INFO[currentRegion].label}</strong>
-              </div>
               <div className="world-hint-layer phaser-world-ui" style={{ width: activeWorldCameraStyle.width, height: activeWorldCameraStyle.height, '--world-scale': activeWorldCameraStyle['--world-scale' as keyof CSSProperties], '--camera-left': activeWorldCameraStyle['--camera-left' as keyof CSSProperties], '--camera-top': activeWorldCameraStyle['--camera-top' as keyof CSSProperties] } as CSSProperties} aria-hidden="true">
                 {forageFeedback && (
                   <div className="forage-feedback" style={{ left: labels.found?.left, top: labels.found?.top, zIndex: 916 }} data-forage-feedback={forageFeedback.item}>
@@ -4814,11 +5855,11 @@ export function MossbellFarmGame() {
               </div>
             </>
           ) : scene === 'outside' ? (
-            <div className={`tile-world outside-world region-${currentRegion}`} style={{ width: domWorldCameraStyle.width, height: domWorldCameraStyle.height, '--world-scale': domWorldCameraStyle['--world-scale' as keyof CSSProperties], '--camera-left': domWorldCameraStyle['--camera-left' as keyof CSSProperties], '--camera-top': domWorldCameraStyle['--camera-top' as keyof CSSProperties] } as CSSProperties} data-map-renderer="single-generated-map-image" data-world-region={currentRegion}>
+            <div className={`tile-world outside-world region-${activeAreaId}`} style={{ width: domWorldCameraStyle.width, height: domWorldCameraStyle.height, '--world-scale': domWorldCameraStyle['--world-scale' as keyof CSSProperties], '--camera-left': domWorldCameraStyle['--camera-left' as keyof CSSProperties], '--camera-top': domWorldCameraStyle['--camera-top' as keyof CSSProperties] } as CSSProperties} data-map-renderer="single-generated-map-image" data-world-region={activeAreaId}>
               {frontageActive && <img className="farmhouse-entrance-ground" src={FRONTAGE_ASSET} alt="" aria-hidden="true" style={{left:FRONTAGE_APRON.x,top:FRONTAGE_APRON.y,width:FRONTAGE_APRON.width,height:FRONTAGE_APRON.height}} />}
               {expandedActive && EXPANDED_VILLAGE_PLAN.buildings.filter(b=>['farmhouse','hanaCottage','junCottage','barn'].includes(b.id)).map(b=><img key={`entrance-${b.id}`} className="farmhouse-entrance-ground" src={FRONTAGE_ASSET} alt="" aria-hidden="true" style={{left:(b.door[0]+.5)*32-48,top:b.door[1]*32-12,width:96,height:54}} />)}
               {expandedActive && EXPANDED_SCENERY.map(item=><img key={item.id} className="expanded-scenery" src={item.asset} alt="" aria-hidden="true" style={{left:item.x,top:item.y,width:item.width,height:item.height,zIndex:item.depth}} />)}
-              <img className="world-map-image" src={displayAsset(getSeasonalMapAsset(currentRegion, seasonState.season))} alt={`${REGION_INFO[currentRegion].label} ${SEASON_INFO[seasonState.season].label} pixel map`} aria-hidden="true" data-world-map-image={`${currentRegion}-${seasonState.season}`} />
+              <img className="world-map-image" src={displayAsset(activeExpansionRegion ? getFrontierMapAsset(activeExpansionRegion, seasonState.season) : getSeasonalMapAsset(currentRegion, seasonState.season))} alt={`${getAreaDisplayInfo(activeAreaId).label} ${SEASON_INFO[seasonState.season].label} pixel map`} aria-hidden="true" data-world-map-image={`${activeAreaId}-${seasonState.season}`} />
               <div className="ambient-world-layer" data-ambient-layer="gpt-pixel-effects" aria-hidden="true">
                 {currentAmbientSprites.map((sprite) => {
                   const asset = sprite.kind === 'water'
@@ -4832,10 +5873,6 @@ export function MossbellFarmGame() {
                           : '/assets/art-remaster-v1/props/wildflowers.png';
                   return <img key={sprite.id} className={`ambient-sprite kind-${sprite.kind}`} src={displayAsset(asset)} style={{ left: sprite.x * TILE, top: sprite.y * TILE }} alt="" data-ambient-sprite={sprite.kind} />;
                 })}
-              </div>
-              <div className="region-nameplate" data-region-nameplate={currentRegion}>
-                <span>{REGION_INFO[currentRegion].shortLabel}</span>
-                <strong>{REGION_INFO[currentRegion].label}</strong>
               </div>
               {currentRegion === 'farm-village' && villageLifeState.fencePieces.map((piece) => {
                 const orientation = getRanchFenceOrientation(villageLifeState.fencePieces, piece.x, piece.y);
@@ -4852,6 +5889,9 @@ export function MossbellFarmGame() {
                   </div>
                 );
               })}
+              {soupSprites.map(part => <img key={part.id} className="village-sprite-layer" src={part.asset} alt="" aria-hidden="true"
+                style={{ left: part.x, top: part.y, width: part.width, height: part.height,
+                  '--sprite-alpha': part.alpha, zIndex: Math.ceil(part.depth) } as CSSProperties} />)}
               {currentEntities.map((entity) => {
                 const entitySprite = entity.id === 'villageKeeper' ? villageKeeperSprite : entity.sprite;
                 const lifeNpcId = entityLifeNpcIds[entity.id];
@@ -4859,6 +5899,11 @@ export function MossbellFarmGame() {
                 return (
                   <div key={entity.id} className={`game-entity entity-${entity.id} ${lifeNpcId || openWorldNpcId ? 'entity-life-npc' : ''} ${nearby?.id === entity.id ? 'is-nearby' : ''}`} style={{ left: entity.x * TILE, top: entity.y * TILE, width: entity.w * TILE, height: entity.h * TILE, zIndex: getEntityDepth(entity) }} data-entity-id={entity.id} data-npc-id={entity.id === 'villageKeeper' ? 'village-keeper' : undefined} data-life-npc-id={lifeNpcId} data-open-world-npc-id={openWorldNpcId} data-life-npc-schedule={lifeNpcId || openWorldNpcId ? villageTime.phase : undefined} data-npc-motion={entity.npcMotion} data-npc-facing={entity.npcFacing}>
                     {entity.id === 'barn' && useCodeBarn && !codeVillageActive ? <CodeBarnSprite />
+                      : entity.id === 'market' && illustratedVillage
+                        ? getIllustratedMarketSprites({ id: 'entity-market', asset: '', x: 0, y: 0, width: entity.w * TILE, height: entity.h * TILE, depth: 0 }, marketDisplayCrops)
+                          .map(part => <img key={part.id} className="village-sprite-layer" src={part.asset} alt="" aria-hidden="true"
+                            style={{ left: part.x, top: part.y, width: part.width, height: part.height }} />)
+                      : entity.id === 'market' ? <img className="sprite generated-sprite" src={getVillageImageUrl(marketStallAsset)} alt="" aria-hidden="true" />
                       : entitySprite && <img className="sprite generated-sprite" src={displayAsset(entitySprite,entity.id,{facing:entity.npcFacing,frame:entity.npcFrame,moving:entity.npcMotion==='walking'})} alt="" aria-hidden="true" data-npc-frame={entity.npcFrame} />}
                     <b>{entity.label}</b>
                   </div>
@@ -5058,6 +6103,7 @@ export function MossbellFarmGame() {
                 <div key={entity.id} className={`game-entity interior-hotspot entity-${entity.id} ${entity.sprite ? 'interior-actor' : ''} ${nearby?.id === entity.id && guideWaypoint?.id !== entity.id ? 'is-nearby' : ''}`} style={{ left: entity.x * TILE, top: entity.y * TILE, width: entity.w * TILE, height: entity.h * TILE, zIndex: getEntityDepth(entity) }} data-entity-id={entity.id}>
                   {entity.sprite ? <img src={displayAsset(entity.sprite,entity.id)} alt="" aria-hidden="true" /> : codeVillageActive && <img className="code-furniture" src={codeFurnitureDataUrl(entity.id,entity.w*16,entity.h*16)} alt="" aria-hidden="true" />}
                   <b>{entity.label}</b>
+                  {showHints && nearby?.id === entity.id && <kbd>E</kbd>}
                 </div>
               ))}
               <img className={`player-sprite facing-${player.facing} ${playerAction ? 'is-action' : player.walking ? 'is-walking' : 'is-idle'}`} src={displayAsset(playerSprite,'player',{facing:player.facing,moving:player.walking,frame:playerAction?.frame??player.step%4,action:playerAction?.kind})} style={{ left: player.x * TILE, top: player.y * TILE }} alt="실내를 걷는 픽셀 농부" data-player-sprite={playerSprite} data-player-action={playerAction?.kind ?? 'idle'} data-player-action-frame={playerAction?.frame ?? 0} data-sprite-normalization="bottom-centered-transparent-canvas" />
@@ -5072,34 +6118,189 @@ export function MossbellFarmGame() {
                   {FARM_CROPS.filter(crop => marketDisplayCrops.includes(crop)).map(crop =>
                     `${FARM_CROP_INFO[crop].label} ${marketDisplayCrops.filter(item => item === crop).length}개`).join(' · ')} 진열
                 </div>
-              ) : atQuestTarget && !waitingOnCrop ? <button type="button" className="quest-waypoint is-reachable" data-quest-waypoint={questGuide.targetId ?? undefined} data-story-waypoint={storyWaypoint?.id} style={{ left: labels.quest?.left, top: reachableHintTop }}
+              ) : atQuestTarget && !waitingOnCrop ? <button type="button" className="quest-waypoint is-reachable" data-quest-waypoint={questGuide.targetId ?? undefined} data-story-waypoint={storyWaypoint?.id} data-hint-side={hintSide} style={waypointPosition}
+                aria-label={guideNpc && !changeToTool ? `${destinationName} · ${actionLabel}` : undefined}
                 onClick={() => changeToTool ? handleGameInputIntent({ type: 'select-tool', tool: changeToTool }) : handleGameInputIntent({ type: 'interact' })}>
-                <kbd>{changeToTool ? FARM_TOOL_INFO[changeToTool].shortcut : 'E'}</kbd>
-                {changeToTool ? `${FARM_TOOL_INFO[changeToTool].label} 선택` : actionLabel}
-              </button> : <div className="quest-waypoint" data-quest-waypoint={questGuide.targetId ?? undefined} data-story-waypoint={storyWaypoint?.id} style={{ left: labels.quest?.left, top: atQuestTarget ? reachableHintTop : labels.quest?.top }}>
+                {!isMobileInventory && <kbd>{changeToTool ? FARM_TOOL_INFO[changeToTool].shortcut : 'E'}</kbd>}
+                {changeToTool ? `${FARM_TOOL_INFO[changeToTool].label} 선택`
+                  : guideNpc ? isMobileInventory ? destinationName : `${destinationName} · ${actionLabel}` : actionLabel}
+              </button> : <div className="quest-waypoint" data-quest-waypoint={questGuide.targetId ?? undefined} data-story-waypoint={storyWaypoint?.id} data-hint-side={hintSide} style={waypointPosition}>
                 <MapPin aria-hidden="true" />{destinationName}
               </div>}
             </div>
           )}
+          {boardAnchor && <LateMarketSign anchor={boardAnchor} inspecting={inspectingSign} side={marketDecor === 'sign' ? 'front' : 'back'}
+            onAction={canTurnSign ? advanceDialogue : offerSign ? () => handleGameInputIntent({ type: 'interact' }) : undefined} />}
         </main>
 
         <div className="game-overlay-layer" data-layer="game-overlay-ui">
           {regionTransition && (
             <div className={`region-transition-overlay phase-${regionTransition.phase}`} aria-hidden="true" data-region-transition-overlay={`${regionTransition.from}-${regionTransition.to}`}>
-              <span>{REGION_INFO[regionTransition.to].shortLabel}</span>
+              <span>{getAreaDisplayInfo(regionTransition.to).shortLabel}</span>
             </div>
           )}
           {interiorTransition && (
             <div className={`region-transition-overlay interior-transition-overlay phase-${interiorTransition.phase}`} aria-hidden="true" data-interior-transition-overlay={`${interiorTransition.direction}-${interiorTransition.interiorId}`}>
               <span>
                 <small>{interiorTransition.direction === 'enter' ? 'ENTERING' : 'RETURNING'}</small>
-                <strong>{interiorTransition.direction === 'enter' ? INTERIOR_INFO[interiorTransition.interiorId].label : 'FARM VILLAGE'}</strong>
+                <strong>{interiorTransition.direction === 'enter'
+                  ? getAnyInteriorMeta(interiorTransition.interiorId).label
+                  : isExpandedInteriorId(interiorTransition.interiorId)
+                    ? areaNames[EXPANDED_INTERIOR_INFO[interiorTransition.interiorId].returnRegion]
+                    : 'FARM VILLAGE'}</strong>
               </span>
             </div>
           )}
           {scene === 'outside' && (
             <div className={`village-lighting phase-${villageTime.phase}`} aria-hidden="true" data-village-lighting={villageTime.phase}>
               <i /><i /><i /><i /><i /><i />
+            </div>
+          )}
+          {scene === 'outside' && !isometricVillage && (villageTime.phase === 'sunset' || villageTime.phase === 'night') && (
+            <div
+              className="world-hint-layer village-glow-layer"
+              data-glow-phase={villageTime.phase}
+              style={{
+                width: activeWorldCameraStyle.width,
+                height: activeWorldCameraStyle.height,
+                '--world-scale': activeWorldCameraStyle['--world-scale' as keyof CSSProperties],
+                '--camera-left': activeWorldCameraStyle['--camera-left' as keyof CSSProperties],
+                '--camera-top': activeWorldCameraStyle['--camera-top' as keyof CSSProperties],
+              } as CSSProperties}
+              aria-hidden="true"
+            >
+              {!inSunmeadow && currentRegion === 'farm-village' && [
+                { id: 'farmhouse', x: (VILLAGE_BUILDING_LAYOUT.farmhouse.x + 2) * TILE, y: (VILLAGE_BUILDING_LAYOUT.farmhouse.y + 2.95) * TILE },
+                { id: 'workshop', x: (VILLAGE_BUILDING_LAYOUT.workshop.x + 1.85) * TILE, y: (VILLAGE_BUILDING_LAYOUT.workshop.y + 2.2) * TILE },
+                { id: 'hanaCottage', x: (VILLAGE_BUILDING_LAYOUT.hanaCottage.x + 2) * TILE, y: (VILLAGE_BUILDING_LAYOUT.hanaCottage.y + 2.9) * TILE },
+                { id: 'market', x: (VILLAGE_BUILDING_LAYOUT.market.x + 2) * TILE, y: (VILLAGE_BUILDING_LAYOUT.market.y + 2.55) * TILE },
+                { id: 'barn', x: (VILLAGE_BUILDING_LAYOUT.barn.x + 2) * TILE, y: (VILLAGE_BUILDING_LAYOUT.barn.y + 2.8) * TILE },
+                { id: 'junCottage', x: (VILLAGE_BUILDING_LAYOUT.junCottage.x + 2) * TILE, y: (VILLAGE_BUILDING_LAYOUT.junCottage.y + 2.8) * TILE },
+                { id: 'oldBell', x: (VILLAGE_PROP_LAYOUT.oldBell.x + 1) * TILE, y: (VILLAGE_PROP_LAYOUT.oldBell.y + 1.2) * TILE },
+              ].map((lamp) => (
+                <span key={lamp.id} className="world-lamp-glow" style={{ left: lamp.x, top: lamp.y }} />
+              ))}
+              {(isFrontierRegionId(activeAreaId) ? getFrontierGlowSpots(activeAreaId, TILE) : getRegionGlowSpots(activeAreaId, TILE)).map((lamp) => (
+                <span
+                  key={lamp.id}
+                  className="world-lamp-glow"
+                  data-glow-tone={lamp.tone ?? 'warm'}
+                  style={{ left: lamp.x, top: lamp.y }}
+                />
+              ))}
+              <span
+                className="world-player-lantern"
+                style={{ left: (player.x + 0.5) * TILE, top: (player.y + 0.15) * TILE }}
+              />
+              {villageTime.phase === 'night' && [
+                { id: 'ff-1', x: 14 * TILE, y: 15 * TILE },
+                { id: 'ff-2', x: 16 * TILE, y: 17 * TILE },
+                { id: 'ff-3', x: 12 * TILE, y: 13 * TILE },
+                { id: 'ff-4', x: 22 * TILE, y: 11 * TILE },
+                { id: 'ff-5', x: 8 * TILE, y: 18 * TILE },
+                { id: 'ff-6', x: 26 * TILE, y: 16 * TILE },
+                { id: 'ff-7', x: 4 * TILE, y: 8 * TILE },
+                { id: 'ff-8', x: 19 * TILE, y: 7 * TILE },
+              ].map((firefly) => (
+                <span key={firefly.id} className="world-firefly" style={{ left: firefly.x, top: firefly.y }} />
+              ))}
+            </div>
+          )}
+          {scene === 'outside' && (weatherState.weather === 'sunny' ||
+            (illustratedVillage && weatherState.weather === 'windy' && ['spring', 'autumn'].includes(seasonState.season))) && (
+            <div className="seasonal-atmosphere-layer" style={weatherBounds} data-season-atmosphere={seasonState.season} aria-hidden="true">
+              <i /><i /><i /><i /><i /><i /><i /><i /><i /><i />
+            </div>
+          )}
+          {scene === 'outside' && (
+            <div className="region-nameplate phaser-region-nameplate" data-region-nameplate={activeAreaId}>
+              <img src={WEATHER_INFO[weatherState.weather].icon} alt="" />
+              <span>{seasonNames[seasonState.season]} · {weatherNames[weatherState.weather]}</span>
+              <strong>{areaNames[activeAreaId]}</strong>
+            </div>
+          )}
+          {gameStarted && scene === 'outside' && (inSunmeadow || isLandRegion(currentRegion)) && !isometricVillage && (
+            <div className="quick-mood-bar" role="toolbar" aria-label="화면 및 분위기 빠른 전환" data-quick-mood-bar="mossbell-v1">
+              <button
+                type="button"
+                className="quick-mood-btn quick-job-btn"
+                data-job-hud-btn={jobState.activeJob}
+                data-job-tone={activeJobDef.tone}
+                aria-label={`직업 길드 열기 (${activeJobDef.name} Lv.${activeJobLevel.level})`}
+                title={`현재 직업: ${activeJobDef.name} · ${activeJobLevel.rankTitle} (클릭해 전직)`}
+                onClick={() => setJobGuildOpen(true)}
+              >
+                <Award aria-hidden="true" />
+                <span>{activeJobDef.name} Lv.{activeJobLevel.level}</span>
+              </button>
+              <button
+                type="button"
+                className="quick-mood-btn"
+                data-map-quick-btn="open"
+                aria-label="월드맵 열기 (M)"
+                title="월드맵 열기 (단축키 M)"
+                onClick={() => {
+                  setActiveMenuTab('map');
+                  setMenuOpen(true);
+                }}
+              >
+                <MapIcon aria-hidden="true" />
+                <span>지도</span>
+              </button>
+              <button
+                type="button"
+                className="quick-mood-btn"
+                data-active={timeMode === 'night' ? 'true' : 'false'}
+                aria-label="마을 조명 전환"
+                title="마을 조명 (낮 / 밤 / 자동)"
+                onClick={() => setTimeMode((current) => (current === 'day' ? 'night' : current === 'night' ? 'auto' : 'day'))}
+              >
+                {villageTime.isNight ? <Moon aria-hidden="true" /> : timeMode === 'auto' ? <Clock3 aria-hidden="true" /> : <Sun aria-hidden="true" />}
+                <span>{timeMode === 'auto' ? '자동' : timeMode === 'night' ? '밤' : '낮'}</span>
+              </button>
+              <button
+                type="button"
+                className="quick-mood-btn"
+                aria-label="계절 미리보기 전환"
+                title="계절 전환 (봄 / 여름 / 가을 / 겨울)"
+                onClick={() => setSeasonState((current) => {
+                  const nextSeason = SEASONS[(SEASONS.indexOf(current.season) + 1) % SEASONS.length];
+                  const nextDate = { year: current.year, season: nextSeason, day: current.day };
+                  return {
+                    ...current,
+                    season: nextSeason,
+                    dateKey: getSeasonDateKey(nextDate),
+                    discoveredSeasons: current.discoveredSeasons.includes(nextSeason)
+                      ? current.discoveredSeasons
+                      : [...current.discoveredSeasons, nextSeason],
+                  };
+                })}
+              >
+                <Sparkles aria-hidden="true" />
+                <span>{seasonNames[seasonState.season]}</span>
+              </button>
+              <button
+                type="button"
+                className="quick-mood-btn"
+                data-active={cameraViewMode === 'follow' ? 'true' : 'false'}
+                aria-label="카메라 확대/전체 전환"
+                title="카메라 전환 (확대 팔로우 / 전체 보기)"
+                aria-pressed={cameraViewMode === 'follow'}
+                onClick={toggleCameraView}
+              >
+                {cameraViewMode === 'follow' ? <Maximize2 aria-hidden="true" /> : <Minimize2 aria-hidden="true" />}
+                <span>{cameraViewMode === 'follow' ? '확대' : '전체'}</span>
+              </button>
+              <button
+                type="button"
+                className="quick-mood-btn"
+                data-active={!audioSettings.muted ? 'true' : 'false'}
+                aria-label={audioSettings.muted ? '배경 음악 켜기' : '배경 음악 끄기'}
+                title={audioSettings.muted ? '배경 음악 켜기' : '배경 음악 끄기'}
+                onClick={() => setAudioSettings((current) => ({ ...current, muted: !current.muted }))}
+              >
+                {audioSettings.muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
+              </button>
             </div>
           )}
           {scene === 'outside' && showHints && interactionFocus === 'forage' && nearbyForageNode && (
@@ -5111,7 +6312,7 @@ export function MossbellFarmGame() {
               >
                 <kbd>E</kbd>
                 <span>{FORAGE_ITEM_INFO[nearbyForageNode.item].label}</span>
-                <strong>{nearbyForageNode.tool === 'pickaxe' ? '곡괭이로 채굴' : '바로 채집'}</strong>
+                <strong>{nearbyForageNode.tool === 'pickaxe' ? '바로 채굴' : '바로 채집'}</strong>
               </div>
             </div>
           )}
@@ -5129,7 +6330,7 @@ export function MossbellFarmGame() {
             </div>
           )}
           {scene === 'outside' && weatherState.weather !== 'sunny' && (
-            <div className={`weather-layer weather-${weatherState.weather}`} aria-hidden="true" data-weather-atlas="gpt-image-particles">
+            <div className={`weather-layer weather-${weatherState.weather}`} style={weatherBounds} aria-hidden="true" data-weather-atlas="gpt-image-particles">
               {Array.from({ length: 16 }, (_, index) => {
                 const row = weatherState.weather === 'rain' ? 0 : weatherState.weather === 'snow' ? 1 : 2;
                 return <i key={`${weatherState.dateKey}-${index}`} style={{ '--particle-column': index % 4, '--particle-row': row, '--particle-index': index } as CSSProperties} />;
@@ -5137,6 +6338,7 @@ export function MossbellFarmGame() {
             </div>
           )}
           {storyCutscene && <StoryCutsceneOverlay cutscene={storyCutscene} onSkip={closeStoryCutscene} />}
+          {chronicleCutscene && <ChronicleCutsceneOverlay cutscene={chronicleCutscene} onSkip={() => setChronicleCutscene(null)} />}
           {scene === 'outside' && activeFestival && currentRegion === 'farm-village' && (
             <div className={`festival-day-banner festival-${activeFestival.id} ${activeFestivalCompleted ? 'is-complete' : ''}`} role="status" data-festival-banner={activeFestival.id}>
               <img src={activeFestival.propAsset} alt="" aria-hidden="true" />
@@ -5176,12 +6378,12 @@ export function MossbellFarmGame() {
               <header className="commerce-header">
                 <img src={commerceView === 'shipping' ? ECONOMY_ASSETS.ledger : commerceView === 'ranch' ? ECONOMY_ASSETS.feed : ECONOMY_ASSETS.seeds} alt="" aria-hidden="true" />
                 <div>
-                  {commerceView !== 'shop' && <span>{commerceView === 'shipping' ? 'MOSSBELL SHIPPING' : "JUN'S SUPPLIES"}</span>}
-                  <strong>{commerceView === 'shipping' ? '내일 아침 정산' : commerceView === 'shop' ? '씨앗 가게' : '농장 준비물'}</strong>
+                  {commerceView !== 'shop' && <span>{commerceView === 'shipping' ? '내일 아침 정산' : '준의 헛간'}</span>}
+                  <strong>{commerceView === 'shipping' ? '배송 상자' : commerceView === 'shop' ? '씨앗 가게' : '농장 준비물'}</strong>
                 </div>
                 <div className="commerce-gold" data-gold={economyState.gold}>
                   <img src={ECONOMY_ASSETS.coin} alt="" aria-hidden="true" />
-                  <b>{economyState.gold}</b>
+                  <b>{economyState.gold.toLocaleString()}G</b>
                 </div>
                 <button type="button" className="commerce-close" aria-label="Close commerce window" onClick={closeCommerce}><X aria-hidden="true" /></button>
               </header>
@@ -5191,53 +6393,58 @@ export function MossbellFarmGame() {
                   ? '가방에 든 씨앗은 바로 심을 수 있어요. 더 필요한 만큼만 고르세요.' : '')}</p>}
               {commerceView === 'shipping' && (
                 <>
-                  <nav className="commerce-tabs" role="tablist" aria-label="Shipping inventory categories">
-                    {(['farm', 'ranch', 'bag', 'forage'] as ShippingCategory[]).map((tab) => (
-                      <button key={tab} type="button" role="tab" className={shippingCategory === tab ? 'is-active' : ''} aria-selected={shippingCategory === tab} onClick={() => setShippingCategory(tab)}>{tab.toUpperCase()}</button>
-                    ))}
-                  </nav>
-                  <div className="season-demand-strip" data-season-demand-count="3">
-                    <header><span>SEASON DEMAND</span><strong>+20%</strong></header>
-                    <div>
-                      {todayDemandItems.map((itemId) => {
-                        const meta = getShippingItemMeta(itemId as ShippingItemId);
-                        return <span key={itemId} data-demand-item={itemId}><img src={meta.asset} alt="" aria-hidden="true" /><b>{meta.label}</b></span>;
-                      })}
-                    </div>
-                  </div>
-                  <div className="commerce-list shipping-list">
-                    {shippingRows.map((itemId) => {
-                      const meta = getShippingItemMeta(itemId);
-                      const available = shippingAvailability[itemId] ?? 0;
-                      const pending = getPendingQuantity(shippingState, itemId);
-                      return (
-                        <div className="commerce-row" key={itemId} data-shipping-item={itemId}>
-                          <img src={meta.asset} alt="" aria-hidden="true" />
-                          <div><strong>{meta.label}{todayDemandItems.includes(itemId) && <em> +20%</em>}</strong><span>{getTodayShippingUnitPrice(itemId)} GOLD · 보유 {available}</span></div>
-                          <div className="quantity-stepper">
-                            <button type="button" aria-label={`${meta.label} 배송에서 빼기`} disabled={pending <= 0} onClick={() => changeShipment(itemId, 'remove')}><Minus aria-hidden="true" /></button>
-                            <b>{pending}</b>
-                            <button type="button" aria-label={`${meta.label} 배송에 넣기`} disabled={pending >= available} onClick={() => changeShipment(itemId, 'add')}><Plus aria-hidden="true" /></button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                    {shippingRows.length === 0 && <p className="commerce-empty">이 카테고리에 배송할 물건이 없습니다.</p>}
-                  </div>
-                  {shippingState.lastSettlement && (
-                    <div className="shipping-receipt" data-shipping-receipt={shippingState.lastSettlement.day}>
-                      <header><span>LAST RECEIPT · DAY {shippingState.lastSettlement.day}</span><strong>{shippingState.lastSettlement.total} GOLD</strong></header>
-                      {shippingState.lastSettlement.lines.map((line) => (
-                        <span key={`${shippingState.lastSettlement?.day}-${line.itemId}`}>
-                          <b>{getShippingItemMeta(line.itemId).label} x{line.quantity}</b>
-                          <em>{line.unitPrice} × {line.quantity} = {line.subtotal}</em>
-                        </span>
+                  <div className="shipping-contents">
+                    <nav className="commerce-tabs" role="tablist" aria-label="Shipping inventory categories">
+                      {(['farm', 'ranch', 'bag', 'forage'] as ShippingCategory[]).map((tab) => (
+                        <button key={tab} type="button" role="tab" className={shippingCategory === tab ? 'is-active' : ''} aria-selected={shippingCategory === tab} onClick={() => setShippingCategory(tab)}>{tab === 'bag' ? '물고기' : inventoryLabels[tab]}</button>
                       ))}
+                    </nav>
+                    <div className="season-demand-strip" data-season-demand-count="3">
+                      <header><span>오늘의 특가</span><strong>+20%</strong></header>
+                      <div>
+                        {todayDemandItems.map((itemId) => {
+                          const meta = getShippingItemMeta(itemId as ShippingItemId);
+                          return <span key={itemId} data-demand-item={itemId}><img src={meta.asset} alt="" aria-hidden="true" /><b>{meta.label}</b></span>;
+                        })}
+                      </div>
                     </div>
-                  )}
+                    <div className="commerce-list shipping-list">
+                      {shippingRows.map((itemId) => {
+                        const meta = getShippingItemMeta(itemId);
+                        const available = shippingAvailability[itemId] ?? 0;
+                        const pending = getPendingQuantity(shippingState, itemId);
+                        return (
+                          <div className="commerce-row" key={itemId} data-shipping-item={itemId}>
+                            <div className="shipping-item-art" aria-hidden="true">
+                              <img src={meta.asset} alt="" />
+                              {(meta.quality === 'silver' || meta.quality === 'gold') && <Star data-grade={meta.quality} />}
+                            </div>
+                            <div><strong>{meta.label}{todayDemandItems.includes(itemId) && <em> +20%</em>}</strong><span>개당 {getTodayShippingUnitPrice(itemId)}G · 보유 {available}개</span></div>
+                            <div className="quantity-stepper">
+                              <button type="button" aria-label={`${meta.label} 배송에서 빼기`} disabled={pending <= 0} onClick={() => changeShipment(itemId, 'remove')}><Minus aria-hidden="true" /></button>
+                              <b>{pending}</b>
+                              <button type="button" aria-label={`${meta.label} 배송에 넣기`} disabled={pending >= available} onClick={() => changeShipment(itemId, 'add')}><Plus aria-hidden="true" /></button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {shippingRows.length === 0 && <p className="commerce-empty">이 카테고리에 배송할 물건이 없습니다.</p>}
+                    </div>
+                    {shippingState.lastSettlement && (
+                      <div className="shipping-receipt" data-shipping-receipt={shippingState.lastSettlement.day}>
+                        <header><span>{shippingState.lastSettlement.day}일차 정산</span><strong>{shippingState.lastSettlement.total}G</strong></header>
+                        {shippingState.lastSettlement.lines.map((line) => (
+                          <span key={`${shippingState.lastSettlement?.day}-${line.itemId}`}>
+                            <b>{getShippingItemMeta(line.itemId).label} x{line.quantity}</b>
+                            <em>{line.unitPrice} × {line.quantity} = {line.subtotal}</em>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                   <footer className="shipping-total">
-                    <span><ShoppingBasket aria-hidden="true" /> PENDING</span>
-                    <strong>{Object.values(shippingState.entries).reduce((total, quantity) => total + Number(quantity ?? 0), 0)} ITEMS · {pendingShippingTotal} GOLD</strong>
+                    <span><ShoppingBasket aria-hidden="true" /> 내일 받을 금액</span>
+                    <strong aria-live="polite">{Object.values(shippingState.entries).reduce((total, quantity) => total + Number(quantity ?? 0), 0)}개 · {pendingShippingTotal}G</strong>
                   </footer>
                 </>
               )}
@@ -5254,13 +6461,13 @@ export function MossbellFarmGame() {
                     {commerceView === 'shop' && FARM_CROPS.map((crop) => (
                       <div className="commerce-row" key={crop} data-shop-seed={crop}>
                         <img src={CROP_ITEM_SPRITES[crop]} alt="" aria-hidden="true" />
-                        <div><strong>{FARM_CROP_INFO[crop].label} 씨앗</strong><span>보유 {economyState.seedInventory[crop]} · {SEED_PRICES[crop]} GOLD</span></div>
+                        <div><strong>{FARM_CROP_INFO[crop].label} 씨앗</strong><span>보유 {economyState.seedInventory[crop]}개 · 개당 {SEED_PRICES[crop]}G</span></div>
                         <button type="button" className="buy-button" disabled={economyState.gold < SEED_PRICES[crop] * purchaseQuantity} onClick={() => buySeed(crop)}>구매 {SEED_PRICES[crop] * purchaseQuantity}G</button>
                       </div>
                     ))}
                     <div className="commerce-row" data-shop-feed="animal-feed">
                       <img src={ECONOMY_ASSETS.feed} alt="" aria-hidden="true" />
-                      <div><strong>동물 사료</strong><span>보유 {economyState.feed} · {FEED_PRICE} GOLD</span></div>
+                      <div><strong>동물 사료</strong><span>보유 {economyState.feed}개 · 개당 {FEED_PRICE}G</span></div>
                       <button type="button" className="buy-button" disabled={economyState.gold < FEED_PRICE * purchaseQuantity} onClick={buyFeed}>구매 {FEED_PRICE * purchaseQuantity}G</button>
                     </div>
                   </div>
@@ -5298,8 +6505,8 @@ export function MossbellFarmGame() {
             <section className="settings-window" role="dialog" aria-modal="false" aria-label="Game menu" data-settings-window="game-menu" data-active-menu-tab={activeMenuTab}>
               <header className="settings-header">
                 <div>
-                  <span>GAME MENU</span>
-                  <strong>{activeMenuTab.toUpperCase()}</strong>
+                  <span>모스벨 농장</span>
+                  <strong>{menuLabels[activeMenuTab]}</strong>
                 </div>
                 <Button control="menuClose" variant="ghost" size="icon" aria-label="Close menu" onClick={() => setMenuOpen(false)}><X aria-hidden="true" /></Button>
               </header>
@@ -5307,81 +6514,133 @@ export function MossbellFarmGame() {
               <nav className="settings-tabs" aria-label="Game menu tabs">
                 {menuTabs.map((tab) => (
                   <Button key={tab} control="menuTab" size="sm" variant={activeMenuTab === tab ? 'primary' : 'ghost'} selected={activeMenuTab === tab} aria-pressed={activeMenuTab === tab} onClick={() => setActiveMenuTab(tab)}>
-                    {tab.toUpperCase()}
+                    {menuLabels[tab]}
                   </Button>
                 ))}
               </nav>
 
               {activeMenuTab === 'map' && (
                 <div className="map-panel" data-map-panel="mossbell-world-map">
-                  <div className="map-title-row">
-                    <span><small>CURRENT AREA</small>{scene === 'outside' ? REGION_INFO[currentRegion].label : currentInteriorInfo?.label ?? 'Interior'}</span>
-                    <b>X {player.x} · Y {player.y}</b>
+                  <div className="local-map-view">
+                    <div className="map-title-row">
+                      <span><small data-mine-heading={mineMapOpen || undefined}>{mineMapOpen ? currentRegion === MINE_CAVERN_REGION_ID ? '광산 지하 지도' : '광산 지상 지도' : '현재 위치'}</small>{scene === 'outside' ? areaNames[activeAreaId] : currentInteriorInfo?.label ?? 'Interior'}</span>
+                      <b>{scene === 'outside' && `${seasonNames[seasonState.season]} · ${weatherNames[weatherState.weather]}　`}X {player.x} · Y {player.y}</b>
+                    </div>
+                    <div className="map-fast-travel-note">
+                      <MapPin aria-hidden="true" />
+                      <p>{questGuide.targetId ? `${episodeGuide ? '끝물 장' : '첫 장날'} · ${questGuide.label} · ${questObjective}` : storyDestination.region === activeAreaId ? currentInstruction : `${areaNames[storyDestination.region]} · ${storyDestination.label}`}</p>
+                    </div>
+                    {miniMap}
                   </div>
-                  {scene === 'outside' && (
-                    <>
-                    <div className="open-world-map" data-world-map="four-connected-regions" data-fast-travel={fastTravelReady ? 'ready' : 'locked'}>
-                      {WORLD_MAP_REGION_ORDER.map((region) => {
-                        const discovered = openWorldState.discovered.includes(region);
-                        const RegionIcon = region === 'farm-village' ? MapPin : region === 'whisper-forest' ? TreePine : region === 'river-coast' ? Waves : Mountain;
-                        return (
-                          <button
-                            key={region}
-                            type="button"
-                            className={`${currentRegion === region ? 'is-current' : ''} ${discovered ? 'is-discovered' : 'is-hidden'} ${(episodeGuide ? region === 'farm-village' : storyDestination.region === region) ? 'is-story-target' : ''}`}
-                            disabled={!fastTravelReady || !discovered || currentRegion === region}
-                            onClick={() => travelToRegion(region)}
-                            data-world-region-node={region}
-                            data-region-discovered={discovered ? 'true' : 'false'}
-                            data-story-region={(episodeGuide ? region === 'farm-village' : storyDestination.region === region) ? 'target' : undefined}
-                            aria-current={currentRegion === region ? 'location' : undefined}
-                          >
-                            {discovered && <img className="world-region-thumb" src={displayAsset(getSeasonalMapAsset(region, seasonState.season))} alt="" aria-hidden="true" />}
-                            <i className="world-region-shade" aria-hidden="true" />
-                            <RegionIcon className="world-region-icon" aria-hidden="true" />
-                            <span className="world-region-kicker">{discovered ? REGION_INFO[region].shortLabel : 'UNKNOWN'}</span>
-                            <strong>{discovered ? REGION_INFO[region].label : '???'}</strong>
-                            <em>{currentRegion === region ? 'YOU ARE HERE' : discovered && fastTravelReady ? 'FAST TRAVEL' : discovered ? 'VISITED' : 'FOG'}</em>
-                          </button>
-                        );
-                      })}
-                      <i className="world-link link-coast-mine" aria-hidden="true" />
-                      <i className="world-link link-mine-village" aria-hidden="true" />
-                      <i className="world-link link-forest-village" aria-hidden="true" />
-                      <i className="world-link link-coast-forest" aria-hidden="true" />
-                    </div>
-                    <div
-                      className={`sea-route-map-card ${openWorldState.discovered.includes(SEA_ROUTE_REGION_ID) ? 'is-discovered' : 'is-hidden'} ${currentRegion === SEA_ROUTE_REGION_ID ? 'is-current' : ''}`}
-                      data-sea-route={openWorldState.discovered.includes(SEA_ROUTE_REGION_ID) ? 'discovered' : 'hidden'}
-                    >
-                      {openWorldState.discovered.includes(SEA_ROUTE_REGION_ID) && <img src={getSeasonalMapAsset(SEA_ROUTE_REGION_ID, seasonState.season)} alt="" aria-hidden="true" />}
-                      <i aria-hidden="true"><Waves /></i>
-                      <span><small>{openWorldState.discovered.includes(SEA_ROUTE_REGION_ID) ? 'SEA ROUTE' : 'UNKNOWN ROUTE'}</small><strong>{openWorldState.discovered.includes(SEA_ROUTE_REGION_ID) ? 'Mossbell Sea' : '???'}</strong></span>
-                      <em>{currentRegion === SEA_ROUTE_REGION_ID ? 'YOU ARE SAILING' : openWorldState.discovered.includes(SEA_ROUTE_REGION_ID) ? 'RIVER COAST DOCK' : 'FOG'}</em>
-                    </div>
-                    <div
-                      className={`sea-route-map-card ${openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) ? 'is-discovered' : 'is-hidden'} ${currentRegion === MINE_CAVERN_REGION_ID ? 'is-current' : ''}`}
-                      data-mine-cavern={openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) ? 'discovered' : 'hidden'}
-                    >
-                      {openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) && <img src={getSeasonalMapAsset(MINE_CAVERN_REGION_ID, seasonState.season)} alt="" aria-hidden="true" />}
-                      <i aria-hidden="true"><Mountain /></i>
-                      <span><small>{openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) ? 'CAVERN' : 'UNKNOWN DEPTH'}</small><strong>{openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) ? 'Mossbell Cavern' : '???'}</strong></span>
-                      <em>{currentRegion === MINE_CAVERN_REGION_ID ? 'YOU ARE BELOW' : openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) ? 'MINE FOOTHILL GATE' : 'FOG'}</em>
-                    </div>
-                    </>
-                  )}
-                  <div className="map-local-heading" data-mine-heading={mineMapOpen || undefined}>
-                    <span>{mineMapOpen ? currentRegion === MINE_CAVERN_REGION_ID ? '광산 지하 지도' : '광산 지상 지도' : 'LOCAL MAP'}</span>
-                    <small>{scene === 'outside' ? `${SEASON_INFO[seasonState.season].shortLabel} · ${WEATHER_INFO[weatherState.weather].label}` : 'INDOOR'}</small>
-                  </div>
-                  {miniMap}
                   {mineMapOres.length > 0 && <ul className="mine-map-ore-key" aria-label="발견한 광석">
                     {mineMapOres.map(ore => <li key={ore.icon}><img src={ore.icon} alt="" />{ore.label}</li>)}
                   </ul>}
-                  <div className="map-fast-travel-note">
-                    <MapPin aria-hidden="true" />
-                    <p>{questGuide.targetId ? `${episodeGuide ? '끝물 장' : '첫 장날'} · ${questGuide.label} · ${questObjective}` : `다음 이야기 · ${storyDestination.label} · ${REGION_INFO[storyDestination.region].label}`}</p>
-                  </div>
+                  {scene === 'outside' && (() => {
+                    const explorerFastTravel = jobState.activeJob === 'explorer';
+                    const mapFastTravelReady = fastTravelReady || explorerFastTravel;
+                    return (
+                      <>
+                        <div className="open-world-map" data-world-map="four-connected-regions" data-fast-travel={mapFastTravelReady ? 'ready' : 'locked'}>
+                          {WORLD_MAP_REGION_ORDER.map((region) => {
+                            const discovered = openWorldState.discovered.includes(region) || explorerFastTravel;
+                            const isHere = !inSunmeadow && currentRegion === region;
+                            const RegionIcon = region === 'farm-village' ? MapPin : region === 'whisper-forest' ? TreePine : region === 'river-coast' ? Waves : Mountain;
+                            return (
+                              <button
+                                key={region}
+                                type="button"
+                                className={`${isHere ? 'is-current' : ''} ${discovered ? 'is-discovered' : 'is-hidden'} ${(episodeGuide ? region === 'farm-village' : storyDestination.region === region) ? 'is-story-target' : ''}`}
+                                disabled={!mapFastTravelReady || !discovered || isHere}
+                                onClick={() => travelToRegion(region)}
+                                data-world-region-node={region}
+                                data-region-discovered={discovered ? 'true' : 'false'}
+                                data-story-region={(episodeGuide ? region === 'farm-village' : storyDestination.region === region) ? 'target' : undefined}
+                                aria-current={isHere ? 'location' : undefined}
+                              >
+                                {discovered && <img className="world-region-thumb" src={displayAsset(getSeasonalMapAsset(region, seasonState.season))} alt="" aria-hidden="true" />}
+                                <i className="world-region-shade" aria-hidden="true" />
+                                <RegionIcon className="world-region-icon" aria-hidden="true" />
+                                <span className="world-region-kicker">{discovered ? REGION_INFO[region].shortLabel : '미발견'}</span>
+                                <strong>{discovered ? areaNames[region] : '???'}</strong>
+                                <em>{isHere ? '현재 위치' : discovered && mapFastTravelReady ? '빠른 이동' : discovered ? '방문함' : '미탐험'}</em>
+                              </button>
+                            );
+                          })}
+                          <i className="world-link link-coast-mine" aria-hidden="true" />
+                          <i className="world-link link-mine-village" aria-hidden="true" />
+                          <i className="world-link link-forest-village" aria-hidden="true" />
+                          <i className="world-link link-coast-forest" aria-hidden="true" />
+                        </div>
+                        <button
+                          type="button"
+                          className={`sea-route-map-card sunmeadow-map-card is-discovered ${activeExpansionRegion === SUNMEADOW_REGION_ID ? 'is-current' : ''}`}
+                          data-sunmeadow-map-card={sunmeadowDiscovered ? 'discovered' : 'east-gate'}
+                          disabled={activeExpansionRegion === SUNMEADOW_REGION_ID || !mapFastTravelReady}
+                          onClick={() => {
+                            setMenuOpen(false);
+                            transitionToSunmeadow(true);
+                          }}
+                        >
+                          <img src={getSunmeadowMapAsset(seasonState.season)} alt="" aria-hidden="true" />
+                          <i aria-hidden="true"><Compass /></i>
+                          <span>
+                            <small>{sunmeadowDiscovered ? '모험가 길드 · 실내 3관' : '동쪽 길 개방'}</small>
+                            <strong>{areaNames[SUNMEADOW_REGION_ID]}</strong>
+                          </span>
+                          <em>{activeExpansionRegion === SUNMEADOW_REGION_ID ? '현재 위치' : mapFastTravelReady ? '빠른 이동' : '마을 동쪽 길 →'}</em>
+                        </button>
+                        <div className="frontier-map-grid" data-frontier-world-map="three-eastern-regions">
+                          {FRONTIER_REGION_IDS.map((fRegion) => {
+                            const fDiscovered = discoveredExpansion.includes(fRegion) || explorerFastTravel;
+                            const isHereFrontier = activeExpansionRegion === fRegion;
+                            const arrivalPt = fRegion === 'sunlit-orchard'
+                              ? { x: 2, y: 10, facing: 'right' as const }
+                              : fRegion === 'lantern-hotsprings'
+                                ? { x: 2, y: 10, facing: 'right' as const }
+                                : { x: 15, y: 19, facing: 'up' as const };
+                            return (
+                              <button
+                                key={fRegion}
+                                type="button"
+                                className={`frontier-map-card ${fDiscovered ? 'is-discovered' : 'is-hidden'} ${isHereFrontier ? 'is-current' : ''}`}
+                                disabled={!fDiscovered || !mapFastTravelReady || isHereFrontier}
+                                data-frontier-region-node={fRegion}
+                                onClick={() => {
+                                  setMenuOpen(false);
+                                  transitionToExpansion(fRegion, arrivalPt);
+                                }}
+                              >
+                                {fDiscovered && <img src={getFrontierMapAsset(fRegion, seasonState.season)} alt="" aria-hidden="true" />}
+                                <span>
+                                  <small>{fDiscovered ? FRONTIER_REGION_INFO[fRegion].shortLabel : '미발견 지역'}</small>
+                                  <strong>{fDiscovered ? areaNames[fRegion] : '???'}</strong>
+                                </span>
+                                <em>{isHereFrontier ? '현재 위치' : fDiscovered && mapFastTravelReady ? '빠른 이동' : fDiscovered ? '방문함' : '미탐험'}</em>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div
+                          className={`sea-route-map-card ${openWorldState.discovered.includes(SEA_ROUTE_REGION_ID) ? 'is-discovered' : 'is-hidden'} ${!inSunmeadow && currentRegion === SEA_ROUTE_REGION_ID ? 'is-current' : ''}`}
+                          data-sea-route={openWorldState.discovered.includes(SEA_ROUTE_REGION_ID) ? 'discovered' : 'hidden'}
+                        >
+                          {openWorldState.discovered.includes(SEA_ROUTE_REGION_ID) && <img src={getSeasonalMapAsset(SEA_ROUTE_REGION_ID, seasonState.season)} alt="" aria-hidden="true" />}
+                          <i aria-hidden="true"><Waves /></i>
+                          <span><small>{openWorldState.discovered.includes(SEA_ROUTE_REGION_ID) ? '항로' : '미발견 항로'}</small><strong>{openWorldState.discovered.includes(SEA_ROUTE_REGION_ID) ? areaNames[SEA_ROUTE_REGION_ID] : '???'}</strong></span>
+                          <em>{!inSunmeadow && currentRegion === SEA_ROUTE_REGION_ID ? '항해 중' : openWorldState.discovered.includes(SEA_ROUTE_REGION_ID) ? '강변 선착장' : '미탐험'}</em>
+                        </div>
+                        <div
+                          className={`sea-route-map-card ${openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) ? 'is-discovered' : 'is-hidden'} ${!inSunmeadow && currentRegion === MINE_CAVERN_REGION_ID ? 'is-current' : ''}`}
+                          data-mine-cavern={openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) ? 'discovered' : 'hidden'}
+                        >
+                          {openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) && <img src={getSeasonalMapAsset(MINE_CAVERN_REGION_ID, seasonState.season)} alt="" aria-hidden="true" />}
+                          <i aria-hidden="true"><Mountain /></i>
+                          <span><small>{openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) ? '갱도' : '미발견 갱도'}</small><strong>{openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) ? areaNames[MINE_CAVERN_REGION_ID] : '???'}</strong></span>
+                          <em>{!inSunmeadow && currentRegion === MINE_CAVERN_REGION_ID ? '현재 위치' : openWorldState.discovered.includes(MINE_CAVERN_REGION_ID) ? '광산 입구' : '미탐험'}</em>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
               )}
 
@@ -5396,6 +6655,7 @@ export function MossbellFarmGame() {
 
               {activeMenuTab === 'journal' && (
                 <div className="journal-panel" data-journal-panel="mossbell-journal">
+                  <ChronicleStoryPanel chronicleState={chronicleState} />
                   <MainStoryPanel storyState={storyState} />
                   <h3>현재 의뢰</h3>
                   <p><strong>{episodeGuide ? '끝물 장 · ' + episodeGuide.label : FIRST_QUEST[questStage].label}</strong><br />{questObjective}</p>
@@ -5532,7 +6792,7 @@ export function MossbellFarmGame() {
                     type="button"
                     className="next-day-button"
                     data-advance-village-day="manual-rest"
-                    onClick={() => advanceLifeToNextDay(true)}
+                    onClick={() => { resetVillageClock(); advanceLifeToNextDay(true); }}
                   >
                     <Moon aria-hidden="true" />
                     <span>REST TO NEXT DAY</span>
@@ -5551,7 +6811,7 @@ export function MossbellFarmGame() {
                     className="farm-reset-button"
                     data-reset-farm="farm-state-only"
                     onClick={() => {
-                      const resetState = clearFarmState(farmStateRef.current.marketDelivery);
+                      const resetState = clearFarmState(farmStateRef.current.marketDelivery, farmStateRef.current.marketDeliveryDay);
                       farmStateRef.current = resetState;
                       setFarmState(resetState);
                       const nextShipping = reconcileShipment(shippingStateRef.current, getShippingAvailability({ farm: resetState, fishing: fishingStateRef.current, villageLife: villageLifeStateRef.current, foraging: foragingStateRef.current }));
@@ -5647,7 +6907,7 @@ export function MossbellFarmGame() {
             onClick={() => mobileInventoryOpen ? closeMobileInventory() : setMobileInventoryOpen(true)}
           >
             <Backpack aria-hidden="true" />
-            <span>BAG</span>
+            <span>가방</span>
           </Button>
 
           {mobileInventoryOpen && (
@@ -5671,8 +6931,8 @@ export function MossbellFarmGame() {
               <header className="inventory-header">
                 <Backpack className="inventory-header-icon" aria-hidden="true" strokeWidth={2.5} />
                 <div>
-                  <span>FARM BAG</span>
-                  <strong>INVENTORY</strong>
+                  <span>모스벨 농장</span>
+                  <strong>내 가방</strong>
                 </div>
                 <Button control="bagClose" variant="ghost" size="icon" aria-label="인벤토리 닫기" onClick={closeMobileInventory}>
                   <X aria-hidden="true" />
@@ -5682,21 +6942,21 @@ export function MossbellFarmGame() {
               <div className="inventory-resources" data-inventory-resources="gold-clock-weather">
               <div className="inventory-gold" data-gold={economyState.gold}>
                 <img src={ECONOMY_ASSETS.coin} alt="" aria-hidden="true" />
-                <span>GOLD</span>
-                <strong>{economyState.gold.toLocaleString()}</strong>
+                <span>소지금</span>
+                <strong>{economyState.gold.toLocaleString()}G</strong>
               </div>
 
               <div className="village-clock" data-village-clock={villageTime.clock} data-day-phase={villageTime.phase}>
                 <VillageTimeIcon aria-hidden="true" />
-                <span>DAY {villageLifeState.day} · {DAY_PHASE_LABELS[villageTime.phase]}</span>
+                <span>{villageLifeState.day}일차 · {{ dawn: '새벽', day: '낮', sunset: '저녁', night: '밤' }[villageTime.phase]}</span>
                 <strong>{villageTime.clock}</strong>
               </div>
 
               <div className="season-weather-status" data-season-date={`${seasonState.year}-${seasonState.season}-${seasonState.day}`} data-today-weather={weatherState.weather}>
                 <img src={SEASON_INFO[seasonState.season].icon} alt="" aria-hidden="true" />
-                <p><span>YEAR {seasonState.year}</span><strong>{SEASON_INFO[seasonState.season].shortLabel} {seasonState.day}/7</strong></p>
+                <p><span>{seasonState.year}년차</span><strong>{seasonNames[seasonState.season]} {seasonState.day}/7</strong></p>
                 <img src={WEATHER_INFO[weatherState.weather].icon} alt="" aria-hidden="true" />
-                <small>{WEATHER_INFO[weatherState.weather].label.toUpperCase()}</small>
+                <small>{weatherNames[weatherState.weather]}</small>
               </div>
 
               </div>
@@ -5715,18 +6975,17 @@ export function MossbellFarmGame() {
                       if (firstItem) setSelectedInventoryId(firstItem.id);
                     }}
                   >
-                    {tab.toUpperCase()}
+                    {inventoryLabels[tab]}
                   </Button>
                 ))}
               </nav>
 
-              <CraftingNotebook foraging={foragingState} reserved={shippingState.entries} onCraft={handleCraft} />
+              <CraftingNotebook foraging={foragingState} reserved={shippingState.entries} showMilkCart={lateMarketStage === 'complete'} onCraft={handleCraft} />
 
               <div className="inventory-summary">
-                <span>{activeInventoryItems.length}/{inventorySlots.length} SLOTS</span>
-                <strong>{activeInventoryTab === 'bag' ? FIRST_QUEST[questStage].label : activeInventoryTab === 'farm' ? 'CROP QUALITY' : activeInventoryTab === 'ranch' ? `CARE x${villageLifeState.perfectCareStreak}` : `${openWorldState.discovered.length}/4 AREAS`}</strong>
+                <span>{activeInventoryItems.length}/{inventorySlots.length}칸</span>
+                <strong>{activeInventoryTab === 'bag' ? FIRST_QUEST[questStage].label : activeInventoryTab === 'farm' ? '작물 등급' : activeInventoryTab === 'ranch' ? `연속 돌봄 ${villageLifeState.perfectCareStreak}일` : `육지 ${discoveredLandCount}/${LAND_REGION_IDS.length}`}</strong>
               </div>
-
               <div className="inventory-grid" aria-label="Inventory slots">
                 {inventorySlots.map((item, index) => {
                   if (!item) {
@@ -5761,11 +7020,25 @@ export function MossbellFarmGame() {
                 </div>
               </div> : <p className="inventory-empty" role="status">아직 모은 아이템이 없어요. 마을에서 찾은 물건이 여기에 모여요.</p>}
 
+              {activeInventoryTab === 'farm' && (
+                <section className="farm-quality-ledger" data-farm-quality-ledger="normal-silver-gold">
+                  <table>
+                    <caption>작물별 보유 수량</caption>
+                    <thead><tr><th scope="col">작물</th>{CROP_QUALITIES.map(grade => <th key={grade} scope="col">{qualityNames[grade]}</th>)}</tr></thead>
+                    <tbody>{FARM_CROPS.map(crop => (
+                      <tr key={crop} data-crop-quality={crop}>
+                        <th scope="row"><img src={CROP_ITEM_SPRITES[crop]} alt="" />{FARM_CROP_INFO[crop].shortLabel}</th>
+                        {CROP_QUALITIES.map(grade => <td key={grade}>{farmState.qualityInventory[crop][grade] || '–'}</td>)}
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </section>
+              )}
               <details className="inventory-extra" open={activeInventoryTab === 'farm'}>
                 <summary>도구와 농장 현황</summary>
               <section className="quest-tracker" aria-label="Current quest route" data-quest-tracker={questStage}>
                 <header>
-                  <span>ACTIVE ROUTE</span>
+                  <span>마을 의뢰</span>
                   <strong>{episodeGuide ? '끝물 장 · ' + episodeGuide.label : FIRST_QUEST[questStage].label}</strong>
                 </header>
                 {!episodeGuide && <ol>
@@ -5784,8 +7057,8 @@ export function MossbellFarmGame() {
               </section>
               <section className="farm-toolbelt" aria-label="Farm, fishing, ranch building, and exploration toolbelt" data-farm-toolbelt="six-tools">
                 <header>
-                  <span>TOOLBELT</span>
-                  <strong>{fenceHammerSelected ? '울타리 망치 · RANCH BUILD' : pickaxeSelected ? '곡괭이' : fishingRodSelected ? '낚싯대' : farmState.selectedTool === 'hoe' ? '괭이 · FARM MODE' : FARM_TOOL_INFO[farmState.selectedTool].label}</strong>
+                  <span>도구</span>
+                  <strong>{fenceHammerSelected ? '울타리 망치' : pickaxeSelected ? '곡괭이' : fishingRodSelected ? '낚싯대' : farmState.selectedTool === 'hoe' ? '괭이' : FARM_TOOL_INFO[farmState.selectedTool].label}</strong>
                 </header>
                 <div className="farm-tool-row" role="toolbar" aria-label="Farm and fishing tools">
                   {FARM_TOOLS.map((tool) => (
@@ -5863,7 +7136,7 @@ export function MossbellFarmGame() {
                     <div className="seed-group-tabs" role="tablist" aria-label="Seed group">
                       {(['garden', 'field'] as SeedGroup[]).map((group) => (
                         <button key={group} type="button" role="tab" className={seedGroup === group ? 'is-active' : ''} aria-selected={seedGroup === group} onClick={() => setSeedGroup(group)}>
-                          {group.toUpperCase()}
+                          {group === 'garden' ? '텃밭' : '들판'}
                         </button>
                       ))}
                     </div>
@@ -5907,30 +7180,20 @@ export function MossbellFarmGame() {
                 </div>
               </section>}
 
-              {activeInventoryTab === 'farm' && (
-                <section className="farm-quality-ledger" aria-label="Crop quality ledger" data-farm-quality-ledger="normal-silver-gold">
-                  {FARM_CROPS.map((crop) => (
-                    <span key={crop} data-crop-quality={crop}>
-                      <strong>{FARM_CROP_INFO[crop].shortLabel}</strong>
-                      <b>N{farmState.qualityInventory[crop].normal} · S{farmState.qualityInventory[crop].silver} · G{farmState.qualityInventory[crop].gold}</b>
-                    </span>
-                  ))}
-                </section>
-              )}
 
               {activeInventoryTab === 'ranch' && (
                 <section className="ranch-ledger" aria-label="Ranch care ledger" data-ranch-ledger={villageLifeState.discoveredAnimals.length}>
-                  <header><span>DAILY CARE</span><b>{villageLifeState.discoveredAnimals.length}/{ANIMAL_IDS.length}</b></header>
-                  <p>하나: {getNpcQuest(villageLifeState, 'farmer-hana').status} · 준: {getNpcQuest(villageLifeState, 'rancher-jun').status}</p>
-                  <strong>PERFECT CARE x{villageLifeState.perfectCareStreak} · FEED {economyState.feed}</strong>
+                  <header><span>만난 동물</span><b>{villageLifeState.discoveredAnimals.length}/{ANIMAL_IDS.length}</b></header>
+                  <p>하나: {questStatusNames[getNpcQuest(villageLifeState, 'farmer-hana').status]} · 준: {questStatusNames[getNpcQuest(villageLifeState, 'rancher-jun').status]}</p>
+                  <strong>연속 돌봄 {villageLifeState.perfectCareStreak}일 · 사료 {economyState.feed}개</strong>
                 </section>
               )}
 
               {activeInventoryTab === 'forage' && (
                 <section className="forage-ledger" aria-label="Open world collection ledger" data-forage-ledger={foragingState.discovered.length}>
-                  <header><span>EXPEDITION</span><b>{discoveredLandCount}/{LAND_REGION_IDS.length}</b></header>
-                  <p>숲: {foragingState.forageQuest.status} · 광산: {foragingState.mineQuest.status}</p>
-                  <strong>{foragingState.discovered.length}/{FORAGE_ITEM_IDS.length} FINDS</strong>
+                  <header><span>발견한 육지</span><b>{discoveredLandCount}/{LAND_REGION_IDS.length}</b></header>
+                  <p>숲: {questStatusNames[foragingState.forageQuest.status]} · 광산: {questStatusNames[foragingState.mineQuest.status]}</p>
+                  <strong>{foragingState.discovered.length}/{FORAGE_ITEM_IDS.length}종 발견</strong>
                 </section>
               )}
 
@@ -5952,7 +7215,7 @@ export function MossbellFarmGame() {
             </div>
           </aside>
 
-          {dialogue?.lateMarketEvent === 'inspect-sign' && <LateMarketSign side={lateMarketStage === 'sign' && dialoguePage === 0 ? 'front' : 'back'} />}
+          {inspectingSign && !boardAnchor && <LateMarketSign inspecting side={marketDecor === 'sign' ? 'front' : 'back'} onAction={canTurnSign ? advanceDialogue : undefined} />}
           {dialogue && <div
             className={`dialogue-box is-open ${dialoguePortrait ? 'has-portrait' : ''} bottom-dialogue-bar`}
             role="status"
@@ -5966,10 +7229,41 @@ export function MossbellFarmGame() {
             <strong>{speaker ?? dialogue.name}</strong>
             <p key={dialoguePage}>{getDialoguePage(dialogue.dialogue, dialoguePage)}</p>
             {dialogue.dialogue.length > 1 && <small className="dialogue-page-count">{dialoguePage + 1}/{dialogue.dialogue.length}</small>}
+            {dialogue.opensJobGuild && (
+              <button
+                type="button"
+                className="dialogue-guild-btn"
+                data-open-guild-from-dialogue="true"
+                onClick={() => {
+                  setDialogue(null);
+                  setDialoguePage(0);
+                  setJobGuildOpen(true);
+                }}
+              >
+                <Award aria-hidden="true" />
+                <span>직업 길드 열기</span>
+              </button>
+            )}
             {!isMobileInventory && <button type="button" className="dialogue-advance" onClick={advanceDialogue}>
-              <kbd>E</kbd>{dialoguePage + 1 < dialogue.dialogue.length ? '다음' : '닫기'}
+              <kbd>E</kbd>{dialogueActionLabel}
             </button>}
           </div>}
+          {jobToast && (
+            <div className="job-toast" role="status" aria-live="polite" data-job-toast={jobToast.tone}>
+              <Award aria-hidden="true" />
+              <div>
+                <strong>{jobToast.title}</strong>
+                <span>{jobToast.detail}</span>
+              </div>
+            </div>
+          )}
+          {jobGuildOpen && (
+            <JobGuildModal
+              jobState={jobState}
+              onSelectJob={handleSelectJob}
+              onClose={() => setJobGuildOpen(false)}
+            />
+          )}
 
           <div className="mobile-tool-strip" role="toolbar" aria-label="빠른 도구 선택">
             {([...FARM_TOOLS, 'fishing-rod', 'pickaxe', 'fence-hammer'] as const).map((tool, index) => (
@@ -5978,15 +7272,15 @@ export function MossbellFarmGame() {
               </Button>
             ))}
           </div>
-          <Button control="objective" variant="secondary" disabled={!gameplayInputEnabled} aria-label={`지도에서 목적지 보기: ${destinationName}. ${currentInstruction}`} onClick={() => { setActiveMenuTab('map'); setMenuOpen(true); }}>
+          <Button control="objective" variant="secondary" disabled={!gameplayInputEnabled} aria-label={`지도에서 목적지 보기: ${destinationName}. ${currentInstruction}. ${villageLifeState.day}일차 ${villageTime.clock}, ${economyState.gold}G`} onClick={() => { setActiveMenuTab('map'); setMenuOpen(true); }}>
             <MapPin aria-hidden="true" />
             <span className="game-objective-copy">
-              <small>{episodeGuide && !showMarketReceipt ? '끝물 장' : questGuide.targetId || showMarketReceipt ? '첫 장날' : '다음 이야기'} · {destinationName}{questGuide.progress && ` · ${questGuide.progress}`}</small>
+              <small>{inChronicleFlow ? chronicleObjective.eyebrow : episodeGuide && !showMarketReceipt ? '끝물 장' : questGuide.targetId || showMarketReceipt ? '첫 장날' : '다음 이야기'}{!currentInstruction.includes(destinationName) && ` · ${destinationName}`}{!inChronicleFlow && questGuide.progress && ` · ${questGuide.progress}`}</small>
               <strong data-quest-instruction={questGuide.targetId ?? undefined}>{currentInstruction}</strong>
             </span>
-            <span className="game-status-meta" aria-hidden="true"><b>DAY {villageLifeState.day}</b><b>{villageTime.clock}</b><b>{economyState.gold}G</b></span>
+            <span className="game-status-meta" aria-hidden="true"><b>{villageLifeState.day}일차</b><b>{villageTime.clock}</b><b>{economyState.gold}G</b></span>
           </Button>
-          <TouchControls isometric={isometricVillage} disabled={!gameplayInputEnabled || (usePhaserOutdoor && !phaserReady)} actionDisabled={!dialogueOpen && (waitingOnCrop || (fenceBuildMode && !ranchFenceTarget) || !gameplayInputEnabled || (usePhaserOutdoor && !phaserReady))} actionLabel={dialogue ? dialoguePage + 1 < dialogue.dialogue.length ? '다음' : '닫기' : actionLabel}
+          <TouchControls isometric={isometricVillage} disabled={!gameplayInputEnabled || (usePhaserOutdoor && !phaserReady)} actionDisabled={!dialogueOpen && (waitingOnCrop || (fenceBuildMode && !ranchFenceTarget) || !gameplayInputEnabled || (usePhaserOutdoor && !phaserReady))} actionLabel={dialogue ? dialogueActionLabel : actionLabel}
             onMove={direction => handleGameInputIntent({ type: 'move', direction })}
             onStop={() => handleGameInputIntent({ type: 'stop-moving' })}
             onInteract={() => dialogueOpen ? advanceDialogue() : handleGameInputIntent({ type: 'interact' })} />

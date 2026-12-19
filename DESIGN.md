@@ -7,7 +7,7 @@ Mossbell Farm is a game-first cozy farming RPG. The first screen is the playable
 ## World
 
 - Every outdoor region uses a `32x22` logical grid and a `512x352` runtime map.
-- Farm Village is the hub for farming, ranching, and resident quests. Its first request takes the player from the mailbox to the seed shop and field, then to the market to stock three crates with the delivered crops.
+- Farm Village is the hub for farming, ranching, and resident quests. Its first request takes the player from the mailbox to the seed shop and field, then to the market to fill a single wooden crate with the three delivered crops. The player can turn the stall sign to see its hoof mark, find Jun at the barn, and return for the end of the first market day.
 - Whisper Forest, River Coast, and Mine Foothill form a connected exploration loop.
 - Visible road approaches trigger region transitions and place the player on a safe arrival tile.
 - Mine Foothill keeps its enclosed cliff terraces decorative and non-walkable; saved positions inside blocked terrain recover to the nearest main route.

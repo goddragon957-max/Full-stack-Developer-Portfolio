@@ -180,7 +180,8 @@ assert.equal(base.width / base.height, 4 / 3);
 assert.equal(base.asset, '/assets/market/empty-stall.png');
 assert.equal(crate.asset, '/assets/market/produce-crate.png');
 assert.equal(front.asset, '/assets/market/produce-crate-front.png');
-assert.deepEqual(getIllustratedMarketSprites(footprint, ['corn', 'corn']), empty);
+assert.deepEqual(getIllustratedMarketSprites(footprint, ['corn']), empty);
+assert.deepEqual(getIllustratedMarketSprites(footprint, Array(4).fill('potato')), empty);
 for (const layer of empty) {
   const png = readFileSync(new URL(`../public${layer.asset}`, import.meta.url));
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [layer.width, layer.height]);
@@ -190,6 +191,10 @@ for (const crops of [['potato', 'potato', 'potato'], ['corn', 'corn', 'potato'],
   assert.deepEqual([result[0], result[1], result.at(-1)], empty, 'The stall and both crate layers stay in place after delivery');
   const display = result.slice(2, -1);
   assert.equal(display.length, 3);
+  if (crops[2] === 'potato') {
+    assert.deepEqual(getIllustratedMarketSprites(footprint, crops.slice(0, 2)),
+      [base, crate, display[0], display[1], front], 'Taking the front potato leaves both back crops and the rail in place');
+  }
   display.forEach((sprite, i) => {
     assert.equal(sprite.id, `market-display-${i + 1}`);
     const expectedName = crops[i] === 'potato' ? `crate-potato-${i + 1}` : crops[i];
@@ -201,4 +206,49 @@ for (const crops of [['potato', 'potato', 'potato'], ['corn', 'corn', 'potato'],
     assert(sprite.depth > (display[i - 1] ?? crate).depth && sprite.depth < front.depth);
   });
 }
-console.log('PASS: the original stall holds one crate for the three crops actually delivered.');
+console.log('PASS: the original stall displays three delivered crops, then two after a potato is taken.');
+
+const { getLateMarketSprites, getMilkCartSprites, getMilkCartStop, getMilkRun, MILK_RUN_END_MS, MILK_RUN_TICK_MS } = await import(asModule(compile('../lateMarketVisuals.ts')));
+const [unreadSign] = getLateMarketSprites(footprint, 'sign');
+assert.match(unreadSign.asset, /sign-front\.png$/);
+assert.deepEqual(getLateMarketSprites(footprint, 'turned'), [
+  { ...unreadSign, asset: '/assets/market/sign-back.png' },
+], 'The inspected sign keeps its hoof showing before Jun arrives with the churn');
+assert.equal(getMilkCartStop('dawn'), 'barn');
+assert.equal(getMilkCartStop('day', '07:59'), 'barn');
+assert.equal(getMilkCartStop('day'), 'market');
+assert.equal(getMilkCartStop('sunset'), 'barn');
+assert.equal(getMilkCartStop('night'), 'barn');
+const cartLayers = getMilkCartSprites(footprint);
+assert.deepEqual(cartLayers.map(sprite => sprite.id), ['jun-cart-churn', 'jun-milk-cart']);
+assert(cartLayers[0].depth < cartLayers[1].depth, 'Jun loads the churn behind the cart side');
+const oldDisplay = getLateMarketSprites(footprint, 'complete');
+assert.deepEqual(oldDisplay.map(sprite => sprite.id), ['late-market-sign', 'late-market-milk-churn']);
+assert.deepEqual(getLateMarketSprites(footprint, 'complete', 'market'), [oldDisplay[0], ...cartLayers]);
+assert.deepEqual(getLateMarketSprites(footprint, 'complete', 'barn'), [oldDisplay[0]],
+  'When Jun parks at the barn the market must not show a duplicate churn');
+assert.deepEqual(getLateMarketSprites(footprint, 'complete', 'road'), [oldDisplay[0]]);
+assert.equal(getMilkRun(-1), null);
+assert.equal(getMilkRun(MILK_RUN_END_MS), null);
+const start = getMilkRun(0);
+assert(start.jun.x >= 10 && start.jun.x < 11, 'start just past the hay beside the barn');
+assert.equal(start.jun.moving, false);
+assert(getMilkRun(4100).sprites[0].y < getMilkRun(4900).sprites[0].y, 'lift the milk can over the wooden rail');
+let previousJun = start.jun;
+let previousCart = start.sprites[1];
+const directions = new Set();
+for (let ms = 0; ms < MILK_RUN_END_MS; ms += MILK_RUN_TICK_MS) {
+  const {jun, sprites} = getMilkRun(ms);
+  const [milk, cart] = sprites;
+  assert.deepEqual(sprites.map(item => item.id), ['jun-cart-churn', 'jun-milk-cart']);
+  assert(Math.hypot(jun.x - previousJun.x, jun.y - previousJun.y) < 0.36, 'no teleporting across the lane');
+  assert(Math.hypot(cart.x + cart.width/2 - previousCart.x - previousCart.width/2,
+    cart.y + cart.height - previousCart.y - previousCart.height) < 18, 'wheels should follow the bend without jumping a tile');
+  previousCart = cart;
+  assert(Math.hypot(cart.x + cart.width/2 - (jun.x + .5)*32, cart.y + cart.height - (jun.y + 2)*32) < 40);
+  assert.equal(milk.alpha === 0, cart.asset.endsWith('milk-cart-north.png'));
+  directions.add(jun.facing);
+  previousJun = jun;
+}
+assert.deepEqual([...directions].sort(), ['left','right','up']);
+assert(Math.hypot(previousJun.x - 24, previousJun.y - 5) < 0.36);

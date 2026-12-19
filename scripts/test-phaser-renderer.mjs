@@ -3,6 +3,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import * as movementInput from '../src/game/movementInput.ts';
 import * as treeCanopy from '../src/game/treeCanopy.ts';
+import * as villagePond from '../src/game/villagePond.ts';
 import * as villageProjection from '../src/game/isometricVillage.ts';
 import * as codeBarn from '../src/game/codeBarn.ts';
 import { NPC_WALK_SPRITES, PLAYER_WALK_SPRITES, getNpcSprite } from '../src/game/animationCatalog.ts';
@@ -209,6 +210,13 @@ assert(marketView.hints[0].labelAt.x === marketView.entities[0].x + marketView.e
 assert(marketView.hints[0].width === 32 && marketView.hints[0].height === 16,
   'The market should mark its doorstep without outlining the entire property');
 const sceneImages = [];
+// The north lip of the painted pond is below the middle of logical row 13.
+const bankCast = Object.freeze({ id: 'north', bobberX: 15, bobberY: 13 });
+const painted = villagePond.pondFloat(bankCast);
+assert(painted.id === bankCast.id && painted.bobberY * 16 + 8 === 228,
+  'The float must clear the north reeds without changing the logical target');
+const openWater = villagePond.pondFloat({ id: 'centre', bobberX: 14, bobberY: 15 });
+assert(openWater.bobberX === 14 && openWater.bobberY === 15, 'Open-water casts retain their cell centres');
 const phaserStub = {
   Scene: class {},
   Math: { Distance: { Between: (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1) } },
@@ -222,6 +230,8 @@ const sceneDependencies = {
   '../worldRegions': { PHASER_TILE_SIZE: 32 },
   '../../movementInput': movementInput,
   '../../treeCanopy': treeCanopy,
+  '../../villagePond': villagePond,
+  '../villageWindLayer': {},
   '../../isometricVillage': villageProjection,
   '../../codeBarn': codeBarn,
   '../../codeVillage/source': {isCodeVillageAsset:asset=>asset.startsWith('code-village:')},
@@ -526,7 +536,11 @@ assert(!bridge.includes('PhaserCameraSnapshot'), 'Camera ownership must stay ins
 assert(villageScene.includes("this.scale.off(Phaser.Scale.Events.RESIZE"), 'FarmVillageScene must remove its scale resize listener during disposal');
 assert(!villageScene.includes('mapBackdrop'), 'The seasonal gutter backdrop must stay outside WebGL to avoid duplicate texture sampling');
 assert(!villageScene.includes('add.tileSprite'), 'The backdrop must avoid non-power-of-two WebGL texture wrapping');
-assert(!villageScene.includes('createCanvas'), 'The backdrop must avoid runtime canvas texture uploads');
+const dynamicCanvases = villageScene.match(/createCanvas\([^)]*\)/g) ?? [];
+assert(dynamicCanvases.length === 1
+  && dynamicCanvases[0] === "createCanvas('village-pond', POND.width, POND.height)"
+  && villagePond.POND.width * villagePond.POND.height <= 8000,
+  'Only the small pond overlay may upload a dynamic canvas. The backdrop must stay static');
 
 assert(host.includes('gameRef'), 'React host must guard a single Phaser.Game instance');
 assert(host.includes('game.destroy(true)'), 'React host must destroy Phaser cleanly during unmount/StrictMode replay');

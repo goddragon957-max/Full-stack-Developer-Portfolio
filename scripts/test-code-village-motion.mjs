@@ -33,6 +33,8 @@ const { WorldScene } = loadModule('src/game/phaser/scenes/WorldScene.ts', {
   '../worldRegions': { PHASER_TILE_SIZE: 32 },
   '../../movementInput': movementInput,
   '../../treeCanopy': treeCanopy,
+  '../../villagePond': loadModule('src/game/villagePond.ts'),
+  '../villageWindLayer': {},
 });
 const key = bridgeModule.getPhaserTextureKey;
 const frames = direction => [0, 1, 2, 3].map(phase => `${direction}-walk-${phase}`);
@@ -91,6 +93,33 @@ function makeScene(codeVillage = true, player = actor(), viewport = [390, 390]) 
 
 const cases = [];
 function test(name, run) { cases.push({ name, run }); }
+
+test('the village breeze crosses west to east and eases during lulls', () => {
+  const { windAt, bendFrame } = loadModule('src/game/villageWind.ts');
+  const at = (ms, x, weather = 'sunny') => bendFrame(windAt(ms, x, 0, weather));
+  for (const [time, active] of [[3000, 0], [4500, 400], [6500, 800]]) {
+    const poses = [0, 400, 800].map(x => at(time, x));
+    assert.equal(poses.indexOf(Math.max(...poses)) * 400, active);
+    assert(Math.max(...poses) >= 6);
+  }
+  assert.equal(at(500, 0), 3);
+  assert(at(3000, 0, 'windy') > at(3000, 0));
+});
+
+test('meadow patches persist by location, flatten at the boots, then recover', () => {
+  const { createMeadow, grassFrame } = loadModule('src/game/villageWind.ts');
+  const normal = createMeadow();
+  assert.deepEqual(normal, createMeadow());
+  assert(createMeadow(true).length < normal.length);
+  const tuft = normal.find(t => t.variety < 10);
+  const press = (x, y) => grassFrame(tuft, 500, 'sunny', x, y, 0.22);
+  assert.equal(press(tuft.x, tuft.y), 11);
+  assert.equal(press(tuft.x + 64, tuft.y), 11);
+  assert.equal(press(tuft.x + 64, tuft.y), 10);
+  for (let i = 0; i < 5; i++) press(0, 0);
+  assert.equal(tuft.press, 0);
+  assert(press(0, 0) < 10);
+});
 
 test('only the overlapping crown fades, following visible movement and recovering in front', () => {
   const trunk = { id: 'tree-base', asset: 'wood', x: 163, y: 230, width: 77, height: 77, depth: 106 };
@@ -377,24 +406,38 @@ test('the scene keeps React authority and the 170ms input cadence', () => {
   assert.equal(intents.length, 3); assert.equal(intents.at(-1).type, 'stop-moving');
 });
 
-test('default mode preserves logical camera targeting, lag, gait, stop and depth', () => {
+test('the original-art overview preserves logical camera targeting, lag, gait, stop and depth', () => {
   for (const mode of [false, undefined]) {
     const { scene, image, publish, tick } = makeScene(mode);
     scene.snapshot.codeVillage = mode;
     const classic = actor({ frames: undefined, idleAsset: undefined });
     const oldFrames = ['right-contact', 'right-pass', 'right-contact-other'];
-    publish({ ...classic, x: 432, y: 332, depth: 110, asset: oldFrames[1], frames: oldFrames }, { codeVillage: mode });
+    publish({ ...classic, x: 432, y: 332, depth: 110, asset: oldFrames[1], frames: oldFrames }, { codeVillage: mode, compactViewport: false });
     assert.equal(Number(scene.game.canvas.dataset.phaserCameraTargetX), 456);
     assert.equal(Number(scene.game.canvas.dataset.phaserCameraTargetY), 388);
     const cameraCount = scene.cameraMoveCount;
     tick(16);
     close(image.x, 400 + 32 / (170 * 1.25) * 16, 'Original lag/catch-up');
     close(image.depth, 110 + (image.y - 332) * 10 / 32, 'Original rendered-Y depth');
-    assert.equal(scene.cameraMoveCount, cameraCount, 'Default camera stays snapshot-driven');
+    assert.equal(scene.cameraMoveCount, cameraCount, 'The overview stays fixed between snapshots');
     publish({ ...classic, x: 432, y: 332, depth: 110, asset: oldFrames[1] }, { codeVillage: mode });
     for (let frame = 0; frame < 90; frame++) tick();
     assert.equal(image.x, 432); assert.equal(image.y, 332);
     assert.equal(image.texture.key, key(oldFrames[1]));
+  }
+});
+
+test('the original-art follow camera tracks the rendered feet throughout a step', () => {
+  for (const mode of [false, undefined]) {
+    const { scene, image, publish, tick } = makeScene(mode);
+    publish(actor({ x: 432, y: 332 }), { codeVillage: mode, compactViewport: true });
+    const camera = scene.game.canvas.dataset;
+    assert.equal(Number(camera.phaserCameraTargetX), 424);
+    assert.equal(Number(camera.phaserCameraTargetY), 356);
+    tick(16);
+    assert(image.x > 400 && image.x < 432, 'The sprite is partway through the step');
+    close(Number(camera.phaserCameraTargetX), image.x + 24, 'Camera follows the rendered foot X');
+    close(Number(camera.phaserCameraTargetY), image.y + 56, 'Camera follows the rendered foot Y');
   }
 });
 

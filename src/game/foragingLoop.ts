@@ -6,7 +6,7 @@ import { FORAGE_SPRITES, NPC_WALK_SPRITES, ORE_SPRITES } from './animationCatalo
 
 export type ForageItemId = 'mushroom' | 'herb' | 'wild-berry' | 'fern' | 'moon-bloom' | 'wood' | 'stone' | 'copper-ore' | 'iron-ore' | 'star-crystal';
 export type ForageNodeId = 'forest-mushroom' | 'forest-herb' | 'forest-berry' | 'forest-fern' | 'forest-moon-bloom' | 'forest-wood-a' | 'forest-wood-b' | 'coast-wood' | 'coast-berry' | 'mine-stone-a' | 'mine-stone-b' | 'mine-copper' | 'mine-iron' | 'mine-crystal' | 'cavern-stone-a' | 'cavern-copper' | 'cavern-iron' | 'cavern-crystal';
-export const CRAFT_IDS = ['wood-basket', 'copper-bobber'] as const;
+export const CRAFT_IDS = ['wood-basket', 'copper-bobber', 'milk-handcart'] as const;
 export type CraftId = typeof CRAFT_IDS[number];
 
 type CraftRecipe = {
@@ -25,6 +25,11 @@ export const CRAFT_RECIPES: Record<CraftId, CraftRecipe> = {
     label: '구리 찌',
     description: '물고기가 물었을 때 낚싯줄을 당길 시간이 0.5초 늘어나요.',
     materials: [{ item: 'wood', quantity: 1 }, { item: 'copper-ore', quantity: 1 }],
+  },
+  'milk-handcart': {
+    label: '준의 우유 수레',
+    description: '구리 축을 단 나무 수레. 장터에 가져가면 준이 우유통을 실어 날라요.',
+    materials: [{ item: 'wood', quantity: 2 }, { item: 'copper-ore', quantity: 1 }],
   },
 };
 export type OpenWorldNpcId = 'forest-guide' | 'mine-keeper';
@@ -52,6 +57,8 @@ export type ForagingState = {
   collectedNodeIds: ForageNodeId[];
   inventory: Record<ForageItemId, number>;
   crafted: CraftId[];
+  milkCartDelivered: boolean;
+  milkCartMarketDay?: number;
   discovered: ForageItemId[];
   forageQuest: ExplorationQuest;
   mineQuest: ExplorationQuest;
@@ -86,7 +93,7 @@ export const FORAGE_ITEM_INFO: Record<ForageItemId, {
   'wild-berry': { label: '야생 베리', shortLabel: 'BERRY', description: '숲 가장자리에서 익은 붉은 열매 한 줌.', category: 'forest', rare: false, asset: FORAGE_SPRITES['wild-berry'] },
   fern: { label: '고사리 잎', shortLabel: 'FERN', description: '오래된 돌다리 근처에서 발견한 부드러운 잎.', category: 'forest', rare: false, asset: FORAGE_SPRITES.fern },
   'moon-bloom': { label: '달빛꽃', shortLabel: 'MOON', description: '하루에 한 번 숲 깊은 곳에서 피어나는 희귀 꽃.', category: 'forest', rare: true, asset: FORAGE_SPRITES['moon-bloom'] },
-  wood: { label: '목재', shortLabel: 'WOOD', description: '숲길에 떨어지거나 강둑에 떠내려온 나무. 바구니와 낚시찌를 만들 때 사용해요.', category: 'forest', rare: false, asset: '/assets/art-remaster-v1/items/fallen-wood.png' },
+  wood: { label: '목재', shortLabel: 'WOOD', description: '숲길에 떨어지거나 강둑에 떠내려온 나무. 바구니 손잡이부터 수레 틀까지 깎아 쓸 수 있어요.', category: 'forest', rare: false, asset: '/assets/art-remaster-v1/items/fallen-wood.png' },
   stone: { label: '단단한 돌', shortLabel: 'STONE', description: '광산 길을 정리하며 얻은 단단한 석재.', category: 'mine', rare: false, asset: ORE_SPRITES.stone },
   'copper-ore': { label: '구리 광석', shortLabel: 'COPPER', description: '따뜻한 주황빛 광맥이 박힌 광석.', category: 'mine', rare: false, asset: ORE_SPRITES['copper-ore'] },
   'iron-ore': { label: '철 광석', shortLabel: 'IRON', description: '푸른 회색 결이 선명한 무거운 광석.', category: 'mine', rare: false, asset: ORE_SPRITES['iron-ore'] },
@@ -144,6 +151,7 @@ export function createInitialForagingState(day = 1): ForagingState {
     collectedNodeIds: [],
     inventory: emptyInventory(),
     crafted: [],
+    milkCartDelivered: false,
     discovered: [],
     forageQuest: { status: 'available', target: 'herb', progress: 0, amount: 1 },
     mineQuest: { status: 'available', target: 'copper-ore', progress: 0, amount: 1 },
@@ -162,6 +170,7 @@ export function normalizeForagingState(value: unknown): ForagingState {
   const inventory = Object.fromEntries(FORAGE_ITEM_IDS.map((item) => [item, Math.max(0, Math.floor(Number(inventoryCandidate[item]) || 0))])) as Record<ForageItemId, number>;
   const discovered = FORAGE_ITEM_IDS.filter((item) => candidate.discovered?.includes(item) || inventory[item] > 0);
   const collectedNodeIds = FORAGE_NODES.map((node) => node.id).filter((id) => candidate.collectedNodeIds?.includes(id));
+  const crafted = CRAFT_IDS.filter(id => Array.isArray(candidate.crafted) && candidate.crafted.includes(id));
   const normalizeQuest = (quest: unknown, fallback: ExplorationQuest) => {
     if (!quest || typeof quest !== 'object') return fallback;
     const value = quest as Partial<ExplorationQuest>;
@@ -178,7 +187,10 @@ export function normalizeForagingState(value: unknown): ForagingState {
     spawnedDay: Math.max(1, Math.floor(Number(candidate.spawnedDay) || 1)),
     collectedNodeIds,
     inventory,
-    crafted: CRAFT_IDS.filter(id => Array.isArray(candidate.crafted) && candidate.crafted.includes(id)),
+    crafted,
+    milkCartDelivered: candidate.milkCartDelivered === true && crafted.includes('milk-handcart'),
+    ...(candidate.milkCartDelivered && crafted.includes('milk-handcart') && Number.isSafeInteger(candidate.milkCartMarketDay)
+      && Number(candidate.milkCartMarketDay) > 0 ? { milkCartMarketDay: candidate.milkCartMarketDay } : {}),
     discovered,
     forageQuest: normalizeQuest(candidate.forageQuest, initial.forageQuest),
     mineQuest: normalizeQuest(candidate.mineQuest, initial.mineQuest),
@@ -226,6 +238,11 @@ export function craftEquipment(state: ForagingState, id: CraftId, entries: Shipp
 
 export function getCraftedBiteBonusMs(state: ForagingState) {
   return state.crafted.includes('copper-bobber') ? 500 : 0;
+}
+
+export function deliverMilkCart(state: ForagingState, day = state.spawnedDay): ForagingState {
+  if (state.milkCartDelivered || !state.crafted.includes('milk-handcart')) return state;
+  return { ...state, milkCartDelivered: true, milkCartMarketDay: day };
 }
 
 export function syncForagingDay(state: ForagingState, day: number): ForagingState {

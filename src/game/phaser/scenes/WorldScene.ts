@@ -10,6 +10,8 @@ import {
 } from '../bridge';
 import { updateDeadZoneCamera } from '../cameraController';
 import { PHASER_TILE_SIZE } from '../worldRegions';
+import { createPondPainter, POND } from '../../villagePond';
+import { makeGrove } from '../villageWindLayer';
 import { CANOPY_FADE_MS, getTreeCanopyAlpha, OCCLUDED_CANOPY_ALPHA } from '../../treeCanopy';
 import { getVillageProjectionSize, paintVillagePlane, projectVillageSnapshot } from '../../isometricVillage';
 import { CODE_BARN_ASSET, CODE_BARN_SIZE, drawCodeBarn } from '../../codeBarn';
@@ -83,12 +85,20 @@ export class WorldScene extends Phaser.Scene {
   private unsubscribeSnapshot: (() => void) | null = null;
   private readonly pendingTextures = new Map<string, Promise<void>>();
   private readonly spriteObjects = new Map<string, Phaser.GameObjects.Image>();
+  private readonly shadowObjects = new Map<string, Phaser.GameObjects.Ellipse>();
   private canopies: PhaserSpriteSnapshot[] = [];
   private readonly spriteTargets = new Map<string, SpriteMotionTarget>();
   private readonly strideDistance = new Map<string, number>();
   private readonly hintObjects = new Map<string, Phaser.GameObjects.GameObject[]>();
   private readonly hintSignatures = new Map<string, string>();
   private mapImage: Phaser.GameObjects.Image | null = null;
+  private grove?: ReturnType<typeof makeGrove>;
+  private pond?: {
+    map: string;
+    image: Phaser.GameObjects.Image;
+    texture: Phaser.Textures.CanvasTexture;
+    paint: ReturnType<typeof createPondPainter>;
+  };
   private pressedDirections: HeldMovementKey[] = [];
   private readonly seenKeyboardEvents = new WeakSet<KeyboardEvent>();
   private lastMoveAt = 0;
@@ -129,9 +139,11 @@ export class WorldScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number) {
+    if (this.snapshot?.pond && this.pond?.paint(time, this.snapshot.pond)) this.pond.texture.refresh();
     this.updateSpriteMotion(delta);
+    if (this.snapshot) this.grove?.update(time, this.snapshot, this.spriteObjects);
     this.updateCanopyOpacity(delta);
-    if (this.snapshot?.compactViewport && (this.snapshot.codeVillage || this.snapshot.groundedMovement || this.snapshot.isometric)) this.syncCameraViewport(this.snapshot);
+    if (this.snapshot?.compactViewport && (this.snapshot.codeVillage || this.snapshot.groundedMovement || this.snapshot.isometric || this.spriteObjects.has(this.snapshot.player.id))) this.syncCameraViewport(this.snapshot);
     if (!this.bridge.getSnapshot()?.inputEnabled) {
       if (this.pressedDirections.length > 0) this.clearMovement();
       return;
@@ -235,6 +247,8 @@ export class WorldScene extends Phaser.Scene {
     this.clearMovement();
     this.spriteObjects.forEach((image) => image.destroy());
     this.spriteObjects.clear();
+    this.shadowObjects.forEach((shadow) => shadow.destroy());
+    this.shadowObjects.clear();
     this.spriteTargets.clear();
     this.strideDistance.clear();
     this.hintObjects.forEach((_objects, id) => this.destroyHint(id));
@@ -353,7 +367,12 @@ export class WorldScene extends Phaser.Scene {
 
     this.reconcileMapLayer(snapshot);
     this.canopies = snapshot.entities.filter(sprite => sprite.canopyFade);
+    // Keep the old frames alive until every persistent crown has switched.
+    const previousGrove = this.grove;
+    if (!snapshot.meadowFlowers || this.grove?.season !== snapshot.environment.season.id) this.grove = undefined;
+    if (!this.grove && snapshot.meadowFlowers) this.grove = makeGrove(this, snapshot, this.canopies);
     this.reconcileSprites(this.collectSprites(snapshot));
+    if (previousGrove !== this.grove) previousGrove?.destroy();
     this.reconcileHints(snapshot.hints);
     if (snapshot.codeVillage || snapshot.groundedMovement || snapshot.isometric) this.syncCameraViewport(snapshot);
   }
@@ -366,7 +385,7 @@ export class WorldScene extends Phaser.Scene {
   private syncCameraViewport(snapshot: PhaserWorldSnapshot) {
     const canvasWidth = Math.max(1, this.game.canvas.width);
     const canvasHeight = Math.max(1, this.game.canvas.height);
-    const renderedPlayer = snapshot.codeVillage || snapshot.groundedMovement || snapshot.isometric ? this.spriteObjects.get(snapshot.player.id) : undefined;
+    const renderedPlayer = snapshot.compactViewport || snapshot.codeVillage || snapshot.groundedMovement || snapshot.isometric ? this.spriteObjects.get(snapshot.player.id) : undefined;
     const footInset = snapshot.player.footInset ?? 8;
     const targetX = renderedPlayer
       ? renderedPlayer.x + renderedPlayer.displayWidth * (0.5 - renderedPlayer.originX)
@@ -437,6 +456,24 @@ export class WorldScene extends Phaser.Scene {
     canvas.dataset.phaserCameraVisibleHeight = String(nextCamera.visibleHeight);
   }
 
+  private reconcilePond(snapshot: PhaserWorldSnapshot, map: Phaser.GameObjects.Image) {
+    if (this.pond?.map === snapshot.mapAsset && snapshot.pond) return;
+    if (this.pond) {
+      this.pond.image.destroy();
+      this.textures.remove(this.pond.texture.key);
+      this.pond = undefined;
+    }
+    if (!snapshot.pond) return;
+    const texture = this.textures.createCanvas('village-pond', POND.width, POND.height);
+    if (!texture) return;
+    texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    const source = map.texture.getSourceImage() as CanvasImageSource;
+    const paint = createPondPainter(texture.context, source, snapshot.environment.season.id === 'winter');
+    const image = this.add.image(POND.x * 2, POND.y * 2, texture.key)
+      .setOrigin(0).setScale(2).setDepth(1).setName('village-pond');
+    this.pond = { map: snapshot.mapAsset, image, texture, paint };
+  }
+
   private reconcileMapLayer(snapshot: PhaserWorldSnapshot) {
     const textureKey = getPhaserTextureKey(snapshot.mapAsset);
     if (!this.mapImage) {
@@ -451,6 +488,7 @@ export class WorldScene extends Phaser.Scene {
       .setPosition(0, 0)
       .setDisplaySize(snapshot.worldWidth, snapshot.worldHeight);
     this.mapImage.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    this.reconcilePond(snapshot, this.mapImage);
 
     const canvas = this.game.canvas;
     canvas.dataset.phaserMapDisplayWidth = String(this.mapImage.displayWidth);
@@ -479,14 +517,15 @@ export class WorldScene extends Phaser.Scene {
     sprites.forEach((sprite) => {
       const codeVillage = Boolean(this.snapshot?.codeVillage || (this.snapshot?.groundedMovement && sprite.id === 'player'));
       const orderedWalk = sprite.frames?.length === 4;
-      const textureKey = getPhaserTextureKey(codeVillage ? sprite.idleAsset ?? sprite.asset
+      const crownKey = sprite.canopyFade && this.grove?.key;
+      const textureKey = crownKey ?? getPhaserTextureKey(codeVillage ? sprite.idleAsset ?? sprite.asset
         : orderedWalk ? sprite.frames![0] : sprite.asset);
       if (!this.textures.exists(textureKey)) return;
       liveIds.add(sprite.id);
 
       let image = this.spriteObjects.get(sprite.id);
       if (!image) {
-        image = this.add.image(sprite.x, sprite.y, textureKey).setName(sprite.id);
+        image = this.add.image(sprite.x, sprite.y, textureKey, crownKey ? 'leaf-3' : undefined).setName(sprite.id);
         this.spriteObjects.set(sprite.id, image);
       }
 
@@ -497,7 +536,9 @@ export class WorldScene extends Phaser.Scene {
         && previousTarget.frames?.[0] === sprite.frames?.[0];
       if (!codeVillage && orderedWalk && !continuingOrderedWalk) this.strideDistance.set(sprite.id, 0);
       // React's time-based DOM pose must not interrupt a distance-based gait.
-      if (!codeVillage && image.texture.key !== textureKey && !continuingOrderedWalk) image.setTexture(textureKey);
+      if (!codeVillage && image.texture.key !== textureKey && !continuingOrderedWalk) {
+        image.setTexture(textureKey, crownKey ? 'leaf-3' : undefined);
+      }
       image
         .setOrigin(sprite.originX ?? 0, sprite.originY ?? 0)
         .setDisplaySize(sprite.width, sprite.height)
@@ -506,7 +547,7 @@ export class WorldScene extends Phaser.Scene {
       if (!sprite.canopyFade) image.setAlpha(sprite.alpha ?? 1);
       image.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
 
-      const smooth = this.shouldSmoothSprite(sprite.id);
+      const smooth = this.shouldSmoothSprite(sprite.id) || Boolean(sprite.moveDurationMs);
       if (codeVillage) {
         this.reconcileCodeVillageMotion(sprite, image, smooth, dimensionsChanged);
         return;
@@ -542,15 +583,70 @@ export class WorldScene extends Phaser.Scene {
       });
       // Keep occlusion at the visible feet, not the still-pending logical tile.
       image.setDepth(sprite.depth + (image.y - sprite.y) * 10 / PHASER_TILE_SIZE);
+      this.syncContactShadow(sprite.id, image);
     });
 
     this.spriteObjects.forEach((image, id) => {
       if (liveIds.has(id)) return;
       image.destroy();
       this.spriteObjects.delete(id);
+      this.shadowObjects.get(id)?.destroy();
+      this.shadowObjects.delete(id);
       this.spriteTargets.delete(id);
       this.strideDistance.delete(id);
     });
+  }
+
+  private getContactShadowSpec(id: string, width: number, height: number) {
+    if (id === 'jun-milk-cart') return { w: width * 0.72, h: 8, offsetY: height - 4, alpha: 0.3 };
+    if (id === 'hana-potato-soup') return { w: 36, h: 9, offsetY: height - 3, alpha: 0.32 };
+    if (id === 'player') {
+      if (width >= 72) return null;
+      return { w: 26, h: 9, offsetY: height - 5, alpha: 0.34 };
+    }
+    if (id.startsWith('forage-')) {
+      return { w: 22, h: 8, offsetY: height - 2, alpha: 0.36 };
+    }
+    if (id.startsWith('animal-') && !id.endsWith('-product') && !id.endsWith('-mood')) {
+      return { w: 24, h: 9, offsetY: height - 4, alpha: 0.28 };
+    }
+    if (
+      id.startsWith('entity-npc-')
+      || id === 'entity-villageKeeper'
+      || id === 'entity-farmerHana'
+      || id === 'entity-rancherJun'
+      || id === 'entity-forestGuide'
+      || id === 'entity-mineKeeper'
+    ) {
+      return { w: 26, h: 9, offsetY: height - 5, alpha: 0.34 };
+    }
+    if (id.endsWith('TravelPost') || id === 'entity-waterMarker') {
+      return { w: 24, h: 8, offsetY: height - 3, alpha: 0.32 };
+    }
+    return null;
+  }
+
+  private syncContactShadow(id: string, image: Phaser.GameObjects.Image) {
+    if (typeof this.add?.ellipse !== 'function') return;
+    const spec = this.getContactShadowSpec(id, image.displayWidth, image.displayHeight);
+    const existing = this.shadowObjects.get(id);
+    if (!spec) {
+      if (existing) {
+        existing.destroy();
+        this.shadowObjects.delete(id);
+      }
+      return;
+    }
+    const cx = image.x + image.displayWidth * (0.5 - image.originX);
+    const cy = image.y + spec.offsetY - image.displayHeight * image.originY;
+    const shadow = existing ?? this.add.ellipse(cx, cy, spec.w, spec.h, 0x1b140a, spec.alpha);
+    if (!existing) this.shadowObjects.set(id, shadow);
+    shadow
+      .setPosition(cx, cy)
+      .setSize(spec.w, spec.h)
+      .setFillStyle(0x1b140a, spec.alpha)
+      .setDepth(Math.max(1, image.depth - 0.5))
+      .setVisible(image.visible);
   }
 
   private shouldSmoothSprite(id: string) {
@@ -648,6 +744,7 @@ export class WorldScene extends Phaser.Scene {
       if (reachedTarget) image.setPosition(target.x, target.y);
       else image.setPosition(image.x + (dx / distance) * step, image.y + (dy / distance) * step);
       image.setDepth(target.depth + (image.y - target.y) * 10 / PHASER_TILE_SIZE);
+      this.syncContactShadow(id, image);
       this.advanceWalkFrame(id, image, target.frames, step);
       if (reachedTarget && !target.walking) this.settleSpriteMotion(id, image, target);
     });
@@ -782,11 +879,16 @@ export class WorldScene extends Phaser.Scene {
     window.removeEventListener('resize', this.handleWindowResize);
     this.game.events.off(Phaser.Core.Events.BLUR, this.clearMovement, this);
     this.spriteObjects.clear();
+    this.shadowObjects.clear();
     this.spriteTargets.clear();
     this.strideDistance.clear();
     this.hintObjects.clear();
     this.hintSignatures.clear();
     this.mapImage = null;
+    this.grove?.destroy();
+    this.grove = undefined;
+    if (this.pond) this.textures.remove(this.pond.texture.key);
+    this.pond = undefined;
     this.cameraInitialized = false;
     this.cameraMoveCount = 0;
     this.cameraScrollX = 0;

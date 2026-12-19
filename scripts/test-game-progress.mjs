@@ -179,6 +179,56 @@ test('a market delivery preserves reserved crops, debits exactly three real unit
   });
 });
 
+test('Hana uses one market potato the day after delivery, without changing the receipt or farm inventory', () => {
+  const state = farm.normalizeFarmState({ version: 4, inventory: { potato: 5 } });
+  const delivered = farm.deliverMarketCrops(state, {}, 8);
+  assert.equal(delivered.marketDeliveryDay, 8);
+  const receipt = ['potato', 'potato', 'potato'];
+  const before = structuredClone(delivered);
+  for (const day of [7, 8, 9, 9, 10, 40]) {
+    assert.equal(farm.isPotatoSoupDay(delivered, day), day === 9);
+    assert.deepEqual(farm.getMarketDisplayCrops(delivered, day), day < 9 ? receipt : ['potato', 'potato']);
+  }
+  assert.deepEqual(delivered, before);
+  assert.equal(delivered.inventory.potato, 2);
+  withWindow({ localStorage: createStorage() }, () => {
+    farm.persistFarmState(delivered);
+    const restored = farm.loadFarmState();
+    assert.equal(farm.isPotatoSoupDay(restored, 9), true);
+    farm.clearFarmState(restored.marketDelivery, restored.marketDeliveryDay);
+    const reset = farm.loadFarmState();
+    assert.deepEqual(reset.marketDelivery, receipt);
+    assert.equal(reset.marketDeliveryDay, 8);
+    assert.equal(farm.isPotatoSoupDay(reset, 10), false);
+    assert.deepEqual(farm.getMarketDisplayCrops(reset, 10), ['potato', 'potato']);
+    assert.equal(farm.deliverMarketCrops(restored, {}, 10), null);
+  });
+});
+
+test('mixed displays keep their other crops and soup requires a real, dated potato delivery', () => {
+  const mixed = ['carrot', 'potato', 'corn'];
+  const saved = { version: 4, marketDelivery: mixed, marketDeliveryDay: 1 };
+  const state = farm.normalizeFarmState(saved);
+  assert.equal(farm.isPotatoSoupDay(state, 2), true);
+  assert.deepEqual(farm.getMarketDisplayCrops(state, 2), ['carrot', 'corn']);
+  const other = ['carrot', 'carrot', 'corn'];
+  const noPotato = farm.normalizeFarmState({ ...saved, marketDelivery: other });
+  assert.equal(farm.isPotatoSoupDay(noPotato, 2), false);
+  assert.deepEqual(farm.getMarketDisplayCrops(noPotato, 2), other);
+  for (const marketDeliveryDay of [undefined, null, 0, -1, 1.5, '1', Infinity]) {
+    const undated = farm.normalizeFarmState({ ...saved, marketDeliveryDay });
+    assert.equal(undated.marketDeliveryDay, undefined);
+    assert.equal(farm.isPotatoSoupDay(undated, 2), false);
+    assert.deepEqual(farm.getMarketDisplayCrops(undated, 2), mixed);
+  }
+  for (const marketDelivery of [undefined, [], ['potato'], ['potato', 'potato', 'unknown']]) {
+    const invalid = farm.normalizeFarmState({ ...saved, marketDelivery });
+    assert.equal(invalid.marketDeliveryDay, undefined);
+    assert.equal(farm.isPotatoSoupDay(invalid, 2), false);
+    assert.deepEqual(farm.getMarketDisplayCrops(invalid, 2), []);
+  }
+});
+
 test('save detection preserves started-marker and legacy-domain save support', () => {
   const storage = createStorage();
   withWindow({ localStorage: storage }, () => {

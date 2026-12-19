@@ -1,7 +1,9 @@
 import type { Season } from '../seasonSystem';
 import type { TimeMode, DayPhase } from '../villagePulse';
+import type { PondState } from '../villagePond';
 import type { Weather } from '../weatherSystem';
 import type { RegionId } from '../openWorld';
+import type { AnyExpansionRegionId } from '../frontierExpansion';
 
 export type PhaserDirection = 'up' | 'down' | 'left' | 'right';
 
@@ -89,10 +91,12 @@ export type PhaserHintSnapshot = {
   corners?: { x: number; y: number }[];
 };
 
+export type PhaserRegionId = RegionId | AnyExpansionRegionId;
+
 export type PhaserRegionTransitionSnapshot = {
   id: number;
-  from: RegionId;
-  to: RegionId;
+  from: PhaserRegionId;
+  to: PhaserRegionId;
   phase: 'out' | 'in';
   durationMs?: number;
 };
@@ -105,12 +109,14 @@ export type PhaserWorldSnapshot = {
   // Use grounded player movement independently of code-generated artwork.
   groundedMovement?: boolean;
   minimumZoom?: number;
-  region: RegionId;
+  region: RegionId | AnyExpansionRegionId;
   worldWidth: number;
   worldHeight: number;
   compactViewport: boolean;
   mapAsset: string;
   environment: PhaserEnvironmentSnapshot;
+  pond?: PondState;
+  meadowFlowers?: string;
   inputEnabled: boolean;
   transition: PhaserRegionTransitionSnapshot | null;
   entities: PhaserSpriteSnapshot[];
@@ -190,6 +196,7 @@ export class PhaserBridge {
 
 export function collectSnapshotAssets(snapshot: PhaserWorldSnapshot) {
   const assets = new Set<string>([snapshot.mapAsset, snapshot.player.asset]);
+  if (snapshot.meadowFlowers) assets.add(snapshot.meadowFlowers);
   const addSprite = (sprite?: PhaserSpriteSnapshot) => {
     if (sprite?.asset) assets.add(sprite.asset);
     if (sprite?.idleAsset) assets.add(sprite.idleAsset);
