@@ -802,11 +802,12 @@ if (cottageManifest.visual_source !== 'gpt-image' || cottageManifest.cottages?.l
 }
 
 const audioManifest = JSON.parse(readFileSync('public/assets/audio/manifest.json', 'utf8'));
-const expectedAudioTrackIds = ['village-day', 'forest-day', 'coast-day', 'mine-day', 'night'];
+const expectedAudioTrackIds = ['orchard', 'village-day', 'forest-day', 'coast-day', 'mine-day', 'night'];
 const invalidAudioTracks = audioManifest.tracks?.filter((track) => {
   const path = `public/assets/audio/${track.file}`;
   const sourcePath = `${audioManifest.source_directory}/${track.source}`;
-  if (!track.present || !existsSync(path) || !existsSync(sourcePath)) return true;
+  const hasSource = track.id === 'orchard' ? track.source === 'OpenAI Sound' : existsSync(sourcePath);
+  if (!track.present || !existsSync(path) || !hasSource || !audioSystem.includes(`/assets/audio/${track.file}`)) return true;
   const bytes = readFileSync(path);
   const hasMp3Header = bytes.subarray(0, 3).toString('ascii') === 'ID3'
     || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
@@ -817,12 +818,13 @@ if (
   audioManifest.version !== 1
   || audioManifest.crossfade_ms < 800
   || audioManifest.crossfade_ms > 1200
-  || audioManifest.tracks?.length !== 5
+  || audioManifest.tracks?.length !== expectedAudioTrackIds.length
   || expectedAudioTrackIds.some((id) => !audioManifest.tracks.some((track) => track.id === id))
   || invalidAudioTracks.length > 0
-  || (audioSystem.match(/available: true/g) ?? []).length !== 5
+  || (audioSystem.match(/available: true/g) ?? []).length !== expectedAudioTrackIds.length
+  || [...audioManifest.generated.ambience, ...audioManifest.generated.effects].some((file) => !existsSync(`public/assets/audio/${file}`))
 ) {
-  console.error('Audio manifest, source files, MP3 outputs, hashes, and runtime availability must agree for all five tracks');
+  console.error('Audio manifest, sources, runtime files and music hashes must agree');
   process.exit(1);
 }
 

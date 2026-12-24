@@ -417,7 +417,8 @@ async function firstQuest(mobile) {
       if (harvestQuest) {
         await assertFirstDayInstruction(page, /감자.*수확/, { waypoint: 'cropPatch' });
         await fieldAction.waitFor({ state: 'visible' });
-        assert.equal(await fieldAction.locator('kbd').innerText(), 'E');
+        if (mobile) assert.equal(await fieldAction.locator('kbd').count(), 0);
+        else assert.equal(await fieldAction.locator('kbd').innerText(), 'E');
         assert.match(await fieldAction.innerText(), /수확/);
         assert.equal((await read(page)).nearbyObject, planted.nearbyObject, 'Ripening should keep the same field in reach');
       }

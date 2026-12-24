@@ -356,7 +356,7 @@
 .farm-game[data-ui-theme="mossbell-shadcn"][data-dialogue-open="true"] .touch-directions { visibility: hidden; }
 .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .journal-panel ul { color: var(--foreground); }
 .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] .inventory-header-icon { height: 24px; padding: 0; color: var(--primary); background: none; border: 0; box-shadow: none; }
-.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.audio-now-playing, .reset-warning, .settings-panel label, .music-setting, .calendar-hero, .calendar-week > article, .calendar-season-track > span, .calendar-agenda > div, .calendar-crop-season, .journal-panel dl div, .main-story-panel, .main-story-panel > header, .main-story-panel > footer, .story-objective-list li, .story-seal-track > span) {
+.farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.audio-now-playing, .reset-warning, .settings-panel label, .calendar-hero, .calendar-week > article, .calendar-season-track > span, .calendar-agenda > div, .calendar-crop-season, .journal-panel dl div, .main-story-panel, .main-story-panel > header, .main-story-panel > footer, .story-objective-list li, .story-seal-track > span) {
   color: var(--foreground); background: var(--muted-surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: none;
 }
 .farm-game[data-ui-theme="mossbell-shadcn"][data-control-layout] :is(.settings-panel, .calendar-panel, .journal-panel, .fish-catalog, .ranch-ledger, .inventory-rail-journal, .farm-quality-ledger) :is(span, small, strong, h3, p, dt, dd, b, svg) { color: var(--foreground); }

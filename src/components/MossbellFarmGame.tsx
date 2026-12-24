@@ -377,13 +377,13 @@ import {
   VILLAGE_PROP_LAYOUT,
 } from '../game/villageLayout';
 import {
-  AUDIO_TRACKS,
   RegionAudioController,
+  getAmbience,
   getAudioTrack,
   loadAudioSettings,
   parseAudioVolumePercent,
   persistAudioSettings,
-  type AudioTrackId,
+  type MusicStatus,
   type AudioSettings,
 } from '../game/audioSystem';
 import {
@@ -903,14 +903,21 @@ function getAnyInteriorMeta(interiorId: AnyInteriorId) {
 
 const idleFishingSession: FishingSession = { status: 'idle', spot: null, targetFish: null };
 
-const AUDIO_TRACK_LABELS: Record<AudioTrackId | 'silent', string> = {
-  'village-day': 'Mossbell Morning',
-  'forest-day': 'Whispering Leaves',
-  'coast-day': 'River & Tide',
-  'mine-day': 'Foothill Echoes',
-  night: 'Starlight Evening',
-  silent: 'Ready to Play',
+const AUDIO_TRACK_LABELS: Record<MusicStatus, string> = {
+  orchard: '과수원의 아침',
+  'village-day': '모스벨의 아침',
+  'forest-day': '나뭇잎의 속삭임',
+  'coast-day': '강물과 파도',
+  'mine-day': '산기슭의 메아리',
+  night: '별이 뜨는 저녁',
+  silent: '배경음악 꺼짐',
+  unavailable: '배경음악을 재생할 수 없습니다',
 };
+
+const volumeControls = [
+  ['volume', '전체 음량'], ['music', '배경음악'], ['ambience', '환경음'], ['effects', '효과음'],
+] as const;
+const ambienceLabels = { meadow: '새소리', dusk: '풀벌레 소리', rain: '빗소리', wind: '바람 소리' };
 
 function InventoryItemGraphic({ item, className = '' }: { item: InventoryItem; className?: string }) {
   if (item.asset) {
@@ -1619,7 +1626,7 @@ export function MossbellFarmGame() {
   const [harvestFeedback, setHarvestFeedback] = useState<HarvestFeedback | null>(null);
   const [farmActionFeedback, setFarmActionFeedback] = useState<FarmActionFeedback | null>(null);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(() => loadAudioSettings());
-  const [audioTrack, setAudioTrack] = useState<AudioTrackId | 'silent'>('silent');
+  const [audioTrack, setAudioTrack] = useState<MusicStatus>('silent');
   const [playerAction, setPlayerAction] = useState<{ kind: PlayerAction; frame: number } | null>(null);
   const [viewport, setViewport] = useState<ViewportSize>(getInitialViewport);
   const [cameraViewMode, setCameraViewMode] = useState(loadCameraViewMode);
@@ -1733,7 +1740,6 @@ export function MossbellFarmGame() {
   const interiorTransitionPendingRef = useRef(false);
   const lastOutdoorRef = useRef(restoredInteriorSave.lastOutdoor);
   const audioControllerRef = useRef<RegionAudioController | null>(null);
-  const desiredAudioTrackRef = useRef<AudioTrackId>('village-day');
   const playerActionTimerRefs = useRef<number[]>([]);
   const storyActionSequenceRef = useRef(0);
   const storyCutsceneTimerRef = useRef<number | null>(null);
@@ -1817,7 +1823,10 @@ export function MossbellFarmGame() {
   const storyDestination = getStoryDestination(storyState);
   const storyCalendarMarkers = getStoryCalendarMarkers();
   const seasonWeatherLine = `${SEASON_INFO[seasonState.season].label} ${seasonState.day} · ${WEATHER_INFO[weatherState.weather].label}`;
-  desiredAudioTrackRef.current = activeFestival && currentRegion === 'farm-village' ? 'night' : getAudioTrack(currentRegion, villageTime.isNight);
+  const desiredTrack = activeFestival && currentRegion === 'farm-village'
+    ? 'night' : getAudioTrack(currentRegion, villageTime.isNight, villageLifeState.day);
+  const weatherMix = useMemo(() => getWeatherAudioMix(weatherState.weather), [weatherState.weather]);
+  const ambience = getAmbience(currentRegion, villageTime.isNight, weatherMix, seasonState.season === 'winter');
   const villageKeeperPose = useMemo(() => activeFestival && currentRegion === 'farm-village'
     ? { ...FESTIVAL_NPC_POSITIONS[0], facing: 'down' as const, frame: NPC_IDLE_FRAME, moving: false }
     : getNpcPatrolPose(VILLAGE_NPC_PATROLS.villageKeeper[villageTime.phase], npcMotionTick),
@@ -3222,6 +3231,7 @@ export function MossbellFarmGame() {
     setVillageElapsedMs(0);
   }, []);
   const beginPlay = useCallback(() => {
+    audioControllerRef.current?.unlock();
     resetVillageClock();
     setGameStarted(true);
   }, [resetVillageClock]);
@@ -3544,6 +3554,7 @@ export function MossbellFarmGame() {
   }, []);
 
   const showFarmActionFeedback = useCallback((kind: FarmActionFeedback['kind'], x: number, y: number) => {
+    audioControllerRef.current?.playActionSound(kind);
     if (farmActionFeedbackTimerRef.current !== null) window.clearTimeout(farmActionFeedbackTimerRef.current);
     setFarmActionFeedback({ id: Date.now(), kind, x, y });
     farmActionFeedbackTimerRef.current = window.setTimeout(() => {
@@ -4380,7 +4391,6 @@ export function MossbellFarmGame() {
       if (feedbackKind === 'water') playPlayerAction('water');
     }
     if (result.harvestedCrop) {
-      audioControllerRef.current?.playActionSound('harvest');
       handleAwardJobXp('harvest', 14);
       const quality = result.harvestedQuality ?? 'normal';
       dispatchStoryEvent({
@@ -5146,18 +5156,13 @@ export function MossbellFarmGame() {
   }, [timeMode]);
 
   useEffect(() => {
-    const controller = new RegionAudioController(audioSettings);
+    const controller = new RegionAudioController(setAudioTrack);
     audioControllerRef.current = controller;
-    const unlock = () => {
-      controller.unlock();
-      const desired = desiredAudioTrackRef.current;
-      setAudioTrack(gameStartedRef.current && controller.transition(desired) ? desired : 'silent');
-    };
-    window.addEventListener('pointerdown', unlock, { once: true });
-    window.addEventListener('keydown', unlock, { once: true });
+    const syncVisibility = () => controller.setHidden(document.hidden);
+    syncVisibility();
+    document.addEventListener('visibilitychange', syncVisibility);
     return () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
+      document.removeEventListener('visibilitychange', syncVisibility);
       controller.dispose();
       audioControllerRef.current = null;
     };
@@ -5165,13 +5170,18 @@ export function MossbellFarmGame() {
 
   useEffect(() => {
     persistAudioSettings(audioSettings);
-    const controller = audioControllerRef.current;
-    controller?.setInterior(scene === 'interior');
-    controller?.setWeatherMix(getWeatherAudioMix(weatherState.weather));
-    controller?.updateSettings(audioSettings);
-    const desired = desiredAudioTrackRef.current;
-    setAudioTrack(gameStarted && controller?.transition(desired) ? desired : 'silent');
-  }, [activeFestival?.id, audioSettings, currentRegion, gameStarted, scene, villageTime.isNight, weatherState.weather]);
+  }, [audioSettings]);
+
+  useEffect(() => {
+    if (!gameStarted) return;
+    audioControllerRef.current?.transition({
+      track: desiredTrack, ambience, weather: weatherMix, interior: scene === 'interior', settings: audioSettings,
+    });
+  }, [ambience, audioSettings, desiredTrack, gameStarted, scene, weatherMix]);
+
+  useEffect(() => {
+    if (menuOpen || mobileInventoryOpen || jobGuildOpen) audioControllerRef.current?.playActionSound('menu');
+  }, [menuOpen, activeMenuTab, mobileInventoryOpen, jobGuildOpen]);
 
   useEffect(() => {
     if (!gameplayInputEnabled) return undefined;
@@ -6295,8 +6305,8 @@ export function MossbellFarmGame() {
                 type="button"
                 className="quick-mood-btn"
                 data-active={!audioSettings.muted ? 'true' : 'false'}
-                aria-label={audioSettings.muted ? '배경 음악 켜기' : '배경 음악 끄기'}
-                title={audioSettings.muted ? '배경 음악 켜기' : '배경 음악 끄기'}
+                aria-label={audioSettings.muted ? '전체 소리 켜기' : '전체 소리 끄기'}
+                title={audioSettings.muted ? '전체 소리 켜기' : '전체 소리 끄기'}
                 onClick={() => setAudioSettings((current) => ({ ...current, muted: !current.muted }))}
               >
                 {audioSettings.muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
@@ -6712,41 +6722,45 @@ export function MossbellFarmGame() {
               {activeMenuTab === 'audio' && (
                 <div className="settings-panel audio-panel" data-audio-panel="game-audio">
                   <div className="audio-now-playing">
-                    {audioSettings.muted || audioTrack === 'silent' ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
-                    <p>
-                      <span>NOW PLAYING</span>
-                      <strong>{AUDIO_TRACK_LABELS[audioTrack]}</strong>
-                      <small>{scene === 'outside' ? REGION_INFO[currentRegion].label : currentInteriorInfo?.label ?? 'Interior'} · {WEATHER_INFO[weatherState.weather].label}</small>
-                    </p>
                     <img src={WEATHER_INFO[weatherState.weather].icon} alt="" aria-hidden="true" />
-                  </div>
-                  <div className="music-setting" data-music-setting="persistent-volume">
+                    <p>
+                      <strong>{audioSettings.muted || !audioSettings.volume ? '전체 소리 꺼짐' : AUDIO_TRACK_LABELS[audioTrack]}</strong>
+                      <small>
+                        {scene === 'outside' ? areaNames[activeAreaId] : currentInteriorInfo?.label ?? '실내'}
+                        {scene === 'outside' && ambience && !audioSettings.muted && audioSettings.volume > 0 && audioSettings.ambience > 0 && ` · ${ambienceLabels[ambience]}`}
+                      </small>
+                    </p>
                     <button
                       type="button"
-                      aria-label={audioSettings.muted ? 'Unmute background music' : 'Mute background music'}
+                      aria-label="전체 음소거"
                       aria-pressed={audioSettings.muted}
                       onClick={() => setAudioSettings((current) => ({ ...current, muted: !current.muted }))}
                     >
                       {audioSettings.muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
-                      <span>{audioSettings.muted ? 'MUSIC OFF' : 'MUSIC ON'}</span>
+                      <span>{audioSettings.muted ? '음소거 해제' : '음소거'}</span>
                     </button>
-                    <label>
-                      <span>Volume {Math.round(audioSettings.volume * 100)}</span>
-                      <input
-                        type="range"
-                        min="0"
-                        max="100"
-                        step="1"
-                        value={Math.round(audioSettings.volume * 100)}
-                        aria-label="Background music volume"
-                        onChange={(event) => {
-                          const volume = parseAudioVolumePercent(event.currentTarget.value);
-                          setAudioSettings((current) => ({ ...current, volume }));
-                        }}
-                      />
-                    </label>
-                    <small>{Object.values(AUDIO_TRACKS).some((track) => track.available) ? '볼륨과 음소거 설정은 자동 저장됩니다.' : 'BGM FILES MISSING · SILENT MODE'}</small>
                   </div>
+                  <div className="music-setting" data-music-setting="persistent-volume">
+                    {volumeControls.map(([key, label]) => (
+                      <label key={key}>
+                        <span>{label}</span>
+                        <span>{Math.round(audioSettings[key] * 100)}%</span>
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          step="1"
+                          value={Math.round(audioSettings[key] * 100)}
+                          aria-label={label}
+                          onChange={(event) => {
+                            const volume = parseAudioVolumePercent(event.currentTarget.value);
+                            setAudioSettings((current) => ({ ...current, [key]: volume }));
+                          }}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <small>소리 설정은 자동으로 저장됩니다.</small>
                 </div>
               )}
 

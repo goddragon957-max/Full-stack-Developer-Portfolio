@@ -3168,24 +3168,27 @@ main[data-app="mossbell-farm"] {
 .audio-now-playing {
   min-width: 0;
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) 32px;
-  gap: 9px;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 10px;
   align-items: center;
-  padding: 10px;
-  color: #fff7d8;
-  background: #2c4858;
-  border: 3px solid #80d8df;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .08);
+  padding: 8px 12px;
 }
-.audio-now-playing > svg { width: 30px; height: 30px; color: #80d8df; }
 .audio-now-playing > img { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
 .audio-now-playing p { min-width: 0; margin: 0; }
-.audio-now-playing span,
 .audio-now-playing strong,
-.audio-now-playing small { display: block; }
-.audio-now-playing span { color: #9fe7eb; font: 950 7px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace; }
-.audio-now-playing strong { margin-top: 4px; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.audio-now-playing small { margin-top: 4px; overflow: hidden; color: #d1e7e5; font-size: 7px; font-weight: 850; text-overflow: ellipsis; white-space: nowrap; }
+.audio-now-playing small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audio-now-playing strong { font-size: 14px; }
+.audio-now-playing small { margin-top: 3px; }
+.audio-now-playing button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.audio-now-playing button svg { width: 16px; height: 16px; }
 .reset-warning {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
@@ -3204,45 +3207,33 @@ main[data-app="mossbell-farm"] {
 .reset-warning strong { margin-top: 4px; font-size: 11px; }
 .music-setting {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
-  gap: 7px 10px;
-  align-items: center;
-  padding: 9px 10px;
-  color: #fff7d8;
-  background: rgba(255, 247, 216, .1);
-  border: 2px solid rgba(255, 215, 112, .35);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
-.music-setting > button {
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  color: #fff7d8;
-  background: #31566d;
-  border: 2px solid #80d8df;
-  font: 950 9px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
-}
-.music-setting > button[aria-pressed="true"] { color: #d7d0bd; background: #514943; border-color: #9b8f7d; }
-.music-setting > button svg { width: 16px; height: 16px; }
 .music-setting > label {
   min-width: 0;
   display: grid;
-  grid-template-columns: 74px minmax(0, 1fr);
-  gap: 7px;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  font: 900 8px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  grid-template-columns: 1fr auto;
+  gap: 2px 6px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
-.settings-panel .music-setting input[type="range"] { width: 100%; height: 18px; margin: 0; }
-.music-setting > small {
+.settings-panel .music-setting input[type="range"] {
   grid-column: 1 / -1;
-  overflow: hidden;
-  color: #d9c792;
-  font: 850 8px/1.2 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  cursor: pointer;
+}
+@media (max-width: 480px) {
+  .music-setting { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-height: 450px) {
+  .audio-panel { gap: 6px; }
+  .audio-now-playing { padding-block: 4px; }
+  .music-setting > label { padding-block: 4px; }
 }
 .time-mode-setting {
   display: grid;

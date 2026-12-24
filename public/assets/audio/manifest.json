@@ -1,10 +1,16 @@
 {
   "version": 1,
-  "policy": "User-supplied original music only. Missing tracks keep the game in silent mode without synthesis or downloads.",
+  "policy": "Local originals from the owner and OpenAI Sound. No runtime generation or external streaming.",
   "source_directory": "mp4",
   "encoding": "MP3 VBR quality 2, 48 kHz stereo",
   "crossfade_ms": 1000,
+  "generated": {
+    "provider": "OpenAI Sound",
+    "ambience": ["meadow.mp3", "dusk.mp3", "rain.mp3", "wind.mp3"],
+    "effects": ["menu.wav", "till.wav", "plant.wav", "water.wav"]
+  },
   "tracks": [
+    { "id": "orchard", "file": "orchard.mp3", "source": "OpenAI Sound", "present": true, "sha256": "b6b6ff3e60df4e2ef02d130bc397386cef12c0f1321d8b189dab326a55cb8627" },
     { "id": "village-day", "file": "village-day.mp3", "source": "Meadow Village Morning.m4a", "present": true, "sha256": "a233df6d85ab5bbedaae15c6fe87c1d75232a2178afd8d3cd86076820275bde6" },
     { "id": "forest-day", "file": "forest-day.mp3", "source": "Whispering Willow Stream.m4a", "present": true, "sha256": "df88b9235484001c5cefe69543d32c709ce7bbd63862442ab6d0b27c731fc169" },
     { "id": "coast-day", "file": "coast-day.mp3", "source": "Sunlit Shoreline Drift.m4a", "present": true, "sha256": "1c0da20f4ab593c83b8d773e205429f9cf200d9eab24305249a604f4af6bef3f" },
