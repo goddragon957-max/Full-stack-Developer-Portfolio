@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Mossbell Farm",
+  "short_name": "Mossbell",
+  "description": "농사를 짓고, 낚시와 탐험을 즐기는 픽셀 마을 모스벨 농장",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#102313",
+  "background_color": "#102313",
+  "categories": ["games"],
+  "icons": [
+    { "src": "/icons/mossbell-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/mossbell-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

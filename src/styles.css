@@ -1,6 +1,12 @@
-@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable.css');
 @import 'tailwindcss';
 @import 'tw-animate-css';
+
+@font-face {
+  font-family: 'Pretendard Variable';
+  font-weight: 45 920;
+  font-display: swap;
+  src: url('/fonts/PretendardVariable.woff2') format('woff2');
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -4431,7 +4437,10 @@ main[data-app="mossbell-farm"] {
   .farm-game[data-inventory-mode="overlay-drawer"] .touch-directions,
   .farm-game[data-inventory-mode="overlay-drawer"] .touch-action { pointer-events: auto; }
   .farm-game[data-inventory-mode="overlay-drawer"] .gear-button { right: 68px; top: 10px; width: 48px; height: 48px; }
-  .farm-game[data-control-layout="touch-portrait"] .touch-pad { left: 16px; right: 16px; width: auto; translate: none; }
+  .farm-game[data-control-layout="touch-portrait"] .touch-pad {
+    left: 16px; right: 16px; width: auto; translate: none;
+    bottom: calc(var(--dialogue-bar-height) + max(10px, env(safe-area-inset-bottom)));
+  }
   .farm-game[data-inventory-mode="overlay-drawer"].is-intro .touch-pad { display: none; }
   .farm-game[data-inventory-mode="overlay-drawer"] .mobile-tool-strip { position: absolute; left: 12px; right: 12px; bottom: calc(var(--dialogue-bar-height) + 164px); z-index: 82; display: flex; justify-content: center; gap: 8px; }
   .mobile-tool-strip button { position: relative; width: 44px; height: 44px; flex: 0 0 44px; padding: 3px; background: var(--paper); border: 2px solid var(--line); }
@@ -4477,7 +4486,7 @@ main[data-app="mossbell-farm"] {
 .farm-game[data-control-layout="touch-landscape"] .touch-pad {
   left: max(12px, env(safe-area-inset-left));
   right: max(12px, env(safe-area-inset-right));
-  bottom: calc(var(--dialogue-bar-height) + 8px);
+  bottom: calc(var(--dialogue-bar-height) + max(8px, env(safe-area-inset-bottom)));
   width: auto;
   translate: none;
   align-items: flex-end;
@@ -4489,7 +4498,7 @@ main[data-app="mossbell-farm"] {
 .farm-game[data-control-layout="touch-landscape"] .mobile-tool-strip {
   left: 50%;
   right: auto;
-  bottom: calc(var(--dialogue-bar-height) + 6px);
+  bottom: calc(var(--dialogue-bar-height) + max(6px, env(safe-area-inset-bottom)));
   width: auto;
   gap: 6px;
   translate: -50% 0;
@@ -4562,7 +4571,19 @@ main[data-app="mossbell-farm"] {
   pointer-events: none;
 }
 .orientation-hint svg { width: 22px; height: 22px; flex: none; }
-.is-intro .orientation-hint { top: 16px; }
+.is-intro .orientation-hint { top: max(16px, env(safe-area-inset-top)); }
+.farm-game[data-control-layout="touch-portrait"]:not(.is-intro) .orientation-hint {
+  top: calc(62px + max(10px, env(safe-area-inset-top)));
+}
+.farm-game[data-control-layout="touch-portrait"] :is(.gear-button, .mobile-inventory-toggle) {
+  top: max(10px, env(safe-area-inset-top));
+}
+.farm-game[data-control-layout="touch-portrait"] .mobile-tool-strip {
+  bottom: calc(var(--dialogue-bar-height) + 154px + max(10px, env(safe-area-inset-bottom)));
+}
+.farm-game[data-control-layout="touch-portrait"] .dialogue-box.is-open {
+  bottom: env(safe-area-inset-bottom);
+}
 
 /* Title remaster: a dedicated game scene and compact pixel plaque, not a web modal. */
 .intro-screen {
@@ -4678,7 +4699,7 @@ main[data-app="mossbell-farm"] {
   font-size: 13px;
 }
 .intro-start.is-continue { background: #8faa68; }
-.intro-start:disabled { background: #887a60; }
+.intro-start:disabled { color: var(--hud-ink); background: var(--hud-surface); box-shadow: none; }
 .intro-controls {
   gap: 6px;
   margin-top: 14px;
@@ -4708,6 +4729,15 @@ main[data-app="mossbell-farm"] {
   .intro-start { min-width: 146px; padding: 9px 12px; font-size: 11px; }
   .intro-controls { display: none; }
 }
+@media (pointer: coarse) {
+  .intro-start { min-height: 44px; }
+  .pixel-title { font-size: min(48px, 10vw); }
+}
+@media (pointer: coarse) and (max-height: 320px) {
+  .intro-brand-mark, .intro-kicker { display: none; }
+  .intro-actions { flex-direction: row; }
+  .intro-start { min-width: 0; flex: 1; }
+}
 
 /* Handheld dialogue focus: keep the world full-height and show only the next action. */
 .farm-game[data-control-layout="touch-landscape"] .game-viewport {
@@ -4726,7 +4756,7 @@ main[data-app="mossbell-farm"] {
 .farm-game[data-control-layout="touch-landscape"][data-dialogue-open="true"] .touch-pad {
   left: auto;
   right: max(8px, env(safe-area-inset-right));
-  bottom: 8px;
+  bottom: max(8px, env(safe-area-inset-bottom));
   width: 88px;
   height: 52px;
   align-items: stretch;
@@ -4750,7 +4780,7 @@ main[data-app="mossbell-farm"] {
 .farm-game[data-control-layout="touch-landscape"] .dialogue-box.is-open {
   left: max(8px, env(safe-area-inset-left));
   right: calc(max(8px, env(safe-area-inset-right)) + 98px);
-  bottom: 8px;
+  bottom: max(8px, env(safe-area-inset-bottom));
   height: var(--dialogue-bar-height);
   min-height: var(--dialogue-bar-height);
   padding: 6px 9px 5px;

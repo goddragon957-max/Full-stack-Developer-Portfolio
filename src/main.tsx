@@ -4,6 +4,7 @@ import { App } from './App';
 import './styles.css';
 import './game-ui.css';
 import { EXPANDED_VILLAGE_ORIGIN, EXPANDED_VILLAGE_ENABLED } from './game/villageExpansion';
+import { registerGameWorker } from './pwa';
 
 if (EXPANDED_VILLAGE_ORIGIN && !EXPANDED_VILLAGE_ENABLED) {
   // Do not mount the smaller original world against this origin's expanded save.
@@ -11,6 +12,7 @@ if (EXPANDED_VILLAGE_ORIGIN && !EXPANDED_VILLAGE_ENABLED) {
   destination.searchParams.set('village', 'expanded');
   window.location.replace(destination.href);
 } else {
+  if (import.meta.env.PROD) registerGameWorker();
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <App />

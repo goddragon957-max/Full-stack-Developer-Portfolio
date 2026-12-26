@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowDownToLine, ArrowUpFromLine, Award, Backpack, BookOpen, CheckCircle2, Clock3, Coins, Compass, Hammer, Mail, Map as MapIcon, MapPin, Maximize2, Minimize2, Minus, Moon, Mountain, PartyPopper, Pickaxe, Plus, RotateCcw, Settings2, ShoppingBasket, Sparkles, Sprout, Star, Sun, TreePine, Volume2, VolumeX, Waves, X, type LucideIcon } from 'lucide-react';
 import { Button } from './ui/button';
+import { useGameTimeout } from '../game/useGameTimeout';
 import { pondFloat, type PondState } from '../game/villagePond';
 import { CraftingNotebook } from './game/CraftingNotebook';
 import { SeasonCalendarPanel } from './game/SeasonCalendarPanel';
@@ -9,6 +10,7 @@ import { ChronicleStoryPanel } from './game/ChronicleStoryPanel';
 import { StoryCutsceneOverlay } from './game/StoryCutsceneOverlay';
 import { ChronicleCutsceneOverlay, type ChronicleCutsceneData } from './game/ChronicleCutsceneOverlay';
 import { JobGuildModal } from './game/JobGuildModal';
+import { OfflineSettings } from './game/OfflineSettings';
 import { PhaserGameHost } from './game/PhaserGameHost';
 import { VillageFallback } from './game/VillageFallback';
 import {
@@ -1309,7 +1311,9 @@ function loadCameraViewMode(): CameraViewMode {
   const requested = new URLSearchParams(window.location.search).get('camera');
   if (requested === 'follow' || requested === 'overview') return requested;
   try {
-    return window.localStorage.getItem(CAMERA_VIEW_KEY) === 'follow' ? 'follow' : 'overview';
+    const saved = window.localStorage.getItem(CAMERA_VIEW_KEY);
+    if (saved === 'follow' || saved === 'overview') return saved;
+    return usesTouchLayout(getInitialViewport()) ? 'follow' : 'overview';
   } catch {
     return 'overview';
   }
@@ -1503,6 +1507,8 @@ function parseGameRenderer(): GameRenderer {
 
 export function MossbellFarmGame() {
   const [gameStarted, setGameStarted] = useState(false);
+  const [suspended, setSuspended] = useState(() => document.hidden);
+  const suspendedSince = useRef<number | null>(null);
   const [canContinue, setCanContinue] = useState(() => hasSavedGame([
     GAME_PROGRESS_STORAGE_KEY,
     FARM_STORAGE_KEY,
@@ -1567,6 +1573,7 @@ export function MossbellFarmGame() {
   const [activeMenuTab, setActiveMenuTab] = useState<MenuTab>('map');
   const [showLabels, setShowLabels] = useState(false);
   const [showHints, setShowHints] = useState(true);
+  const [reduceEffects, setReduceEffects] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [restoredPlacements] = useState(() => recoverVillagePlacements(loadFarmState(), loadVillageLifeState()));
   const [farmState, setFarmState] = useState<FarmState>(() => {
     const { farm, life } = restoredPlacements;
@@ -1708,10 +1715,7 @@ export function MossbellFarmGame() {
   const fishingStateRef = useRef(fishingState);
   const farmStateRef = useRef(farmState);
   const fishingSessionRef = useRef<FishingSession>(idleFishingSession);
-  const fishingCastTimerRef = useRef<number | null>(null);
-  const fishingBiteTimerRef = useRef<number | null>(null);
-  const fishingEscapeTimerRef = useRef<number | null>(null);
-  const fishingResultTimerRef = useRef<number | null>(null);
+  const fishingTimer = useGameTimeout();
   const cancelFishingRef = useRef<(reason: 'move' | 'tool' | 'scene') => void>(() => undefined);
   const selectFarmToolRef = useRef<(tool: FarmTool) => void>(() => undefined);
   const selectFishingRodRef = useRef<() => void>(() => undefined);
@@ -1742,8 +1746,8 @@ export function MossbellFarmGame() {
   const audioControllerRef = useRef<RegionAudioController | null>(null);
   const playerActionTimerRefs = useRef<number[]>([]);
   const storyActionSequenceRef = useRef(0);
-  const storyCutsceneTimerRef = useRef<number | null>(null);
-  const gameplayInputEnabled = gameStarted && !menuOpen && !jobGuildOpen && !commerceView && !storyCutscene && !chronicleCutscene && !regionTransition && !interiorTransition && !mobileInventoryOpen && !dialogue;
+  const storyTimer = useGameTimeout();
+  const gameplayInputEnabled = gameStarted && !suspended && !menuOpen && !jobGuildOpen && !commerceView && !storyCutscene && !chronicleCutscene && !regionTransition && !interiorTransition && !mobileInventoryOpen && !dialogue;
   const gameplayInputEnabledRef = useRef(gameplayInputEnabled);
   gameplayInputEnabledRef.current = gameplayInputEnabled;
   const advanceDialogue = useCallback(() => {
@@ -3286,8 +3290,7 @@ export function MossbellFarmGame() {
     setFestivalState(nextFestival);
     storyStateRef.current = nextStory;
     setStoryState(nextStory);
-    if (storyCutsceneTimerRef.current !== null) window.clearTimeout(storyCutsceneTimerRef.current);
-    storyCutsceneTimerRef.current = null;
+    storyTimer.cancel();
     setStoryCutscene(null);
     economyStateRef.current = nextEconomy;
     setEconomyState(nextEconomy);
@@ -3322,7 +3325,7 @@ export function MossbellFarmGame() {
     setPickaxeSelected(false);
     setFenceHammerSelected(false);
     beginPlay();
-  }, [beginPlay]);
+  }, [beginPlay, storyTimer]);
 
   const showJobToast = useCallback((title: string, detail: string, tone: string) => {
     if (jobToastTimerRef.current !== null) window.clearTimeout(jobToastTimerRef.current);
@@ -3375,23 +3378,18 @@ export function MossbellFarmGame() {
   }, []);
 
   const closeStoryCutscene = useCallback(() => {
-    if (storyCutsceneTimerRef.current !== null) window.clearTimeout(storyCutsceneTimerRef.current);
-    storyCutsceneTimerRef.current = null;
+    storyTimer.cancel();
     setStoryCutscene(null);
-  }, []);
+  }, [storyTimer]);
 
   const startStoryCutscene = useCallback((cutscene: StoryCutsceneId) => {
-    if (storyCutsceneTimerRef.current !== null) window.clearTimeout(storyCutsceneTimerRef.current);
     pressedDirectionsRef.current = [];
     setMenuOpen(false);
     setCommerceView(null);
     commerceViewRef.current = null;
     setStoryCutscene(cutscene);
-    storyCutsceneTimerRef.current = window.setTimeout(() => {
-      setStoryCutscene(null);
-      storyCutsceneTimerRef.current = null;
-    }, STORY_CUTSCENES[cutscene].durationMs);
-  }, []);
+    storyTimer.schedule(() => setStoryCutscene(null), STORY_CUTSCENES[cutscene].durationMs);
+  }, [storyTimer]);
 
   const nextStoryActionId = useCallback((kind: string) => {
     storyActionSequenceRef.current += 1;
@@ -3586,15 +3584,6 @@ export function MossbellFarmGame() {
     setFishingSession(next);
   }, []);
 
-  const clearFishingTimers = useCallback(() => {
-    [fishingCastTimerRef, fishingBiteTimerRef, fishingEscapeTimerRef, fishingResultTimerRef].forEach((timerRef) => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-    });
-  }, []);
-
   const showFishingDialogue = useCallback((name: string, lines: string[], tags: string[]) => {
     setDialogue({
       ...farmPatchEntity,
@@ -3610,7 +3599,6 @@ export function MossbellFarmGame() {
     const current = fishingSessionRef.current;
     if (current.status !== 'casting' && current.status !== 'waiting' && current.status !== 'bite') return;
 
-    clearFishingTimers();
     const reasonCopy = {
       early: ['TOO EARLY', '입질 전에 줄을 당겼습니다. 잔물결이 커질 때 E를 누르세요.'],
       late: ['ESCAPED', '입질 타이밍을 놓쳐 물고기가 빠져나갔습니다.'],
@@ -3621,15 +3609,13 @@ export function MossbellFarmGame() {
     const escapedSession: FishingSession = { ...current, status: 'escaped' };
     updateFishingSession(escapedSession);
     setFishingFeedback({ id: Date.now(), tone: 'escaped', title: reasonCopy[0], detail: reasonCopy[1], fish: null });
-    fishingResultTimerRef.current = window.setTimeout(() => {
+    fishingTimer.schedule(() => {
       updateFishingSession(idleFishingSession);
       setFishingFeedback(null);
-      fishingResultTimerRef.current = null;
     }, FISHING_RESULT_MS);
-  }, [clearFishingTimers, updateFishingSession]);
+  }, [fishingTimer, updateFishingSession]);
 
   const startFishing = useCallback((spot: FishingSpot) => {
-    clearFishingTimers();
     const targetFish = chooseFish(villageTime.isNight, Math.random(), spot.habitat, seasonStateRef.current.season);
     const castingSession: FishingSession = { status: 'casting', spot, targetFish };
     updateFishingSession(castingSession);
@@ -3637,36 +3623,31 @@ export function MossbellFarmGame() {
     playPlayerAction('fish-cast');
     setFishingFeedback({ id: Date.now(), tone: 'info', title: 'CAST', detail: `찌를 ${spot.habitat === 'pond' ? '연못' : spot.habitat === 'river' ? '강' : '해안'}에 던졌습니다.`, fish: null });
 
-    fishingCastTimerRef.current = window.setTimeout(() => {
+    fishingTimer.schedule(() => {
       const current = fishingSessionRef.current;
       if (current.status !== 'casting' || current.spot?.id !== spot.id) return;
       updateFishingSession({ ...current, status: 'waiting' });
       setFishingFeedback({ id: Date.now(), tone: 'info', title: 'WAIT', detail: '물결이 잠잠해집니다...', fish: null });
-      fishingCastTimerRef.current = null;
-
-      fishingBiteTimerRef.current = window.setTimeout(() => {
+      fishingTimer.schedule(() => {
         const waiting = fishingSessionRef.current;
         if (waiting.status !== 'waiting' || waiting.spot?.id !== spot.id) return;
         updateFishingSession({ ...waiting, status: 'bite' });
         setDialogue(null);
         setDialoguePage(0);
         setFishingFeedback({ id: Date.now(), tone: 'bite', title: 'HIT!', detail: '지금 E를 누르세요!', fish: null });
-        fishingBiteTimerRef.current = null;
-        fishingEscapeTimerRef.current = window.setTimeout(() => {
-          fishingEscapeTimerRef.current = null;
+        fishingTimer.schedule(() => {
           finishFishingFailure('late');
         }, getFishingBiteWindow(FISHING_BITE_WINDOW_MS, toolProgressionStateRef.current.levels['fishing-rod'])
           + getCraftedBiteBonusMs(foragingStateRef.current)
           + getJobFishingBiteBonusMs(jobStateRef.current.activeJob));
       }, getBiteDelay(Math.random()));
     }, FISHING_CAST_MS);
-  }, [clearFishingTimers, finishFishingFailure, playPlayerAction, updateFishingSession, villageTime.isNight]);
+  }, [fishingTimer, finishFishingFailure, playPlayerAction, updateFishingSession, villageTime.isNight]);
 
   const completeFishingCatch = useCallback(() => {
     const current = fishingSessionRef.current;
     if (current.status !== 'bite' || !current.targetFish) return;
 
-    clearFishingTimers();
     const fish = current.targetFish;
     const result = recordFishCatch(fishingStateRef.current, fish);
     fishingStateRef.current = result.state;
@@ -3685,12 +3666,11 @@ export function MossbellFarmGame() {
     handleAwardJobXp('fish', 18);
     if (result.rareCatch) triggerCelebration('rare-fish');
 
-    fishingResultTimerRef.current = window.setTimeout(() => {
+    fishingTimer.schedule(() => {
       updateFishingSession(idleFishingSession);
       setFishingFeedback(null);
-      fishingResultTimerRef.current = null;
     }, FISHING_RESULT_MS);
-  }, [clearFishingTimers, currentRegion, dispatchStoryEvent, handleAwardJobXp, nextStoryActionId, playPlayerAction, triggerCelebration, updateFishingSession]);
+  }, [fishingTimer, currentRegion, dispatchStoryEvent, handleAwardJobXp, nextStoryActionId, playPlayerAction, triggerCelebration, updateFishingSession]);
 
   const interactWithFishing = useCallback(() => {
     const status = fishingSessionRef.current.status;
@@ -5158,15 +5138,55 @@ export function MossbellFarmGame() {
   useEffect(() => {
     const controller = new RegionAudioController(setAudioTrack);
     audioControllerRef.current = controller;
-    const syncVisibility = () => controller.setHidden(document.hidden);
+    const setPaused = (paused: boolean) => {
+      // A mobile browser can freeze the page before React's next render.
+      controller.setHidden(paused);
+      fishingTimer.setPaused(paused);
+      storyTimer.setPaused(paused);
+      setSuspended(paused);
+    };
+    const suspend = () => {
+      if (suspendedSince.current !== null) return;
+      suspendedSince.current = Date.now();
+      setPaused(true);
+      if (!gameStartedRef.current) return;
+      // Other domains already persist on change. Checkpoint the live world and
+      // clock-driven state synchronously before the OS can discard this page.
+      persistOpenWorldState(openWorldStateRef.current);
+      persistFarmState(farmStateRef.current);
+      persistVillageLifeState(villageLifeStateRef.current);
+    };
+    const syncVisibility = () => {
+      if (document.hidden) return suspend();
+      if (suspendedSince.current === null) return;
+      const now = Date.now();
+      const elapsed = Math.max(0, now - suspendedSince.current);
+      suspendedSince.current = null;
+      villageClockLastTickRef.current = now;
+      // Watering timestamps use wall time, so move only live growth deadlines.
+      if (gameStartedRef.current && elapsed) {
+        setFarmState(current => {
+          const growing = current.plots.some(plot => plot.wateredAt !== null && plot.stage !== 'ready');
+          if (!growing) return current;
+          const plots = current.plots.map(plot => plot.wateredAt !== null && plot.stage !== 'ready'
+            ? { ...plot, wateredAt: plot.wateredAt + elapsed } : plot);
+          return { ...current, plots };
+        });
+      }
+      setPaused(false);
+    };
     syncVisibility();
     document.addEventListener('visibilitychange', syncVisibility);
+    window.addEventListener('pagehide', suspend);
+    window.addEventListener('pageshow', syncVisibility);
     return () => {
       document.removeEventListener('visibilitychange', syncVisibility);
+      window.removeEventListener('pagehide', suspend);
+      window.removeEventListener('pageshow', syncVisibility);
       controller.dispose();
       audioControllerRef.current = null;
     };
-  }, []);
+  }, [fishingTimer, storyTimer]);
 
   useEffect(() => {
     persistAudioSettings(audioSettings);
@@ -5187,6 +5207,7 @@ export function MossbellFarmGame() {
     if (!gameplayInputEnabled) return undefined;
     villageClockLastTickRef.current = Date.now();
     const updateVillageClock = () => {
+      if (suspendedSince.current !== null) return;
       const now = Date.now();
       const elapsed = now - villageClockLastTickRef.current;
       villageClockLastTickRef.current = now;
@@ -5206,20 +5227,20 @@ export function MossbellFarmGame() {
   }, [awaitingMilk, morningMs, villageLifeState.day]);
 
   useEffect(() => {
-    if (!gameStarted || scene !== 'outside') return undefined;
+    if (!gameStarted || suspended || scene !== 'outside') return undefined;
     const timer = window.setInterval(() => {
       setNpcMotionTick((current) => (current + 1) % NPC_PATROL_CYCLE_TICKS);
     }, NPC_PATROL_TICK_MS);
     return () => window.clearInterval(timer);
-  }, [gameStarted, scene]);
+  }, [gameStarted, scene, suspended]);
 
   useEffect(() => {
-    if (!gameStarted || scene !== 'outside') return undefined;
+    if (!gameStarted || suspended || scene !== 'outside') return undefined;
     const timer = window.setInterval(() => {
       setLifeFrame((current) => (current + 1) % 3);
     }, 560);
     return () => window.clearInterval(timer);
-  }, [gameStarted, scene]);
+  }, [gameStarted, scene, suspended]);
 
   useEffect(() => {
     const cycle = Math.floor(villageElapsedMs / VILLAGE_DAY_DURATION_MS);
@@ -5236,14 +5257,15 @@ export function MossbellFarmGame() {
   }, [advanceLifeToNextDay, gameStarted, timeMode, villageElapsedMs]);
 
   useEffect(() => {
-    if (!gameStarted || scene !== 'outside') return undefined;
+    if (!gameStarted || suspended || scene !== 'outside') return undefined;
     const timer = window.setInterval(() => {
       setFishingRippleFrame((current) => (current + 1) % 2);
     }, 520);
     return () => window.clearInterval(timer);
-  }, [gameStarted, scene]);
+  }, [gameStarted, scene, suspended]);
 
   useEffect(() => {
+    if (suspended) return;
     const timer = window.setInterval(() => {
       setFarmState((current) => advanceFarmState(
         current,
@@ -5252,7 +5274,7 @@ export function MossbellFarmGame() {
       ));
     }, 250);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [suspended]);
 
   useEffect(() => {
     const newItem = inventoryItems.find((item) => !knownInventoryIdsRef.current.has(item.id));
@@ -5300,16 +5322,12 @@ export function MossbellFarmGame() {
     if (earningsFeedbackTimerRef.current !== null) {
       window.clearTimeout(earningsFeedbackTimerRef.current);
     }
-    if (storyCutsceneTimerRef.current !== null) {
-      window.clearTimeout(storyCutsceneTimerRef.current);
-    }
     if (jobToastTimerRef.current !== null) {
       window.clearTimeout(jobToastTimerRef.current);
     }
     playerActionTimerRefs.current.forEach((timer) => window.clearTimeout(timer));
     playerActionTimerRefs.current = [];
-    clearFishingTimers();
-  }, [clearFishingTimers]);
+  }, []);
 
   useEffect(() => {
     const pointerQuery = window.matchMedia('(pointer: coarse)');
@@ -6163,7 +6181,7 @@ export function MossbellFarmGame() {
           )}
           {scene === 'outside' && (
             <div className={`village-lighting phase-${villageTime.phase}`} aria-hidden="true" data-village-lighting={villageTime.phase}>
-              <i /><i /><i /><i /><i /><i />
+              {!reduceEffects && <><i /><i /><i /><i /><i /><i /></>}
             </div>
           )}
           {scene === 'outside' && !isometricVillage && (villageTime.phase === 'sunset' || villageTime.phase === 'night') && (
@@ -6202,7 +6220,7 @@ export function MossbellFarmGame() {
                 className="world-player-lantern"
                 style={{ left: (player.x + 0.5) * TILE, top: (player.y + 0.15) * TILE }}
               />
-              {villageTime.phase === 'night' && [
+              {!reduceEffects && villageTime.phase === 'night' && [
                 { id: 'ff-1', x: 14 * TILE, y: 15 * TILE },
                 { id: 'ff-2', x: 16 * TILE, y: 17 * TILE },
                 { id: 'ff-3', x: 12 * TILE, y: 13 * TILE },
@@ -6216,7 +6234,7 @@ export function MossbellFarmGame() {
               ))}
             </div>
           )}
-          {scene === 'outside' && (weatherState.weather === 'sunny' ||
+          {!reduceEffects && scene === 'outside' && (weatherState.weather === 'sunny' ||
             (illustratedVillage && weatherState.weather === 'windy' && ['spring', 'autumn'].includes(seasonState.season))) && (
             <div className="seasonal-atmosphere-layer" style={weatherBounds} data-season-atmosphere={seasonState.season} aria-hidden="true">
               <i /><i /><i /><i /><i /><i /><i /><i /><i /><i />
@@ -6766,6 +6784,19 @@ export function MossbellFarmGame() {
 
               {activeMenuTab === 'setup' && (
                 <div className="settings-panel setup-panel" data-setup-panel="display-and-time">
+                  {import.meta.env.PROD && <OfflineSettings />}
+                  {isMobileInventory && scene === 'outside' && !isometricVillage && (
+                    <div className="handheld-shortcuts">
+                      <Button variant="secondary" size="sm" onClick={() => { setMenuOpen(false); setJobGuildOpen(true); }}>
+                        <Award aria-hidden="true" />직업 길드
+                      </Button>
+                      {isLandRegion(currentRegion) && (
+                        <Button variant="secondary" size="sm" aria-pressed={cameraViewMode === 'follow'} onClick={toggleCameraView}>
+                          <Maximize2 aria-hidden="true" />캐릭터 추적
+                        </Button>
+                      )}
+                    </div>
+                  )}
                   <div className="settings-section-title">
                     <span>DISPLAY</span>
                     <small>화면 표시</small>
@@ -6777,6 +6808,10 @@ export function MossbellFarmGame() {
                   <label>
                     <input type="checkbox" checked={showHints} onChange={(event) => setShowHints(event.currentTarget.checked)} />
                     <span>상호작용 힌트 표시</span>
+                  </label>
+                  <label>
+                    <input type="checkbox" checked={reduceEffects} onChange={event => setReduceEffects(event.currentTarget.checked)} />
+                    <span>배경 효과 줄이기</span>
                   </label>
                   <div className="settings-section-title">
                     <span>VILLAGE TIME</span>
@@ -6873,7 +6908,7 @@ export function MossbellFarmGame() {
                     className="fishing-reset-button"
                     data-reset-fishing="fishing-state-only"
                     onClick={() => {
-                      clearFishingTimers();
+                      fishingTimer.cancel();
                       updateFishingSession(idleFishingSession);
                       setFishingFeedback(null);
                       const resetState = clearFishingState();

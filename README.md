@@ -14,9 +14,17 @@ E / Space          Interact, enter, fish, forage
 6                  Fence hammer
 ```
 
-On phones and other touch devices, play in landscape. The left D-pad supports holding a direction, the right `E` button describes the current action, and the bottom toolbar selects all six tools. `BAG` opens an inventory drawer; the destination button opens the map. Portrait mode remains usable and shows a rotation hint. Rotating keeps the current game and releases held movement.
+On phones and other touch devices, play in landscape. Hold a direction on the left D-pad and slide to turn. The right `E` button describes the current action. The bottom toolbar selects all six tools. `BAG` opens the inventory drawer and the destination button opens the map. Portrait mode remains usable and shows a rotation hint. Rotating keeps the current game and releases held movement.
 
 The primary handheld layout is `844x390`. Shorter/narrower landscape screens use a two-row arrow cluster and a three-column toolbar, keeping the gameplay buttons at least `44x44`. A mouse-driven desktop retains the fixed inventory rail even at the same window width.
+
+### Install and play offline
+
+1. Open the production site over HTTPS on your phone. Use the browser's install option or Safari's Share menu and choose **Add to Home Screen**. Launch the game from that icon before starting a new save.
+2. Start or continue a game, open the sliders button at the top right, and choose **설정 → 오프라인 플레이 → 저장**. The download size reflects the files still missing. Keep the game open until it says **인터넷 없이 플레이할 수 있어요.** If interrupted, tap **다시 시도** to fetch the remaining files.
+3. Switch on airplane mode, reopen the game and tap **CONTINUE**. After an update, check the same setting for new files. Clearing site data removes both offline files and local saves. Progress stays in this browser or installed app on this device and origin. There is no cloud sync.
+
+The game pauses village time and fishing when hidden. A full restart still follows the existing morning start and crop growth rules. Under **설정**, touch players can open the job guild, toggle camera tracking and reduce background effects. The Kingdom preview at `/?scene=kingdom` uses the same D-pad.
 
 ### First route
 
@@ -59,7 +67,7 @@ The River Coast dock also leads to a sailing area, and Mine Foothill has a deepe
 
 ## Art
 
-The four land regions use a fixed overhead view. The camera fits the entire current region on desktop and mobile, including after a screen rotation. Farm Village uses its original seasonal maps from `public/assets/seasons-v1/maps/`. The houses, barn, shop and villagers use illustrated sprites from `public/assets/art-remaster-v2/runtime/`. The market displays the three crops in the delivery record. Open `?village=code` to preview the procedural sprite set.
+The four land regions use an overhead view. Touch screens start in follow mode and desktops start with the whole region visible. A saved camera choice or a `?camera=overview` or `?camera=follow` link overrides the default. Farm Village uses its original seasonal maps from `public/assets/seasons-v1/maps/`. The houses, barn, shop and villagers use illustrated sprites from `public/assets/art-remaster-v2/runtime/`. The market displays the three crops in the delivery record. Open `?village=code` to preview the procedural sprite set.
 
 For a new road, import the appropriate `{season}-paths.png` from `public/assets/village-terrain/` on a 32×32 pixel grid. All four seasons use the same 16 tiles for grass, straight stretches, bends, dead ends and junctions. Add the exit values (north 1, east 2, south 4, west 8) to get the tile index, counting from zero across each row. For example, tile 6 turns from east to south and tile 15 is a crossroads.
 
@@ -83,3 +91,15 @@ python scripts/clean-sprite-mattes.py --check
 Local game: [Mossbell Farm](http://127.0.0.1:4193/).
 
 See `VERIFY.md` for the repeatable real-browser first-quest tour, rotation tests, and ten-minute touch-play soak. These use an already installed Playwright runtime and do not add a project dependency.
+
+### PWA verification
+
+Run `npm run build` and `npm run preview -- --port 4288 --strictPort`. The service worker is generated from the final production files. Development mode leaves it disabled. Set `PLAYWRIGHT_MODULE_PATH` to your installed `playwright/index.mjs` and `MOSSBELL_TEST_URL` to `http://127.0.0.1:4288/` or the HTTPS preview. Run each test in a separate disposable browser context.
+
+```sh
+node scripts/test-browser-pwa.mjs
+node scripts/test-mobile-lifecycle.mjs
+node scripts/test-kingdom-touch.mjs
+```
+
+The two existing game fonts are bundled for offline use. See [Pretendard 1.3.9](public/fonts/Pretendard-LICENSE.txt) and [Galmuri9 2.40.3](public/fonts/Galmuri-OFL.md) for their licenses.

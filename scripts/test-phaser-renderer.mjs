@@ -571,7 +571,8 @@ assert(villageScene.includes('resolveMovementKeyRelease'), 'Phaser movement must
 assert(/<TouchControls\b[^>]*\bdisabled=\{!gameplayInputEnabled \|\| \(usePhaserOutdoor && !phaserReady\)\}/.test(component), 'The held D-pad must respect both the shared input gate and renderer readiness');
 assert(component.includes("onMove={direction => handleGameInputIntent({ type: 'move', direction })}"), 'Held mobile movement must use the same input bridge as the keyboard');
 assert(component.includes("onStop={() => handleGameInputIntent({ type: 'stop-moving' })}"), 'Releasing the mobile D-pad must stop walking through the shared input bridge');
-assert(touchControls.includes('window.setInterval(() => callbacks.current.onMove(direction), MOVE_INTERVAL_MS)'), 'Holding a direction must repeat at the existing movement cadence');
+assert(/window\.setInterval\(\(\) => \{\s*if \(heading\.current\) callbacks\.current\.onMove\(heading\.current\);\s*\}, MOVE_INTERVAL_MS\)/.test(touchControls), 'A held or sliding thumb must repeat its current direction at the existing movement cadence');
+assert(touchControls.includes('onPointerMove={steer}') && touchControls.includes('heading.current = next.direction'), 'Sliding across the D-pad must redirect held movement');
 assert(touchControls.includes('setPointerCapture(event.pointerId)'), 'Held mobile movement must capture its active pointer');
 assert(touchControls.includes('onPointerUp={release}') && touchControls.includes('onPointerCancel={release}') && touchControls.includes('onLostPointerCapture={release}'), 'Release, cancellation, and lost pointer capture must stop held movement');
 assert(touchControls.includes('if (pointer.current === event.pointerId) stop()'), 'Only the active pointer may release held movement');

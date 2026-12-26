@@ -122,6 +122,7 @@ export class WorldScene extends Phaser.Scene {
     this.cameras.main.roundPixels = true;
     this.snapshot = this.bridge.getSnapshot();
     this.unsubscribeSnapshot = this.bridge.subscribeSnapshot((snapshot) => {
+      if (!snapshot.inputEnabled) this.clearMovement();
       void this.applySnapshot(snapshot);
     });
 

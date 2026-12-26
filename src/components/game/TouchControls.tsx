@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { MOVE_INTERVAL_MS, type MovementDirection } from '../../game/movementInput';
 import { Button } from '../ui/button';
 
@@ -22,23 +22,42 @@ const directions = [
 export function TouchControls({ disabled, isometric = false, actionDisabled = disabled, actionLabel, onMove, onStop, onInteract }: Props) {
   const timer = useRef<number | null>(null);
   const pointer = useRef<number | null>(null);
+  const [held, setHeld] = useState<MovementDirection | null>(null);
+  const heading = useRef<MovementDirection | null>(null);
   const callbacks = useRef({ onMove, onStop });
   callbacks.current = { onMove, onStop };
   const stop = useCallback(() => {
     if (timer.current !== null) window.clearInterval(timer.current);
     timer.current = null;
     pointer.current = null;
+    heading.current = null;
+    setHeld(null);
     callbacks.current.onStop();
   }, []);
 
   const start = (event: PointerEvent<HTMLButtonElement>, direction: MovementDirection) => {
-    if (disabled) return;
+    if (disabled || pointer.current !== null) return;
     event.preventDefault();
     stop();
     pointer.current = event.pointerId;
     event.currentTarget.setPointerCapture(event.pointerId);
+    heading.current = direction;
+    setHeld(direction);
     callbacks.current.onMove(direction);
-    timer.current = window.setInterval(() => callbacks.current.onMove(direction), MOVE_INTERVAL_MS);
+    timer.current = window.setInterval(() => {
+      if (heading.current) callbacks.current.onMove(heading.current);
+    }, MOVE_INTERVAL_MS);
+  };
+  const steer = (event: PointerEvent<HTMLButtonElement>) => {
+    if (pointer.current !== event.pointerId) return;
+    // Capture stays on the first arrow. Slide to another without lifting the
+    // thumb or restarting the movement cadence on every pointer event.
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-direction]');
+    if (!target || target.parentElement !== event.currentTarget.parentElement) return;
+    const next = directions.find(item => item.direction === target.getAttribute('data-direction'));
+    if (!next || next.direction === heading.current) return;
+    heading.current = next.direction;
+    setHeld(next.direction);
   };
   const release = (event: PointerEvent<HTMLButtonElement>) => {
     if (pointer.current === event.pointerId) stop();
@@ -49,10 +68,12 @@ export function TouchControls({ disabled, isometric = false, actionDisabled = di
     window.addEventListener('blur', stop);
     window.addEventListener('pagehide', stop);
     window.addEventListener('resize', stop);
+    document.addEventListener('visibilitychange', stop);
     return () => {
       window.removeEventListener('blur', stop);
       window.removeEventListener('pagehide', stop);
       window.removeEventListener('resize', stop);
+      document.removeEventListener('visibilitychange', stop);
       if (timer.current !== null) window.clearInterval(timer.current);
     };
   }, [stop]);
@@ -62,6 +83,7 @@ export function TouchControls({ disabled, isometric = false, actionDisabled = di
       <div className="touch-directions">
         {directions.map(({ direction, symbol, label, diagonal, diagonalLabel }) => (
           <Button key={direction} control="direction" variant="secondary" size="icon" data-direction={direction} aria-label={isometric ? diagonalLabel : label} disabled={disabled}
+            data-held={held === direction} onPointerMove={steer}
             onPointerDown={event => start(event, direction)} onPointerUp={release}
             onPointerCancel={release} onLostPointerCapture={release}
             onClick={event => {
